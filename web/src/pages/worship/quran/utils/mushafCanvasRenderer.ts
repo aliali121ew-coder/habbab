@@ -7,6 +7,7 @@ export interface MushafRenderOptions {
   height: number;
   dpr: number;
   theme: QuranTheme;
+  fontSize: number;
   tajweed: boolean;
   num: (v: number | string) => string;
 }
@@ -60,6 +61,7 @@ function cacheKey(data: MushafPageData, opts: MushafRenderOptions): string {
     Math.round(opts.height),
     opts.dpr.toFixed(2),
     opts.theme,
+    opts.fontSize,
     opts.tajweed ? 1 : 0,
     opts.num(1),
   ].join(':');
@@ -316,9 +318,12 @@ function drawPageAutoFit(
     rawBlocks[i].tokens = tokenizeAyahs(groupedAyahs[i], opts.num);
   }
 
-  const baseLineRatio = 1.92;
+  const fontScale = (opts.fontSize || 24) / 24;
+  const baseLineRatio = fontScale > 1
+    ? Math.max(1.66, 1.92 - (fontScale - 1) * 0.62)
+    : 1.92;
   let lo = 10.5;
-  let hi = 28;
+  let hi = 30;
   for (let iter = 0; iter < 7; iter++) {
     const mid = (lo + hi) / 2;
     const test = layoutBlocksAtFontSize(ctx, rawBlocks, contentW, mid, baseLineRatio);
@@ -326,13 +331,13 @@ function drawPageAutoFit(
     else hi = mid;
   }
 
-  const bestFs = lo;
+  const bestFs = fontScale < 1 ? Math.max(11, lo * fontScale) : lo;
   const fit = layoutBlocksAtFontSize(ctx, rawBlocks, contentW, bestFs, baseLineRatio);
   const totalLines = fit.prepared.reduce((acc, b) => acc + b.lines.length, 0);
 
   // Gently stretch line-height up to 2.22 if there is extra vertical breathing room, else center cleanly
   let lineH = bestFs * baseLineRatio;
-  if (totalLines > 4 && fit.totalH < availH * 0.95) {
+  if (fontScale >= 0.98 && totalLines > 4 && fit.totalH < availH * 0.95) {
     const extraPerLine = (availH - fit.totalH) / totalLines;
     lineH = Math.min(bestFs * 2.24, lineH + extraPerLine * 0.82);
   }

@@ -1,7 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowRight, Bookmark, BookOpen, ChevronLeft, ChevronRight, Eye, EyeOff,
-  Gauge, LoaderCircle, Sparkles, Volume2, VolumeX,
+  ArrowRight, Bookmark, ChevronLeft, ChevronRight, LoaderCircle, MoreVertical,
 } from 'lucide-react';
 import '../styles/quran-reader.css';
 import {
@@ -9,11 +8,12 @@ import {
   type MushafAyah, type MushafPageData,
 } from '../data/pageLoader';
 import { TOTAL_PAGES, juzForPage, surahForPage } from '../data/mushafMeta';
-import { useQuran, type FlipMode, type FlipSoundStyle, type QuranTheme } from '../store/quranStore';
+import { useQuran } from '../store/quranStore';
 import { playPageFlipSound, warmPageAudio } from '../utils/pageSound';
 import { prewarmPageCanvases, renderMushafPageCanvas } from '../utils/mushafCanvasRenderer';
-import { QChip, QIconButton } from '../components/ui/Primitives';
+import { QIconButton } from '../components/ui/Primitives';
 import { AyahContextMenu } from '../components/AyahContextMenu';
+import { ReaderOptionsSheet } from '../components/ReaderOptionsSheet';
 import { idbSet, type StoredBookmark } from '../db/quranDb';
 import type { WebGLCurlFrame } from '../components/WebGLPageCurl';
 
@@ -53,6 +53,7 @@ function MushafPageSheet({
   hifzMode,
   revealedAyahs,
   highlightedAyah,
+  showCornerHint,
   num,
   onAyahSelect,
 }: {
@@ -67,6 +68,7 @@ function MushafPageSheet({
   hifzMode: boolean;
   revealedAyahs: Set<string>;
   highlightedAyah: string | null;
+  showCornerHint: boolean;
   num: (v: number | string) => string;
   onAyahSelect: (ayah: MushafAyah, clientY: number) => void;
 }) {
@@ -104,33 +106,39 @@ function MushafPageSheet({
       });
     };
 
-    // 7-step binary search in [10.5px, 28px] (< 0.5ms synchronous layout pass)
+    const fontScale = (fontSize || 24) / 24;
+    const baseLh = fontScale > 1
+      ? Math.max(1.66, 1.92 - (fontScale - 1) * 0.62)
+      : 1.92;
+
+    // 7-step binary search in [10.5px, 30px] (< 0.5ms synchronous layout pass)
     let lo = 10.5;
-    let hi = 28;
+    let hi = 30;
     for (let i = 0; i < 7; i++) {
       const mid = (lo + hi) / 2;
-      applySize(mid, 1.92);
+      applySize(mid, baseLh);
       if (inner.offsetHeight <= availH) lo = mid;
       else hi = mid;
     }
 
-    // Gently expand line-height up to 2.22 if spare vertical space exists so lines fill the sheet gracefully
-    let bestLh = 1.92;
-    applySize(lo, bestLh);
+    const chosenFs = fontScale < 1 ? Math.max(11, lo * fontScale) : lo;
+    let bestLh = baseLh;
+    applySize(chosenFs, bestLh);
+
     const usedH = inner.offsetHeight;
-    if (usedH < availH * 0.94 && data.ayahs.length > 3) {
-      let lhLo = 1.92;
+    if (fontScale >= 0.98 && usedH < availH * 0.94 && data.ayahs.length > 3) {
+      let lhLo = baseLh;
       let lhHi = 2.24;
       for (let j = 0; j < 5; j++) {
         const lhMid = (lhLo + lhHi) / 2;
-        applySize(lo, lhMid);
+        applySize(chosenFs, lhMid);
         if (inner.offsetHeight <= availH) lhLo = lhMid;
         else lhHi = lhMid;
       }
       bestLh = lhLo;
     }
-    applySize(lo, bestLh);
-  }, [data, scrollMode, fitTrigger]);
+    applySize(chosenFs, bestLh);
+  }, [data, scrollMode, fontSize, fitTrigger]);
 
   if (loading && !data) {
     return (
@@ -235,6 +243,9 @@ function MushafPageSheet({
         <span>— {num(data.page)} —</span>
       </div>
       <div className="qr-gut" aria-hidden="true" />
+      {showCornerHint && data.page < TOTAL_PAGES && (
+        <span className="qr-top-corner-hint" aria-hidden="true" />
+      )}
     </div>
   );
 }
@@ -247,10 +258,12 @@ const IDLE_FRAME: WebGLCurlFrame = {
   speed: 0,
 };
 
-function speedDescription(speed: number): string {
-  if (speed <= 0.65) return 'هادئ';
-  if (speed <= 1.15) return 'طبيعي';
-  return 'سريع';
+interface ActiveTurn {
+  fromPage: number;
+  toPage: number;
+  dir: 1 | -1;
+  mode: 'webgl' | 'slide';
+  progress: number;
 }
 
 export function MushafReader({
@@ -262,7 +275,7 @@ export function MushafReader({
   initialAyah?: number;
   onClose: () => void;
 }) {
-  const { settings, resolvedTheme, updateSettings, setLastRead, num } = useQuran();
+  const { settings, resolvedTheme, setLastRead, num } = useQuran();
   const [page, setPage] = useState(() => Math.max(1, Math.min(TOTAL_PAGES, initialPage)));
   const [pagesMap, setPagesMap] = useState<Record<number, MushafPageData>>(() => {
     const init: Record<number, MushafPageData> = {};
@@ -274,7 +287,7 @@ export function MushafReader({
   });
   const [loading, setLoading] = useState(!getCachedPageSync(initialPage));
   const [error, setError] = useState('');
-  const [barsVisible, setBarsVisible] = useState(true);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [hifzMode, setHifzMode] = useState(false);
   const [revealedAyahs, setRevealedAyahs] = useState<Set<string>>(new Set());
   const [selectedAyah, setSelectedAyah] = useState<{ ayah: MushafAyah; y: number } | null>(null);
@@ -309,21 +322,14 @@ export function MushafReader({
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [barsVisible]);
+  }, []);
 
   const frameRef = useRef<WebGLCurlFrame>({ ...IDLE_FRAME });
-  const [webglVisible, setWebglVisible] = useState(false);
-  const [turnDir, setTurnDir] = useState<1 | -1>(1);
+  const [turnState, setTurnState] = useState<ActiveTurn | null>(null);
   const [webglCanvases, setWebglCanvases] = useState<{
     front: HTMLCanvasElement | null;
     back: HTMLCanvasElement | null;
   }>({ front: null, back: null });
-
-  const [cssSlide, setCssSlide] = useState<{ active: boolean; dir: 1 | -1; progress: number }>({
-    active: false,
-    dir: 1,
-    progress: 0,
-  });
 
   const springRafRef = useRef<number | null>(null);
   const pageRef = useRef(page);
@@ -342,6 +348,8 @@ export function MushafReader({
   useWebGLRef.current = useWebGL;
   const selectedRef = useRef(selectedAyah);
   selectedRef.current = selectedAyah;
+  const menuOpenRef = useRef(menuOpen);
+  menuOpenRef.current = menuOpen;
 
   const cancelSpring = useCallback(() => {
     if (springRafRef.current !== null) {
@@ -358,7 +366,7 @@ export function MushafReader({
         setPagesMap((prev) => (prev[p] === hit ? prev : { ...prev, [p]: hit }));
       } else {
         void loadMushafPage(p)
-          .then((d) => setPagesMap((prev) => ({ ...prev, [p]: d })))
+          .then((d) => setPagesMap((prev) => (prev[p] === d ? prev : { ...prev, [p]: d })))
           .catch(() => undefined);
       }
     }
@@ -367,7 +375,7 @@ export function MushafReader({
   const fetchCurrent = useCallback((p: number) => {
     const cached = getCachedPageSync(p);
     if (cached) {
-      setPagesMap((prev) => ({ ...prev, [p]: cached }));
+      setPagesMap((prev) => (prev[p] === cached ? prev : { ...prev, [p]: cached }));
       setLoading(false);
       setError('');
     } else {
@@ -376,7 +384,7 @@ export function MushafReader({
     }
     void loadMushafPage(p)
       .then((d) => {
-        setPagesMap((prev) => ({ ...prev, [p]: d }));
+        setPagesMap((prev) => (prev[p] === d ? prev : { ...prev, [p]: d }));
         setLoading(false);
         const first = d.ayahs[0];
         if (first) {
@@ -393,7 +401,7 @@ export function MushafReader({
 
   useEffect(() => {
     fetchCurrent(page);
-    setRevealedAyahs(new Set());
+    setRevealedAyahs((prev) => (prev.size === 0 ? prev : new Set()));
   }, [page, fetchCurrent]);
 
   // Pre-warm full-DPR (up to 3x Retina) auto-fitted Canvas textures in idle time
@@ -407,11 +415,12 @@ export function MushafReader({
         height: bookSize.h,
         dpr,
         theme: resolvedTheme,
+        fontSize: settings.fontSize,
         tajweed: settings.tajweed,
         num,
       },
     );
-  }, [useWebGL, page, pagesMap, bookSize.w, bookSize.h, resolvedTheme, settings.tajweed, num]);
+  }, [useWebGL, page, pagesMap, bookSize.w, bookSize.h, resolvedTheme, settings.fontSize, settings.tajweed, num]);
 
   // Wake Lock API
   useEffect(() => {
@@ -431,6 +440,7 @@ export function MushafReader({
       height: sz.h,
       dpr,
       theme: themeRef.current,
+      fontSize: settingsRef.current.fontSize,
       tajweed: settingsRef.current.tajweed,
       num: numRef.current,
     };
@@ -439,26 +449,25 @@ export function MushafReader({
 
     const front = renderMushafPageCanvas(currData, baseOpts);
     const back = renderMushafPageCanvas(nextData, baseOpts);
-    setTurnDir(dir);
     setWebglCanvases({ front, back });
   }, []);
 
-  // Calm, dignified critically-damped paper spring controlled by user's `flipSpeed` setting!
+  // Calm, dignified critically-damped paper spring — commits atomically with ZERO post-flip jitter!
   const runSpringTo = useCallback((
+    fromPage: number,
+    toPage: number,
     dir: 1 | -1,
+    mode: 'webgl' | 'slide',
     target: 0 | 1,
     initialVelocityProgressPerSec: number,
-    onCommit?: () => void,
   ) => {
     cancelSpring();
     const speedMul = Math.max(0.4, Math.min(2.0, settingsRef.current.flipSpeed ?? 1));
-    // Natural angular frequency omega: at flipSpeed=1.0 -> ~820ms calm paper settle!
     const omega = 5.8 * speedMul;
     const stiffness = omega * omega;
-    const damping = 2 * omega * 1.06; // slightly overdamped so zero bounce, pure silky paper glide
+    const damping = 2 * omega * 1.06;
 
     let pos = frameRef.current.progress;
-    // Cap initial velocity so even a fast finger flick glides smoothly instead of snapping violently
     const maxInitVel = 1.45 * speedMul;
     let vel = Math.max(-maxInitVel, Math.min(maxInitVel, initialVelocityProgressPerSec * 0.42));
     let lastT = performance.now();
@@ -475,26 +484,25 @@ export function MushafReader({
       frameRef.current.progress = clampedPos;
       frameRef.current.speed = Math.min(1.2, Math.abs(vel) * 0.35);
 
-      if (!useWebGLRef.current) {
-        setCssSlide({ active: true, dir, progress: clampedPos });
+      if (mode === 'slide') {
+        setTurnState({ fromPage, toPage, dir, mode: 'slide', progress: clampedPos });
       }
 
-      const done = Math.abs(pos - target) < 0.0035 && Math.abs(vel) < 0.02;
+      // Finish cleanly the moment the curled leaf clears the edge (pos >= 0.985) so there is NO delayed tail!
+      const done = target === 1
+        ? pos >= 0.985 || (Math.abs(pos - 1) < 0.012 && Math.abs(vel) < 0.04)
+        : pos <= 0.004 && Math.abs(vel) < 0.03;
+
       if (!done) {
         springRafRef.current = requestAnimationFrame(tick);
       } else {
         springRafRef.current = null;
         frameRef.current = { ...IDLE_FRAME };
+        // Atomic React 18 batch: `page` updates and `turnState` clears in the EXACT SAME frame!
         if (target === 1) {
-          onCommit?.();
-          requestAnimationFrame(() => {
-            setWebglVisible(false);
-            setCssSlide({ active: false, dir: 1, progress: 0 });
-          });
-        } else {
-          setWebglVisible(false);
-          setCssSlide({ active: false, dir: 1, progress: 0 });
+          setPage(toPage);
         }
+        setTurnState(null);
       }
     };
 
@@ -518,27 +526,28 @@ export function MushafReader({
       return;
     }
 
-    if (useWebGLRef.current) {
+    const mode: 'webgl' | 'slide' = useWebGLRef.current ? 'webgl' : 'slide';
+    if (mode === 'webgl') {
       prepareTurnTextures(curr, dir);
-      frameRef.current = {
-        active: true,
-        dir,
-        progress: 0.01,
-        cornerTilt: 0.45,
-        speed: 0.35 * speedMul,
-      };
-      setWebglVisible(true);
-    } else {
-      frameRef.current = { ...IDLE_FRAME, active: true, dir, progress: 0.01 };
-      setCssSlide({ active: true, dir, progress: 0.01 });
     }
-
-    runSpringTo(dir, 1, 0.75 * speedMul, () => setPage(next));
+    frameRef.current = {
+      active: true,
+      dir,
+      progress: 0.01,
+      cornerTilt: 0.45,
+      speed: 0.35 * speedMul,
+    };
+    setTurnState({ fromPage: curr, toPage: next, dir, mode, progress: 0.01 });
+    runSpringTo(curr, next, dir, mode, 1, 0.75 * speedMul);
   }, [ensurePages, prepareTurnTextures, reducedMotion, runSpringTo]);
 
   // Keyboard shortcuts
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (menuOpenRef.current) {
+        if (e.key === 'Escape') setMenuOpen(false);
+        return;
+      }
       if (e.key === 'ArrowLeft') { e.preventDefault(); flipTo(1); }
       else if (e.key === 'ArrowRight') { e.preventDefault(); flipTo(-1); }
       else if (e.key === 'Escape') { onClose(); }
@@ -547,7 +556,7 @@ export function MushafReader({
     return () => window.removeEventListener('keydown', onKey);
   }, [flipTo, onClose]);
 
-  // Real-time Pointer Tracking (no vertical scroll conflict in page mode!)
+  // Real-time Pointer Tracking
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
@@ -565,13 +574,18 @@ export function MushafReader({
       cornerTilt: 0.35,
       locked: 'none' as 'none' | 'horizontal' | 'vertical',
       dir: 1 as 1 | -1,
+      fromPage: 1,
       preparedDir: 0 as 0 | 1 | -1,
     };
 
     const startGesture = (clientX: number, clientY: number) => {
-      if (settingsRef.current.flipMode === 'scroll' || selectedRef.current) return;
+      if (
+        settingsRef.current.flipMode === 'scroll'
+        || selectedRef.current
+        || menuOpenRef.current
+        || springRafRef.current !== null
+      ) return;
       warmPageAudio();
-      cancelSpring();
       const rect = bookRef.current?.getBoundingClientRect();
       drag.down = true;
       drag.startX = clientX;
@@ -583,6 +597,7 @@ export function MushafReader({
       drag.height = rect?.height || window.innerHeight;
       drag.top = rect?.top || 0;
       drag.locked = 'none';
+      drag.fromPage = pageRef.current;
       drag.preparedDir = 0;
 
       const relY = Math.max(0, Math.min(1, (clientY - drag.top) / drag.height));
@@ -608,19 +623,20 @@ export function MushafReader({
       if (drag.locked !== 'horizontal') return;
       prevent?.();
 
-      const curr = pageRef.current;
+      const curr = drag.fromPage;
       const dir: 1 | -1 = dx >= 0 ? 1 : -1;
       drag.dir = dir;
       const targetPage = curr + dir;
       if (targetPage < 1 || targetPage > TOTAL_PAGES) return;
 
+      const mode: 'webgl' | 'slide' = useWebGLRef.current ? 'webgl' : 'slide';
       if (drag.preparedDir !== dir) {
         drag.preparedDir = dir;
         ensurePages([targetPage]);
-        if (useWebGLRef.current) {
+        if (mode === 'webgl') {
           prepareTurnTextures(curr, dir);
-          setWebglVisible(true);
         }
+        setTurnState({ fromPage: curr, toPage: targetPage, dir, mode, progress: 0.005 });
       }
 
       const now = performance.now();
@@ -645,8 +661,8 @@ export function MushafReader({
         speed: normSpeed,
       };
 
-      if (!useWebGLRef.current) {
-        setCssSlide({ active: true, dir, progress });
+      if (mode === 'slide') {
+        setTurnState({ fromPage: curr, toPage: targetPage, dir, mode: 'slide', progress });
       }
     };
 
@@ -655,9 +671,10 @@ export function MushafReader({
       drag.down = false;
       if (drag.locked !== 'horizontal' || drag.preparedDir === 0) return;
 
-      const curr = pageRef.current;
+      const curr = drag.fromPage;
       const dir = drag.dir;
       const next = curr + dir;
+      const mode: 'webgl' | 'slide' = useWebGLRef.current ? 'webgl' : 'slide';
       const p = frameRef.current.progress;
       const signedVx = dir === 1 ? drag.vxPxPerMs : -drag.vxPxPerMs;
       const progressVelPerSec = (signedVx * 1000) / Math.max(240, drag.width);
@@ -671,9 +688,9 @@ export function MushafReader({
         if (settingsRef.current.flipSound) {
           playPageFlipSound(settingsRef.current.flipSoundStyle ?? 'soft', speedMul);
         }
-        runSpringTo(dir, 1, Math.max(0.35 * speedMul, progressVelPerSec), () => setPage(next));
+        runSpringTo(curr, next, dir, mode, 1, Math.max(0.35 * speedMul, progressVelPerSec));
       } else {
-        runSpringTo(dir, 0, Math.min(-0.3 * speedMul, progressVelPerSec));
+        runSpringTo(curr, next, dir, mode, 0, Math.min(-0.3 * speedMul, progressVelPerSec));
       }
     };
 
@@ -752,58 +769,29 @@ export function MushafReader({
 
   const surahMeta = surahForPage(page);
   const juzMeta = juzForPage(page);
+  const fitTrigger = `${bookSize.w}x${bookSize.h}`;
 
-  const cycleTheme = () => {
-    const order: QuranTheme[] = ['light', 'sepia', 'dark'];
-    updateSettings({ themePref: order[(order.indexOf(resolvedTheme) + 1) % order.length] });
-  };
+  // Numerically sorted active sheet keys so React NEVER moves, unmounts, or remounts the winning page DOM!
+  const activeSheetPages = turnState
+    ? [turnState.fromPage, turnState.toPage].sort((a, b) => a - b)
+    : [page];
 
-  const cycleFlipMode = () => {
-    const order: FlipMode[] = ['curl', 'slide', 'scroll'];
-    updateSettings({ flipMode: order[(order.indexOf(settings.flipMode) + 1) % order.length] });
-  };
-
-  const cycleSoundStyle = () => {
-    const order: FlipSoundStyle[] = ['soft', 'whisper', 'crisp'];
-    const curr = settings.flipSoundStyle ?? 'soft';
-    const nextStyle = order[(order.indexOf(curr) + 1) % order.length];
-    updateSettings({ flipSound: true, flipSoundStyle: nextStyle });
-    playPageFlipSound(nextStyle, settings.flipSpeed ?? 1);
-  };
-
-  const soundStyleLabel = (settings.flipSoundStyle ?? 'soft') === 'soft'
-    ? 'صوت: ناعم'
-    : settings.flipSoundStyle === 'whisper'
-      ? 'صوت: هادئ'
-      : 'صوت: كلاسيكي';
-
-  const flipLabel = settings.flipMode === 'curl' ? 'تقليب ورقي' : settings.flipMode === 'slide' ? 'انزلاق' : 'تمرير';
-  const currentSpeed = settings.flipSpeed ?? 1;
-  const fitTrigger = `${bookSize.w}x${bookSize.h}:${barsVisible ? 1 : 0}`;
-
-  const cssSlideTransform = cssSlide.active
-    ? `translateX(${(cssSlide.dir * cssSlide.progress * 102).toFixed(2)}%)`
-    : undefined;
+  const webglActive = Boolean(turnState && turnState.mode === 'webgl');
 
   return (
     <div className="q-root qr-fullscreen" dir="rtl" data-q-theme={resolvedTheme}>
-      {/* Immersive Top Bar */}
-      <header className={`qr-topbar${barsVisible ? '' : ' hidden'}`}>
+      {/* Clean Top Header Bar with 3-Dots Options Button */}
+      <header className="qr-topbar">
         <QIconButton onClick={onClose} aria-label="العودة إلى الفهرس">
           <ArrowRight size={22} />
         </QIconButton>
+
         <div className="qr-top-meta">
           <strong>سورة {surahMeta.name}</strong>
           <small>{juzMeta.name} · صفحة {num(page)} من {num(TOTAL_PAGES)}</small>
         </div>
+
         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-          <QIconButton
-            active={settings.flipSound}
-            onClick={() => updateSettings({ flipSound: !settings.flipSound })}
-            aria-label={settings.flipSound ? 'كتم صوت الورق' : 'تشغيل صوت الورق'}
-          >
-            {settings.flipSound ? <Volume2 size={19} /> : <VolumeX size={19} />}
-          </QIconButton>
           <QIconButton
             active={quickBookmarked}
             onClick={() => void quickBookmarkPage()}
@@ -811,17 +799,18 @@ export function MushafReader({
           >
             <Bookmark size={19} fill={quickBookmarked ? 'currentColor' : 'none'} />
           </QIconButton>
+          <QIconButton
+            active={menuOpen}
+            onClick={() => setMenuOpen((v) => !v)}
+            aria-label="خيارات وإعدادات القراءة"
+          >
+            <MoreVertical size={20} />
+          </QIconButton>
         </div>
       </header>
 
-      {/* Main Stage — Entire page fits strictly inside the paper borders (ZERO scroll in page mode!) */}
-      <main
-        ref={stageRef}
-        className={`qr-stage${barsVisible ? ' bars-on' : ''}`}
-        onClick={() => {
-          if (!webglVisible && !cssSlide.active) setBarsVisible((v) => !v);
-        }}
-      >
+      {/* Main Stage — Full-height Mushaf sheet (cluttered bottom footer removed!) */}
+      <main ref={stageRef} className="qr-stage">
         {page > 1 && (
           <button
             type="button"
@@ -844,53 +833,48 @@ export function MushafReader({
         )}
 
         <div ref={bookRef} className="qr-book">
-          {/* Live Native Vector DOM Under-Page — revealed directly underneath WebGL curl & CSS slide (ZERO blur!) */}
-          {(webglVisible || cssSlide.active) && (
-            <div className="qr-css-under" aria-hidden="true">
-              <MushafPageSheet
-                data={pagesMap[page + (webglVisible ? turnDir : cssSlide.dir)]}
-                loading={!pagesMap[page + (webglVisible ? turnDir : cssSlide.dir)]}
-                error=""
-                onRetry={() => undefined}
-                fontSize={settings.fontSize}
-                scrollMode={isScrollMode}
-                fitTrigger={fitTrigger}
-                tajweed={settings.tajweed}
-                hifzMode={hifzMode}
-                revealedAyahs={revealedAyahs}
-                highlightedAyah={null}
-                num={num}
-                onAyahSelect={() => undefined}
-              />
-            </div>
-          )}
+          {activeSheetPages.map((slotPage) => {
+            const isOutgoing = turnState !== null && slotPage === turnState.fromPage;
+            const isIncoming = turnState !== null && slotPage === turnState.toPage;
+            const hiddenUnderWebGL = isOutgoing && turnState?.mode === 'webgl';
+            const slideStyle = isOutgoing && turnState?.mode === 'slide'
+              ? `translateX(${(turnState.dir * turnState.progress * 102).toFixed(2)}%)`
+              : undefined;
 
-          <div
-            className={`qr-dom-layer${webglVisible ? ' webgl-hidden' : ''}`}
-            style={{
-              transform: cssSlideTransform,
-              transition: cssSlide.active ? 'none' : undefined,
-            }}
-          >
-            <MushafPageSheet
-              data={pagesMap[page]}
-              loading={loading && !pagesMap[page]}
-              error={error}
-              onRetry={() => fetchCurrent(page)}
-              fontSize={settings.fontSize}
-              scrollMode={isScrollMode}
-              fitTrigger={fitTrigger}
-              tajweed={settings.tajweed}
-              hifzMode={hifzMode}
-              revealedAyahs={revealedAyahs}
-              highlightedAyah={selectedAyah ? `${selectedAyah.ayah.surah}:${selectedAyah.ayah.n}` : null}
-              num={num}
-              onAyahSelect={handleAyahSelect}
-            />
-            {!webglVisible && useWebGL && page < TOTAL_PAGES && (
-              <span className="qr-top-corner-hint" aria-hidden="true" />
-            )}
-          </div>
+            return (
+              <div
+                key={slotPage}
+                className="qr-sheet-slot"
+                style={{
+                  zIndex: isOutgoing ? 6 : isIncoming ? 4 : 5,
+                  opacity: hiddenUnderWebGL ? 0 : 1,
+                  transform: slideStyle,
+                  pointerEvents: turnState ? 'none' : undefined,
+                }}
+              >
+                <MushafPageSheet
+                  data={pagesMap[slotPage]}
+                  loading={slotPage === page && loading && !pagesMap[slotPage]}
+                  error={slotPage === page ? error : ''}
+                  onRetry={() => fetchCurrent(slotPage)}
+                  fontSize={settings.fontSize}
+                  scrollMode={isScrollMode}
+                  fitTrigger={fitTrigger}
+                  tajweed={settings.tajweed}
+                  hifzMode={hifzMode}
+                  revealedAyahs={revealedAyahs}
+                  highlightedAyah={
+                    slotPage === page && selectedAyah
+                      ? `${selectedAyah.ayah.surah}:${selectedAyah.ayah.n}`
+                      : null
+                  }
+                  showCornerHint={useWebGL}
+                  num={num}
+                  onAyahSelect={handleAyahSelect}
+                />
+              </div>
+            );
+          })}
 
           {useWebGL && (
             <Suspense fallback={null}>
@@ -900,73 +884,22 @@ export function MushafReader({
                 frontCanvas={webglCanvases.front}
                 backCanvas={webglCanvases.back}
                 frameRef={frameRef}
-                visible={webglVisible}
+                visible={webglActive}
               />
             </Suspense>
           )}
         </div>
       </main>
 
-      {/* Immersive Bottom Bar: Page Slider + Flip Speed Slider + Tools */}
-      <footer className={`qr-bottombar${barsVisible ? '' : ' hidden'}`}>
-        <div className="qr-slider-row">
-          <span className="qr-slider-badge">ص {num(page)}</span>
-          <input
-            type="range"
-            min={1}
-            max={TOTAL_PAGES}
-            value={page}
-            onChange={(e) => setPage(Number(e.target.value))}
-            aria-label="الانتقال إلى صفحة المصحف"
-          />
-          <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--q-ink-3)' }}>{num(TOTAL_PAGES)}</span>
-        </div>
-
-        {/* Flip Speed Slider (شريط تحديد سرعة تقليب الورقة) */}
-        {!isScrollMode && (
-          <div className="qr-speed-row">
-            <span className="qr-speed-label">
-              <Gauge size={14} /> سرعة الورقة
-            </span>
-            <input
-              type="range"
-              min={0.4}
-              max={1.8}
-              step={0.1}
-              value={currentSpeed}
-              onChange={(e) => updateSettings({ flipSpeed: Number(e.target.value) })}
-              aria-label="سرعة تقليب الورقة"
-            />
-            <span className="qr-speed-val">
-              {speedDescription(currentSpeed)} ({num(currentSpeed.toFixed(1))}×)
-            </span>
-          </div>
-        )}
-
-        <div className="qr-tools-row">
-          <QChip active={settings.flipMode === 'curl'} onClick={cycleFlipMode}>
-            <BookOpen size={14} /> {flipLabel}
-          </QChip>
-          <QChip active={settings.flipSound} onClick={cycleSoundStyle}>
-            <Volume2 size={14} /> {soundStyleLabel}
-          </QChip>
-          <QChip active={settings.tajweed} onClick={() => updateSettings({ tajweed: !settings.tajweed })}>
-            <Sparkles size={14} /> تجويد
-          </QChip>
-          <QChip active={hifzMode} onClick={() => setHifzMode((v) => !v)}>
-            {hifzMode ? <EyeOff size={14} /> : <Eye size={14} />} حفظ
-          </QChip>
-          {isScrollMode && (
-            <>
-              <QChip onClick={() => updateSettings({ fontSize: Math.max(18, settings.fontSize - 2) })}>أ−</QChip>
-              <QChip onClick={() => updateSettings({ fontSize: Math.min(34, settings.fontSize + 2) })}>أ+</QChip>
-            </>
-          )}
-          <QChip onClick={cycleTheme}>
-            {resolvedTheme === 'light' ? 'نهاري' : resolvedTheme === 'sepia' ? 'ورقي' : 'ليلي'}
-          </QChip>
-        </div>
-      </footer>
+      {/* 3-Dots Comprehensive Reader Options Sheet */}
+      <ReaderOptionsSheet
+        open={menuOpen}
+        page={page}
+        hifzMode={hifzMode}
+        onChangePage={(nextPage) => setPage(nextPage)}
+        onToggleHifz={() => setHifzMode((v) => !v)}
+        onClose={() => setMenuOpen(false)}
+      />
 
       {selectedAyah && (
         <AyahContextMenu
