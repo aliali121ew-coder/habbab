@@ -169,7 +169,6 @@ const UNDER_VERTEX_SHADER = /* glsl */ `
 const UNDER_FRAGMENT_SHADER = /* glsl */ `
   precision highp float;
 
-  uniform sampler2D uUnderTex;
   uniform vec2 uFoldPos;
   uniform vec2 uFoldNormal;
   uniform float uRadius;
@@ -179,20 +178,18 @@ const UNDER_FRAGMENT_SHADER = /* glsl */ `
   varying vec2 vPlanePos;
 
   void main() {
-    vec4 col = texture2D(uUnderTex, vUv);
-
-    // Signed distance from fold line toward the peeled/exposed side
-    // Projected outer edge of the rolled cylinder sits at s = uRadius
+    // Pure transparent soft-shadow receiver over the real native vector DOM under-page!
+    // Keeps the revealed next page 100% razor-sharp native vector HTML from frame 1 (zero blur-to-sharp snap!).
     float s = dot(vPlanePos - uFoldPos, uFoldNormal);
 
-    // Soft penumbra shadow following the curled paper edge onto the underlying page
     float distPastRoll = s - uRadius * 0.82;
     float penumbra = 0.09 + uRadius * 0.55;
     float shadowMask = 1.0 - smoothstep(-uRadius * 0.4, penumbra, distPastRoll);
-    // Fade shadow out smoothly when the sheet is almost completely off the page
-    float shadow = shadowMask * 0.46 * uShadowStrength;
+    // Only cast shadow on the exposed side (s >= -0.02); under the flat front sheet it's occluded anyway
+    float exposed = smoothstep(-0.03, 0.02, s);
+    float shadow = shadowMask * exposed * 0.44 * uShadowStrength;
 
-    gl_FragColor = vec4(col.rgb * (1.0 - shadow), col.a);
+    gl_FragColor = vec4(0.0, 0.0, 0.0, shadow);
   }
 `;
 
@@ -201,7 +198,6 @@ export interface WebGLPageCurlProps {
   height: number;
   frontCanvas: HTMLCanvasElement | null;
   backCanvas: HTMLCanvasElement | null;
-  underCanvas: HTMLCanvasElement | null;
   frameRef: React.MutableRefObject<WebGLCurlFrame>;
   visible: boolean;
 }
@@ -211,7 +207,6 @@ export default function WebGLPageCurl({
   height,
   frontCanvas,
   backCanvas,
-  underCanvas,
   frameRef,
   visible,
 }: WebGLPageCurlProps) {
@@ -224,7 +219,6 @@ export default function WebGLPageCurl({
     underMesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
     frontTex: THREE.CanvasTexture;
     backTex: THREE.CanvasTexture;
-    underTex: THREE.CanvasTexture;
     rafId: number | null;
     aspectH: number;
   } | null>(null);
@@ -243,19 +237,20 @@ export default function WebGLPageCurl({
       antialias: true,
       powerPreference: 'high-performance',
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 3));
     renderer.setClearColor(0x000000, 0);
     host.innerHTML = '';
     host.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(28, 1, 0.05, 20);
+    const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
-    // Keep textures in direct sRGB space (NoColorSpace) because custom ShaderMaterial writes
-    // directly to the framebuffer — prevents sRGB-to-linear gamma darkening & font thickening!
+    // Keep textures in direct sRGB space (NoColorSpace) + high anisotropy for crisp angled text!
     const configureTex = (tex: THREE.CanvasTexture) => {
       tex.minFilter = THREE.LinearFilter;
       tex.magFilter = THREE.LinearFilter;
+      tex.anisotropy = maxAniso;
       tex.generateMipmaps = false;
       tex.colorSpace = THREE.NoColorSpace;
       return tex;
@@ -263,15 +258,13 @@ export default function WebGLPageCurl({
 
     const frontTex = configureTex(new THREE.CanvasTexture(blank));
     const backTex = configureTex(new THREE.CanvasTexture(blank));
-    const underTex = configureTex(new THREE.CanvasTexture(blank));
 
-    // Underlying flat page mesh
+    // Underlying transparent soft-shadow receiver plane (sits right over the real vector DOM under-page!)
     const underGeo = new THREE.PlaneGeometry(1, 1, 1, 1);
     const underMat = new THREE.ShaderMaterial({
       vertexShader: UNDER_VERTEX_SHADER,
       fragmentShader: UNDER_FRAGMENT_SHADER,
       uniforms: {
-        uUnderTex: { value: underTex },
         uFoldPos: { value: new THREE.Vector2(-0.5, 0) },
         uFoldNormal: { value: new THREE.Vector2(-1, 0) },
         uRadius: { value: 0.14 },
@@ -282,7 +275,7 @@ export default function WebGLPageCurl({
       depthWrite: false,
     });
     const underMesh = new THREE.Mesh(underGeo, underMat);
-    underMesh.position.z = -0.002;
+    underMesh.position.z = -0.001;
     scene.add(underMesh);
 
     // 40×60 High-density deforming page mesh (per specification)
@@ -314,7 +307,6 @@ export default function WebGLPageCurl({
       underMesh,
       frontTex,
       backTex,
-      underTex,
       rafId: null,
       aspectH: 1.4,
     };
@@ -328,7 +320,6 @@ export default function WebGLPageCurl({
       underMat.dispose();
       frontTex.dispose();
       backTex.dispose();
-      underTex.dispose();
       renderer.dispose();
       glRef.current = null;
     };
@@ -345,7 +336,7 @@ export default function WebGLPageCurl({
     const totalWorldH = aspectH * (totalH / height);
 
     st.aspectH = aspectH;
-    st.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    st.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 3));
     st.renderer.setSize(totalW, totalH, false);
     st.renderer.domElement.style.width = `${totalW}px`;
     st.renderer.domElement.style.height = `${totalH}px`;
@@ -361,7 +352,7 @@ export default function WebGLPageCurl({
     st.camera.updateProjectionMatrix();
   }, [width, height]);
 
-  // Upload updated Canvas textures whenever front/back/under canvases change
+  // Upload updated Canvas textures whenever front/back canvases change
   useEffect(() => {
     const st = glRef.current;
     if (!st || !frontCanvas) return;
@@ -377,14 +368,6 @@ export default function WebGLPageCurl({
     st.backTex.colorSpace = THREE.NoColorSpace;
     st.backTex.needsUpdate = true;
   }, [backCanvas]);
-
-  useEffect(() => {
-    const st = glRef.current;
-    if (!st || !underCanvas) return;
-    st.underTex.image = underCanvas;
-    st.underTex.colorSpace = THREE.NoColorSpace;
-    st.underTex.needsUpdate = true;
-  }, [underCanvas]);
 
   // 60fps render loop — runs ONLY while `visible` (during active drag or spring release)
   useEffect(() => {

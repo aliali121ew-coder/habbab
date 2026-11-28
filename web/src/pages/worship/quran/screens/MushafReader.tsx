@@ -313,11 +313,11 @@ export function MushafReader({
 
   const frameRef = useRef<WebGLCurlFrame>({ ...IDLE_FRAME });
   const [webglVisible, setWebglVisible] = useState(false);
+  const [turnDir, setTurnDir] = useState<1 | -1>(1);
   const [webglCanvases, setWebglCanvases] = useState<{
     front: HTMLCanvasElement | null;
     back: HTMLCanvasElement | null;
-    under: HTMLCanvasElement | null;
-  }>({ front: null, back: null, under: null });
+  }>({ front: null, back: null });
 
   const [cssSlide, setCssSlide] = useState<{ active: boolean; dir: 1 | -1; progress: number }>({
     active: false,
@@ -396,10 +396,10 @@ export function MushafReader({
     setRevealedAyahs(new Set());
   }, [page, fetchCurrent]);
 
-  // Pre-warm high-DPI auto-fitted Canvas textures in idle time
+  // Pre-warm full-DPR (up to 3x Retina) auto-fitted Canvas textures in idle time
   useEffect(() => {
     if (!useWebGL) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
     prewarmPageCanvases(
       [pagesMap[page], pagesMap[page + 1], pagesMap[page - 1]],
       {
@@ -424,7 +424,7 @@ export function MushafReader({
 
   const prepareTurnTextures = useCallback((currPage: number, dir: 1 | -1) => {
     const targetPage = currPage + dir;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
     const sz = bookSizeRef.current;
     const baseOpts = {
       width: sz.w,
@@ -438,8 +438,9 @@ export function MushafReader({
     const nextData = pagesMapRef.current[targetPage] ?? getCachedPageSync(targetPage);
 
     const front = renderMushafPageCanvas(currData, baseOpts);
-    const under = renderMushafPageCanvas(nextData, baseOpts);
-    setWebglCanvases({ front, back: under, under });
+    const back = renderMushafPageCanvas(nextData, baseOpts);
+    setTurnDir(dir);
+    setWebglCanvases({ front, back });
   }, []);
 
   // Calm, dignified critically-damped paper spring controlled by user's `flipSpeed` setting!
@@ -843,11 +844,12 @@ export function MushafReader({
         )}
 
         <div ref={bookRef} className="qr-book">
-          {cssSlide.active && (
+          {/* Live Native Vector DOM Under-Page — revealed directly underneath WebGL curl & CSS slide (ZERO blur!) */}
+          {(webglVisible || cssSlide.active) && (
             <div className="qr-css-under" aria-hidden="true">
               <MushafPageSheet
-                data={pagesMap[page + cssSlide.dir]}
-                loading={!pagesMap[page + cssSlide.dir]}
+                data={pagesMap[page + (webglVisible ? turnDir : cssSlide.dir)]}
+                loading={!pagesMap[page + (webglVisible ? turnDir : cssSlide.dir)]}
                 error=""
                 onRetry={() => undefined}
                 fontSize={settings.fontSize}
@@ -897,7 +899,6 @@ export function MushafReader({
                 height={bookSize.h}
                 frontCanvas={webglCanvases.front}
                 backCanvas={webglCanvases.back}
-                underCanvas={webglCanvases.under}
                 frameRef={frameRef}
                 visible={webglVisible}
               />

@@ -184,7 +184,8 @@ export function renderMushafPageCanvas(
 ): HTMLCanvasElement {
   const w = Math.max(240, Math.round(opts.width));
   const h = Math.max(340, Math.round(opts.height));
-  const dpr = Math.min(2, Math.max(1, opts.dpr));
+  // Match full native Retina/OLED phone resolution (up to 3x DPR) so text is razor-sharp!
+  const dpr = Math.min(3, Math.max(1, opts.dpr));
   const pal = PALETTES[opts.theme];
 
   if (data) {
