@@ -8,6 +8,7 @@ import ziyaratCardUrl from '../../assets/worship/ziyarat.jpg';
 import amalCardUrl from '../../assets/worship/amal.jpg';
 import qiblaCardUrl from '../../assets/worship/qibla.jpg';
 import istikharaCardUrl from '../../assets/worship/istikhara.jpg';
+import worshipBgUrl from '../../assets/worship/worship-bg.jpg';
 
 /** A small mosque, since the icon set has none. Drawn on the same 24px grid as the others. */
 function Mosque({ size = 24 }: { size?: number }) {
@@ -44,6 +45,11 @@ export function WorshipPage() {
 
   return (
     <div dir="rtl" className="wsp">
+      <div
+        className="wsp-bg-layer"
+        aria-hidden="true"
+        style={{ backgroundImage: `url(${worshipBgUrl})` }}
+      />
       <header className="wsp-hero">
         <div className="wsp-hero-main">
           <span className="wsp-hero-icon"><Mosque size={34} /></span>
