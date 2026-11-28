@@ -4,6 +4,7 @@ import { MUSHAF_SURAHS } from '../data/mushafMeta';
 export type QuranTheme = 'light' | 'dark' | 'sepia';
 export type QuranThemePref = QuranTheme | 'auto';
 export type FlipMode = 'curl' | 'slide' | 'scroll';
+export type FlipSoundStyle = 'soft' | 'whisper' | 'crisp';
 export type DigitStyle = 'arabic' | 'latin';
 export type QuranTab = 'index' | 'search' | 'bookmarks' | 'settings';
 
@@ -24,6 +25,7 @@ export interface QuranSettings {
   doublePage: boolean;
   wakeLock: boolean;
   flipSound: boolean;
+  flipSoundStyle: FlipSoundStyle;
   reciterId: string;
   playbackRate: number;
   autoPlayNext: boolean;
@@ -44,6 +46,7 @@ const DEFAULT_SETTINGS: QuranSettings = {
   doublePage: true,
   wakeLock: true,
   flipSound: true,
+  flipSoundStyle: 'soft',
   reciterId: 'ar.alafasy',
   playbackRate: 1,
   autoPlayNext: true,

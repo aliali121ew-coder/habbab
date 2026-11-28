@@ -9,7 +9,7 @@ import {
   type MushafAyah, type MushafPageData,
 } from '../data/pageLoader';
 import { TOTAL_PAGES, juzForPage, surahForPage } from '../data/mushafMeta';
-import { useQuran, type FlipMode, type QuranTheme } from '../store/quranStore';
+import { useQuran, type FlipMode, type FlipSoundStyle, type QuranTheme } from '../store/quranStore';
 import { playPageFlipSound, warmPageAudio } from '../utils/pageSound';
 import { prewarmPageCanvases, renderMushafPageCanvas } from '../utils/mushafCanvasRenderer';
 import { QChip, QIconButton } from '../components/ui/Primitives';
@@ -509,7 +509,7 @@ export function MushafReader({
     const speedMul = Math.max(0.4, Math.min(2.0, settingsRef.current.flipSpeed ?? 1));
     ensurePages([next, next + 1]);
     if (settingsRef.current.flipSound) {
-      playPageFlipSound(Math.max(0.35, Math.min(1.05, 0.72 / speedMul)));
+      playPageFlipSound(settingsRef.current.flipSoundStyle ?? 'soft', speedMul);
     }
 
     if (settingsRef.current.flipMode === 'scroll' || reducedMotion) {
@@ -668,8 +668,7 @@ export function MushafReader({
 
       if (shouldCommit) {
         if (settingsRef.current.flipSound) {
-          const remRatio = Math.max(0.25, 1 - p);
-          playPageFlipSound(Math.max(0.32, Math.min(0.95, (0.68 * remRatio) / speedMul)));
+          playPageFlipSound(settingsRef.current.flipSoundStyle ?? 'soft', speedMul);
         }
         runSpringTo(dir, 1, Math.max(0.35 * speedMul, progressVelPerSec), () => setPage(next));
       } else {
@@ -762,6 +761,20 @@ export function MushafReader({
     const order: FlipMode[] = ['curl', 'slide', 'scroll'];
     updateSettings({ flipMode: order[(order.indexOf(settings.flipMode) + 1) % order.length] });
   };
+
+  const cycleSoundStyle = () => {
+    const order: FlipSoundStyle[] = ['soft', 'whisper', 'crisp'];
+    const curr = settings.flipSoundStyle ?? 'soft';
+    const nextStyle = order[(order.indexOf(curr) + 1) % order.length];
+    updateSettings({ flipSound: true, flipSoundStyle: nextStyle });
+    playPageFlipSound(nextStyle, settings.flipSpeed ?? 1);
+  };
+
+  const soundStyleLabel = (settings.flipSoundStyle ?? 'soft') === 'soft'
+    ? 'صوت: ناعم'
+    : settings.flipSoundStyle === 'whisper'
+      ? 'صوت: هادئ'
+      : 'صوت: كلاسيكي';
 
   const flipLabel = settings.flipMode === 'curl' ? 'تقليب ورقي' : settings.flipMode === 'slide' ? 'انزلاق' : 'تمرير';
   const currentSpeed = settings.flipSpeed ?? 1;
@@ -932,6 +945,9 @@ export function MushafReader({
         <div className="qr-tools-row">
           <QChip active={settings.flipMode === 'curl'} onClick={cycleFlipMode}>
             <BookOpen size={14} /> {flipLabel}
+          </QChip>
+          <QChip active={settings.flipSound} onClick={cycleSoundStyle}>
+            <Volume2 size={14} /> {soundStyleLabel}
           </QChip>
           <QChip active={settings.tajweed} onClick={() => updateSettings({ tajweed: !settings.tajweed })}>
             <Sparkles size={14} /> تجويد
