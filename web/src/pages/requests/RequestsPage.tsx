@@ -690,6 +690,45 @@ export function NewRequest({ step, draft, setDraft, delegates = [], delegateSlot
   const babilArea = useMemo(() => (draft.province === BABIL_PROVINCE ? parseBabilArea(draft.area) : { district: '', neighborhood: '' }), [draft.province, draft.area]);
   const canConfirmPlace = Boolean(draft.province) && (draft.province !== BABIL_PROVINCE || Boolean(babilArea.district));
 
+  type MissingKey = 'province' | 'district' | 'name' | 'phone' | 'title';
+  const [missingField, setMissingField] = useState<{ key: MissingKey; msg: string; pulse: number } | null>(null);
+
+  const provinceFieldRef = useRef<HTMLLabelElement | null>(null);
+  const provinceInputRef = useRef<HTMLSelectElement | null>(null);
+  const districtFieldRef = useRef<HTMLLabelElement | null>(null);
+  const districtInputRef = useRef<HTMLSelectElement | null>(null);
+  const nameFieldRef = useRef<HTMLLabelElement | null>(null);
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
+  const phoneFieldRef = useRef<HTMLLabelElement | null>(null);
+  const phoneInputRef = useRef<HTMLInputElement | null>(null);
+  const titleFieldRef = useRef<HTMLLabelElement | null>(null);
+  const titleInputRef = useRef<HTMLInputElement | null>(null);
+
+  const jumpToRequiredField = (
+    key: MissingKey,
+    msg: string,
+    fieldEl: HTMLElement | null,
+    controlEl: HTMLElement | null,
+  ) => {
+    setMissingField((prev) => ({ key, msg, pulse: (prev?.pulse ?? 0) + 1 }));
+    fieldEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    window.setTimeout(() => {
+      controlEl?.focus({ preventScroll: true });
+    }, 240);
+  };
+
+  // Clear field warning automatically once the user satisfies that specific field
+  useEffect(() => {
+    if (!missingField) return;
+    const satisfied =
+      (missingField.key === 'province' && Boolean(draft.province))
+      || (missingField.key === 'district' && Boolean(babilArea.district))
+      || (missingField.key === 'name' && (draft.name?.trim().length ?? 0) >= 3)
+      || (missingField.key === 'phone' && /^07\d{9}$/.test(draft.phone ?? ''))
+      || (missingField.key === 'title' && (draft.title?.trim().length ?? 0) >= 3);
+    if (satisfied) setMissingField(null);
+  }, [missingField, draft.province, babilArea.district, draft.name, draft.phone, draft.title]);
+
   const handleMapMove = useCallback((lat: number, lng: number, province: string, zoom: number) => {
     setFlyTarget(null);
     mapZoomRef.current = zoom;
@@ -765,7 +804,42 @@ export function NewRequest({ step, draft, setDraft, delegates = [], delegateSlot
   }
 
   const title = step === 1 ? 'نوع الطلب' : step === 2 ? 'حدد موقعك' : kindOf(draft.kind ?? 'general').title.replace(/^طلب /, '');
-  const ready = (draft.name?.trim().length ?? 0) >= 3 && /^07\d{9}$/.test(draft.phone ?? '') && (draft.title?.trim().length ?? 0) >= 3;
+
+  const handleConfirmPlace = () => {
+    if (!draft.province) {
+      jumpToRequiredField('province', 'يرجى اختيار المحافظة أو تحريك الدبوس على الخريطة', provinceFieldRef.current, provinceInputRef.current);
+      return;
+    }
+    if (draft.province === BABIL_PROVINCE && !babilArea.district) {
+      jumpToRequiredField('district', 'يرجى اختيار القضاء للمتابعة', districtFieldRef.current, districtInputRef.current);
+      return;
+    }
+    setMissingField(null);
+    go(3);
+  };
+
+  const handleSubmitClick = () => {
+    if (busy) return;
+    if ((draft.name?.trim().length ?? 0) < 3) {
+      jumpToRequiredField('name', 'يرجى كتابة الاسم الكامل (3 أحرف على الأقل)', nameFieldRef.current, nameInputRef.current);
+      return;
+    }
+    if (!/^07\d{9}$/.test(draft.phone ?? '')) {
+      jumpToRequiredField('phone', 'يرجى إدخال رقم هاتف عراقي صحيح يبدأ بـ 07 ويتكون من 11 رقماً', phoneFieldRef.current, phoneInputRef.current);
+      return;
+    }
+    if ((draft.title?.trim().length ?? 0) < 3) {
+      jumpToRequiredField('title', 'يرجى كتابة عنوان موجز للطلب', titleFieldRef.current, titleInputRef.current);
+      return;
+    }
+    setMissingField(null);
+    onSubmit();
+  };
+
+  const fieldWarnClass = (key: MissingKey) =>
+    missingField?.key === key
+      ? ` rq-field-missing ${missingField.pulse % 2 === 0 ? 'pulse-a' : 'pulse-b'}`
+      : '';
 
   return (
     <div dir="rtl" className={`rq rq-wizard step-${step}`}>
@@ -813,25 +887,27 @@ export function NewRequest({ step, draft, setDraft, delegates = [], delegateSlot
             <span className="rq-grip" aria-hidden />
             <PlaceCard r={draft} />
             <div className="rq-fields">
-              <label className="rq-field">
+              <label ref={provinceFieldRef} className={`rq-field${fieldWarnClass('province')}`}>
                 <span>المحافظة</span>
                 <span className="rq-input"><MapPin size={18} />
-                  <select name="province" value={draft.province ?? ''} onChange={(e) => handleProvinceChange(e.target.value)}>
+                  <select ref={provinceInputRef} name="province" value={draft.province ?? ''} onChange={(e) => handleProvinceChange(e.target.value)}>
                     <option value="" disabled>اختر المحافظة</option>
                     {PROVINCES.map((p) => <option key={p} value={p}>{p}</option>)}
                   </select>
                 </span>
+                {missingField?.key === 'province' && <small className="rq-field-req" role="alert">{missingField.msg}</small>}
               </label>
               {draft.province === BABIL_PROVINCE ? (
                 <>
-                  <label className="rq-field">
+                  <label ref={districtFieldRef} className={`rq-field${fieldWarnClass('district')}`}>
                     <span>القضاء</span>
                     <span className="rq-input"><Crosshair size={18} />
-                      <select name="district" value={babilArea.district} onChange={(e) => handleDistrictChange(e.target.value)}>
+                      <select ref={districtInputRef} name="district" value={babilArea.district} onChange={(e) => handleDistrictChange(e.target.value)}>
                         <option value="" disabled>اختر القضاء</option>
                         {BABIL_DISTRICTS.map((d) => <option key={d.name} value={d.name}>{d.name}</option>)}
                       </select>
                     </span>
+                    {missingField?.key === 'district' && <small className="rq-field-req" role="alert">{missingField.msg}</small>}
                   </label>
                   {babilArea.district === HASHIMIYAH_DISTRICT && (
                     <label className="rq-field">
@@ -856,7 +932,7 @@ export function NewRequest({ step, draft, setDraft, delegates = [], delegateSlot
                 <span className="rq-input"><FileText size={18} /><input name="landmark" value={draft.landmark ?? ''} onChange={(e) => set({ landmark: e.target.value })} placeholder="شارع، محلة، قرب..." /></span>
               </label>
             </div>
-            <button type="button" className="rq-primary rq-wide" disabled={!canConfirmPlace} onClick={() => go(3)}>
+            <button type="button" className="rq-primary rq-wide" aria-disabled={!canConfirmPlace} onClick={handleConfirmPlace}>
               تأكيد الموقع <ChevronLeft size={18} />
             </button>
           </div>
@@ -885,14 +961,16 @@ export function NewRequest({ step, draft, setDraft, delegates = [], delegateSlot
             </>
           )}
           <h3 className="rq-section">{families ? 'بيانات العائلة' : 'المعلومات الشخصية'}</h3>
-          <label className="rq-field">
+          <label ref={nameFieldRef} className={`rq-field${fieldWarnClass('name')}`}>
             <span>الاسم الكامل</span>
-            <span className="rq-input"><User size={18} /><input value={draft.name ?? ''} onChange={(e) => set({ name: e.target.value })} placeholder="أدخل اسمك الكامل" /></span>
+            <span className="rq-input"><User size={18} /><input ref={nameInputRef} value={draft.name ?? ''} onChange={(e) => set({ name: e.target.value })} placeholder="أدخل اسمك الكامل" /></span>
+            {missingField?.key === 'name' && <small className="rq-field-req" role="alert">{missingField.msg}</small>}
           </label>
-          <label className="rq-field">
+          <label ref={phoneFieldRef} className={`rq-field${fieldWarnClass('phone')}`}>
             <span>رقم الهاتف</span>
-            <span className="rq-input"><Phone size={18} /><input dir="ltr" inputMode="numeric" maxLength={11} value={draft.phone ?? ''}
+            <span className="rq-input"><Phone size={18} /><input ref={phoneInputRef} dir="ltr" inputMode="numeric" maxLength={11} value={draft.phone ?? ''}
               onChange={(e) => set({ phone: e.target.value.replace(/\D/g, '') })} placeholder="07xxxxxxxxx" /></span>
+            {missingField?.key === 'phone' && <small className="rq-field-req" role="alert">{missingField.msg}</small>}
           </label>
           {/* The manager picks any delegate; the public page shows only a registered family's own
               delegate (delegateSlot); a delegate's own request needs no field (it is theirs). */}
@@ -909,9 +987,10 @@ export function NewRequest({ step, draft, setDraft, delegates = [], delegateSlot
           ))}
 
           <h3 className="rq-section">تفاصيل الطلب</h3>
-          <label className="rq-field">
+          <label ref={titleFieldRef} className={`rq-field${fieldWarnClass('title')}`}>
             <span>عنوان الطلب</span>
-            <span className="rq-input"><Type size={18} /><input value={draft.title ?? ''} onChange={(e) => set({ title: e.target.value })} placeholder="وصف موجز للطلب" /></span>
+            <span className="rq-input"><Type size={18} /><input ref={titleInputRef} value={draft.title ?? ''} onChange={(e) => set({ title: e.target.value })} placeholder="وصف موجز للطلب" /></span>
+            {missingField?.key === 'title' && <small className="rq-field-req" role="alert">{missingField.msg}</small>}
           </label>
           <label className="rq-field">
             <span>وصف تفصيلي</span>
@@ -934,7 +1013,7 @@ export function NewRequest({ step, draft, setDraft, delegates = [], delegateSlot
 
           <div className="rq-submit">
             {error && <p className="rq-error" role="alert">{error}</p>}
-            <button type="button" className="rq-primary rq-wide" disabled={!ready || busy} onClick={onSubmit}>
+            <button type="button" className="rq-primary rq-wide" disabled={busy} onClick={handleSubmitClick}>
               {busy ? 'جارٍ الإرسال…' : editing ? 'حفظ التعديل' : submitLabel ?? 'تقديم الطلب'}
             </button>
           </div>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight, Bookmark, Check, Compass, Copy, LoaderCircle, LocateFixed, RotateCcw, Search, Sparkles,
 } from 'lucide-react';
@@ -156,11 +156,111 @@ export function QuranSection() {
 
 /* ══════════════════════════ 2 & 3 · الأدعية والزيارات ══════════════════════════ */
 
+type SubTab = 'duas' | 'search' | 'ashura' | 'days' | 'general';
+
+function normalizeAr(s: string): string {
+  return s
+    .replace(/[\u064B-\u065F\u0670]/g, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .toLowerCase();
+}
+
 export function ReaderSection({ kind }: { kind: 'duas' | 'ziyarat' }) {
-  const list: WorshipDoc[] = kind === 'duas' ? DUAS : ZIYARAT;
+  const ashuraDoc = ZIYARAT.find((z) => z.id === 'ashura') ?? ZIYARAT[0];
+  const todayIdx = new Date().getDay();
+
+  const [subTab, setSubTab] = useState<SubTab>(() => (kind === 'duas' ? 'duas' : 'general'));
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<WorshipDoc | null>(null);
   const [fontSize, setFontSize] = useState(22);
   const [copied, setCopied] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    setSelected(null);
+    setQuery('');
+    setSearchOpen(false);
+    setSubTab(kind === 'duas' ? 'duas' : 'general');
+  }, [kind]);
+
+  const selectZiyaratTab = (tab: SubTab) => {
+    if (tab === 'search') {
+      const nextOpen = !searchOpen;
+      setSearchOpen(nextOpen);
+      setSubTab(nextOpen ? 'search' : (kind === 'duas' ? 'duas' : 'general'));
+      setSelected(null);
+      if (nextOpen) {
+        window.setTimeout(() => searchInputRef.current?.focus(), 40);
+      } else {
+        setQuery('');
+      }
+      return;
+    }
+    setSearchOpen(false);
+    setQuery('');
+    setSubTab(tab);
+    if (tab === 'ashura') {
+      setSelected(ashuraDoc);
+    } else {
+      setSelected(null);
+    }
+  };
+
+  // Top 4-pill bar ONLY inside Ziyarat (كارت الزيارات فقط): البحث - زيارة عاشوراء - زيارة الأيام - زيارات عامة
+  const topTabsBar = kind === 'ziyarat' ? (
+    <nav className="wsp-tabs" aria-label="تبويبات الزيارات">
+      <button
+        type="button"
+        className={searchOpen ? 'on' : ''}
+        onClick={() => selectZiyaratTab('search')}
+      >
+        <Search size={15} /> البحث
+      </button>
+      <button
+        type="button"
+        className={!searchOpen && subTab === 'ashura' ? 'on' : ''}
+        onClick={() => selectZiyaratTab('ashura')}
+      >
+        زيارة عاشوراء
+      </button>
+      <button
+        type="button"
+        className={!searchOpen && subTab === 'days' ? 'on' : ''}
+        onClick={() => selectZiyaratTab('days')}
+      >
+        زيارة الأيام
+      </button>
+      <button
+        type="button"
+        className={!searchOpen && subTab === 'general' ? 'on' : ''}
+        onClick={() => selectZiyaratTab('general')}
+      >
+        زيارات عامة
+      </button>
+    </nav>
+  ) : null;
+
+  const qNorm = normalizeAr(query.trim());
+  const searchPool = kind === 'duas' ? DUAS : ZIYARAT;
+  const displayedDocs = searchOpen
+    ? (qNorm
+        ? searchPool.filter((doc) =>
+            normalizeAr(doc.title).includes(qNorm)
+            || normalizeAr(doc.summary).includes(qNorm)
+            || normalizeAr(doc.tag).includes(qNorm)
+            || doc.paragraphs.some((p) => normalizeAr(p).includes(qNorm)),
+          )
+        : (kind === 'duas' ? DUAS : ZIYARAT))
+    : subTab === 'duas'
+      ? DUAS
+      : subTab === 'days'
+        ? ZIYARAT.filter((z) => z.category === 'days')
+        : subTab === 'ashura'
+          ? ZIYARAT.filter((z) => z.category === 'ashura')
+          : ZIYARAT.filter((z) => z.category === 'general');
 
   if (selected) {
     const copyAll = () => {
@@ -170,39 +270,73 @@ export function ReaderSection({ kind }: { kind: 'duas' | 'ziyarat' }) {
       });
     };
     return (
-      <section className="wsp-panel" aria-label={selected.title}>
-        <div className="wsp-toolbar">
-          <button type="button" className="wsp-btn" onClick={() => setSelected(null)}>
-            <ArrowRight size={16} /> رجوع للقائمة
-          </button>
-          <strong>{selected.title}</strong>
-          <div style={{ display: 'flex', gap: 6 }}>
-            <button type="button" className="wsp-btn" onClick={() => setFontSize((f) => Math.max(16, f - 2))}>أ-</button>
-            <button type="button" className="wsp-btn" onClick={() => setFontSize((f) => Math.min(34, f + 2))}>أ+</button>
-            <button type="button" className="wsp-btn" onClick={copyAll}>
-              {copied ? <Check size={15} /> : <Copy size={15} />} {copied ? 'تم النسخ' : 'نسخ'}
+      <>
+        {topTabsBar}
+        <section className="wsp-panel" aria-label={selected.title}>
+          <div className="wsp-toolbar">
+            <button
+              type="button"
+              className="wsp-btn"
+              onClick={() => {
+                setSelected(null);
+                if (subTab === 'ashura') setSubTab(kind === 'duas' ? 'duas' : 'general');
+              }}
+            >
+              <ArrowRight size={16} /> رجوع للقائمة
             </button>
+            <strong>{selected.title}</strong>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button type="button" className="wsp-btn" onClick={() => setFontSize((f) => Math.max(16, f - 2))}>أ-</button>
+              <button type="button" className="wsp-btn" onClick={() => setFontSize((f) => Math.min(34, f + 2))}>أ+</button>
+              <button type="button" className="wsp-btn" onClick={copyAll}>
+                {copied ? <Check size={15} /> : <Copy size={15} />} {copied ? 'تم النسخ' : 'نسخ'}
+              </button>
+            </div>
           </div>
-        </div>
-        <article className="wsp-reader-text" style={{ fontSize }}>
-          {selected.paragraphs.map((p, i) => <p key={i}>{p}</p>)}
-        </article>
-      </section>
+          <article className="wsp-reader-text" style={{ fontSize }}>
+            {selected.paragraphs.map((p, i) => <p key={i}>{p}</p>)}
+          </article>
+        </section>
+      </>
     );
   }
 
   return (
-    <section className="wsp-panel" aria-label={kind === 'duas' ? 'الأدعية المأثورة' : 'الزيارات المأثورة'}>
-      <div className="wsp-list-grid">
-        {list.map((doc) => (
-          <button key={doc.id} type="button" className="wsp-doc-card" onClick={() => setSelected(doc)}>
-            <span className="wsp-doc-tag">{doc.tag}</span>
-            <strong>{doc.title}</strong>
-            <small>{doc.summary}</small>
-          </button>
-        ))}
-      </div>
-    </section>
+    <>
+      {topTabsBar}
+      <section className="wsp-panel" aria-label={kind === 'duas' ? 'الأدعية المأثورة' : 'الزيارات المأثورة'}>
+        {searchOpen && (
+          <label className="wsp-search">
+            <Search size={17} aria-hidden />
+            <input
+              ref={searchInputRef}
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="ابحث في العنوان أو نص الزيارة والدعاء…"
+            />
+          </label>
+        )}
+
+        <div className="wsp-list-grid">
+          {displayedDocs.map((doc) => {
+            const isToday = doc.category === 'days' && doc.dayIndex === todayIdx;
+            return (
+              <button key={doc.id} type="button" className={`wsp-doc-card${isToday ? ' is-today' : ''}`} onClick={() => setSelected(doc)}>
+                <span className="wsp-doc-tag">{doc.tag}{isToday ? ' · اليوم' : ''}</span>
+                <strong>{doc.title}</strong>
+                <small>{doc.summary}</small>
+              </button>
+            );
+          })}
+          {displayedDocs.length === 0 && (
+            <p style={{ margin: 0, padding: '16px 8px', textAlign: 'center', color: 'var(--ink-3)', fontWeight: 700 }}>
+              لا توجد نتائج مطابقة للبحث
+            </p>
+          )}
+        </div>
+      </section>
+    </>
   );
 }
 

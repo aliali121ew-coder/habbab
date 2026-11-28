@@ -217,6 +217,14 @@
   background: var(--surface); color: var(--ink); font: inherit; text-align: start; cursor: pointer;
   transition: border-color .15s, transform .15s;
 }
+.wsp-doc-card.is-today {
+  border-color: #2f7a5c;
+  background: color-mix(in srgb, #2f7a5c 6%, var(--surface));
+}
+:root[data-theme="dark"] .wsp-doc-card.is-today {
+  border-color: #34c27e;
+  background: color-mix(in srgb, #34c27e 12%, var(--surface));
+}
 .wsp-doc-card:hover { border-color: var(--bar-active); transform: translateY(-2px); }
 .wsp-doc-card strong { font-size: 1rem; font-weight: 800; }
 .wsp-doc-card small { color: var(--ink-3); font-size: .8rem; line-height: 1.55; }
@@ -340,6 +348,8 @@
 
 @media (max-width: 560px) {
   .wsp { gap: 16px; }
+  .wsp-tabs { gap: 5px; }
+  .wsp-tabs button { flex: 1 1 auto; justify-content: center; height: 36px; padding: 0 8px; font-size: .75rem; gap: 4px; border-radius: 11px; }
   .wsp-hero { padding: 16px 18px; border-radius: 20px; }
   .wsp-hero-icon { width: 52px; height: 52px; border-radius: 15px; }
   .wsp-hero h1 { font-size: 1.3rem; }

@@ -94,13 +94,6 @@ export function WorshipPage() {
         </>
       ) : (
         <>
-          <nav className="wsp-tabs" aria-label="أقسام العبادات">
-            {TILES.map(({ slug, title, icon: Icon }) => (
-              <button key={slug} type="button" className={section === slug ? 'on' : ''} onClick={() => setSection(slug)}>
-                <Icon size={15} /> {title}
-              </button>
-            ))}
-          </nav>
           {section === 'duas' && <ReaderSection kind="duas" />}
           {section === 'ziyarat' && <ReaderSection kind="ziyarat" />}
           {section === 'amal' && <AmalSection />}
