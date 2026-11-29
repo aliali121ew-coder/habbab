@@ -21,8 +21,12 @@ function PrayerGlyph({ id, size = 20 }: { id: PrayerEntry['id']; size?: number }
   return <Sun size={size} />;
 }
 
+import prayersCardUrl from '../../assets/worship/prayers.jpg';
+
 /**
- * Compact smoked-glass hero card placed ABOVE the Worship cards on the Worship hub.
+ * Top Prayer Times Card placed ABOVE the Worship cards:
+ * - On phones (< 768px): luxury illustrated card (`prayers.jpg`) matching the Worship card series 1:1.
+ * - On desktop (>= 768px): sleek smoked-glass wide banner above the 3-column grid.
  * Tapping opens the full Glassify/Ritual-style Prayer Times screen.
  */
 export function PrayerTopBannerCard({ onOpen }: { onOpen: () => void }) {
@@ -40,36 +44,56 @@ export function PrayerTopBannerCard({ onOpen }: { onOpen: () => void }) {
     [now, loc.lat, loc.lng, loc.tzHours, prefs.method],
   );
   const state = useMemo(() => getUpcomingPrayer(daily, now), [daily, now]);
+  const nextTimeStr = formatPrayerClock(state.upcoming.minutesFromMidnight, prefs.use24h);
 
   return (
-    <button
-      type="button"
-      className="pt-hub-card"
-      onClick={onOpen}
-      aria-label={`أوقات الصلاة — الصلاة القادمة ${state.upcoming.label} الساعة ${formatPrayerClock(state.upcoming.minutesFromMidnight, prefs.use24h)}`}
-    >
-      <div className="pt-hub-head">
-        <span className="pt-hub-tag">
-          <MapPin size={13} /> أوقات الصلاة · {loc.label}
+    <>
+      {/* Phone: Luxury illustrated card at the very top above القرآن الكريم */}
+      <button
+        type="button"
+        className="wsp-pcard wsp-pcard-prayers pt-phone-hero-card"
+        style={{ ['--i' as string]: 0 }}
+        aria-label={`أوقات الصلاة — ${state.upcoming.label} ${nextTimeStr}`}
+        onClick={onOpen}
+      >
+        <img src={prayersCardUrl} alt="" aria-hidden="true" loading="eager" decoding="async" />
+        <span className="wsp-pcard-content">
+          <strong>أوقات الصلاة</strong>
+          <small>{state.upcoming.label} <span dir="ltr">{nextTimeStr}</span> · {loc.label}</small>
+          <span className="wsp-pcard-cta" aria-hidden="true">دخول</span>
         </span>
-        <span className="pt-hub-more">
-          جميع الأوقات <ChevronLeft size={14} />
-        </span>
-      </div>
+      </button>
 
-      <div className="pt-hub-main">
-        <span className="pt-calligraphy">{state.upcoming.calligraphy}</span>
-
-        <span className="pt-icon-orb" aria-hidden="true">
-          <PrayerGlyph id={state.upcoming.id} size={20} />
-        </span>
-
-        <div className="pt-time-col" dir="ltr">
-          <strong>{formatPrayerClock(state.upcoming.minutesFromMidnight, prefs.use24h)}</strong>
-          <small dir="rtl">{formatRemainingArabic(state.remainingMinutes)}</small>
+      {/* Desktop: Wide smoked-glass banner above the 6-tile grid */}
+      <button
+        type="button"
+        className="pt-hub-card pt-desktop-hero-card"
+        onClick={onOpen}
+        aria-label={`أوقات الصلاة — الصلاة القادمة ${state.upcoming.label} الساعة ${nextTimeStr}`}
+      >
+        <div className="pt-hub-head">
+          <span className="pt-hub-tag">
+            <MapPin size={13} /> أوقات الصلاة · {loc.label}
+          </span>
+          <span className="pt-hub-more">
+            جميع الأوقات <ChevronLeft size={14} />
+          </span>
         </div>
-      </div>
-    </button>
+
+        <div className="pt-hub-main">
+          <span className="pt-calligraphy">{state.upcoming.calligraphy}</span>
+
+          <span className="pt-icon-orb" aria-hidden="true">
+            <PrayerGlyph id={state.upcoming.id} size={20} />
+          </span>
+
+          <div className="pt-time-col" dir="ltr">
+            <strong>{nextTimeStr}</strong>
+            <small dir="rtl">{formatRemainingArabic(state.remainingMinutes)}</small>
+          </div>
+        </div>
+      </button>
+    </>
   );
 }
 

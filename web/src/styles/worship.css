@@ -550,7 +550,7 @@
 .wsp-bead.rem { background: radial-gradient(circle at 35% 30%, #fde68a, #d97706); transform: scale(1.22); }
 
 @media (max-width: 560px) {
-  .wsp { gap: 16px; }
+  .wsp { gap: 14px; }
   .wsp-tabs { gap: 5px; }
   .wsp-tabs button { flex: 1 1 auto; justify-content: center; height: 36px; padding: 0 8px; font-size: .75rem; gap: 4px; border-radius: 11px; }
   .wsp-hero { padding: 16px 18px; border-radius: 20px; }
@@ -569,9 +569,19 @@
   .wsp-tile strong { font-size: .95rem; }
 }
 
-/* On phones, the top bar already displays "العبادات", so the Prayer Times card sits cleanly right at the top above the cards */
+/* On phones, the top bar already displays "العبادات", so the illustrated Prayer Times card sits cleanly right at the top above the cards */
+.pt-phone-hero-card { display: none; }
 @media (max-width: 767.98px) {
   .wsp-hero-hub { display: none; }
+  .pt-desktop-hero-card { display: none !important; }
+  .pt-phone-hero-card { display: block; }
+  .wsp-pcard-prayers { background: #3b0d1b; }
+  .wsp-pcard-prayers img { transform: scale(1.008); }
+  .wsp-pcard-prayers .wsp-pcard-content {
+    width: 50%;
+    padding: 12px 12px 12px 4px;
+    background: linear-gradient(270deg, rgb(32 6 14 / 30%) 0%, rgb(32 6 14 / 12%) 72%, transparent 100%);
+  }
 }
 
 /* ══════════════════════════════════════════════════════════════════════════════
