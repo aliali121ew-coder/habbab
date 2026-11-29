@@ -20,7 +20,13 @@
   inset: 0;
   z-index: 0;
   pointer-events: none;
+  background: radial-gradient(circle at 50% 0%, #e0f1eb 0%, #f1f7f5 48%, #f8fbf9 100%);
+  transition: background-color .24s ease;
+}
+
+:root[data-theme="dark"] .wsp-bg-layer {
   background-color: #0b2622;
+  background-image: var(--wsp-bg-url);
   background-position: center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -585,8 +591,50 @@
 }
 
 /* ══════════════════════════════════════════════════════════════════════════════
-   Prayer Times — Top Hub Card + Full Glassify / Ritual Smoked-Glass Screen
+   Prayer Times — Top Hub Card + Full Glassify / Ritual Screen
+   - Light Mode (الوضع النهاري): bright pearl-emerald daytime theme
+   - Dark Mode  (الوضع الليلي): frosted emerald-gold glass taking the pattern & palette of worship-bg.jpg
    ══════════════════════════════════════════════════════════════════════════════ */
+
+.pt-hub-card,
+.pt-screen {
+  --pt-card-bg: linear-gradient(165deg, rgb(255 255 255 / 96%) 0%, rgb(242 249 246 / 94%) 100%);
+  --pt-card-border: rgb(198 166 96 / 46%);
+  --pt-card-shadow: 0 12px 28px -18px rgb(16 48 40 / 18%), inset 0 1px 0 #ffffff;
+  --pt-pill-bg: color-mix(in srgb, #1f6b52 7%, #ffffff);
+  --pt-pill-border: rgb(31 107 82 / 14%);
+  --pt-ink: #0f2e26;
+  --pt-ink-muted: #55746b;
+  --pt-ink-dim: #739088;
+  --pt-active: #165942;
+  --pt-orb-bg: rgb(31 107 82 / 10%);
+  --pt-orb-border: rgb(31 107 82 / 20%);
+  --pt-orb-ink: #185c45;
+  --pt-ring-track: rgb(31 107 82 / 13%);
+  --pt-ring-arc: #1e6b52;
+  --pt-btn-bg: #ffffff;
+  --pt-btn-border: rgb(31 107 82 / 18%);
+}
+
+:root[data-theme="dark"] .pt-hub-card,
+:root[data-theme="dark"] .pt-screen {
+  --pt-card-bg: linear-gradient(165deg, rgb(17 58 52 / 68%) 0%, rgb(8 30 26 / 80%) 100%);
+  --pt-card-border: rgb(232 199 122 / 32%);
+  --pt-card-shadow: 0 16px 32px -18px rgb(0 0 0 / 60%), inset 0 1px 0 rgb(255 255 255 / 10%);
+  --pt-pill-bg: rgb(22 72 64 / 54%);
+  --pt-pill-border: rgb(232 199 122 / 22%);
+  --pt-ink: #fdf5df;
+  --pt-ink-muted: rgb(214 236 229 / 74%);
+  --pt-ink-dim: rgb(214 236 229 / 50%);
+  --pt-active: #fdf2d0;
+  --pt-orb-bg: rgb(232 199 122 / 14%);
+  --pt-orb-border: rgb(232 199 122 / 34%);
+  --pt-orb-ink: #f5dc9e;
+  --pt-ring-track: rgb(232 199 122 / 15%);
+  --pt-ring-arc: #f6df9e;
+  --pt-btn-bg: rgb(15 52 46 / 74%);
+  --pt-btn-border: rgb(232 199 122 / 32%);
+}
 
 .pt-hub-card {
   position: relative;
@@ -595,22 +643,19 @@
   gap: 10px;
   padding: 15px 18px 16px;
   border-radius: 24px;
-  border: 1.5px solid rgb(232 199 122 / 72%);
-  background: linear-gradient(155deg, rgb(22 28 30 / 88%) 0%, rgb(13 20 21 / 94%) 100%);
-  color: #fff;
+  border: 1.5px solid var(--pt-card-border);
+  background: var(--pt-card-bg);
+  color: var(--pt-ink);
   font: inherit;
   text-align: start;
   cursor: pointer;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  box-shadow:
-    0 16px 32px -16px rgb(0 0 0 / 65%),
-    inset 0 1px 0 rgb(255 255 255 / 14%);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: var(--pt-card-shadow);
   transition: transform .18s cubic-bezier(.22, 1, .36, 1), border-color .18s ease;
 }
 .pt-hub-card:active {
   transform: scale(.978);
-  border-color: #fdf1c8;
 }
 
 .pt-hub-head {
@@ -625,7 +670,7 @@
   gap: 5px;
   font-size: .76rem;
   font-weight: 700;
-  color: #f3d58d;
+  color: var(--pt-active);
 }
 .pt-hub-more {
   display: inline-flex;
@@ -635,9 +680,9 @@
   border-radius: 999px;
   font-size: .72rem;
   font-weight: 700;
-  color: #fce8b2;
-  background: rgb(255 255 255 / 8%);
-  border: 1px solid rgb(243 213 141 / 38%);
+  color: var(--pt-active);
+  background: var(--pt-orb-bg);
+  border: 1px solid var(--pt-orb-border);
 }
 
 .pt-hub-main,
@@ -653,7 +698,7 @@
   font-size: clamp(1.95rem, 7vw, 2.45rem);
   font-weight: 700;
   line-height: 1.15;
-  color: #ffffff;
+  color: var(--pt-ink);
   justify-self: start;
   letter-spacing: 0;
 }
@@ -664,9 +709,9 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: rgb(255 255 255 / 8%);
-  border: 1px solid rgb(255 255 255 / 10%);
-  color: #ffffff;
+  background: var(--pt-orb-bg);
+  border: 1px solid var(--pt-orb-border);
+  color: var(--pt-orb-ink);
 }
 
 .pt-time-col {
@@ -679,29 +724,26 @@
   font-size: clamp(1.38rem, 5.2vw, 1.65rem);
   font-weight: 700;
   line-height: 1.1;
-  color: #ffffff;
+  color: var(--pt-ink);
   font-variant-numeric: tabular-nums;
   letter-spacing: .01em;
 }
 .pt-time-col small {
   font-size: .76rem;
   font-weight: 600;
-  color: rgb(255 255 255 / 56%);
+  color: var(--pt-ink-muted);
 }
 
-/* ── Full Glassify / Ritual Prayer Screen ── */
+/* ── Full Prayer Times Screen — Sits directly over background so Dark mode takes background pattern! ── */
 .pt-screen {
   display: grid;
   gap: 12px;
   max-width: 520px;
   width: 100%;
   margin-inline: auto;
-  padding: 14px 12px 18px;
-  border-radius: 28px;
-  background: linear-gradient(180deg, rgb(15 16 18 / 92%) 0%, rgb(10 11 13 / 96%) 100%);
-  border: 1px solid rgb(255 255 255 / 9%);
-  box-shadow: 0 24px 48px -20px rgb(0 0 0 / 78%);
-  color: #ffffff;
+  padding: 2px 0 12px;
+  background: transparent;
+  color: var(--pt-ink);
 }
 
 .pt-screen-bar {
@@ -716,9 +758,12 @@
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  border: 1px solid rgb(255 255 255 / 10%);
-  background: rgb(32 34 37 / 90%);
-  color: #ffffff;
+  border: 1px solid var(--pt-btn-border);
+  background: var(--pt-btn-bg);
+  color: var(--pt-ink);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 6px 16px -8px rgb(0 0 0 / 18%);
   display: grid;
   place-items: center;
   cursor: pointer;
@@ -727,9 +772,9 @@
 }
 .pt-round-btn.active,
 .pt-round-btn:active {
-  background: rgb(243 213 141 / 20%);
-  border-color: rgb(243 213 141 / 60%);
-  color: #f3d58d;
+  background: var(--pt-orb-bg);
+  border-color: var(--pt-orb-border);
+  color: var(--pt-orb-ink);
 }
 
 .pt-screen-title {
@@ -738,24 +783,26 @@
 }
 .pt-screen-title strong {
   display: block;
-  font-size: 1.02rem;
+  font-size: 1.04rem;
   font-weight: 800;
   letter-spacing: .01em;
-  color: #ffffff;
+  color: var(--pt-ink);
 }
 .pt-screen-title small {
   display: block;
-  font-size: .72rem;
+  font-size: .73rem;
   font-weight: 600;
-  color: rgb(255 255 255 / 50%);
+  color: var(--pt-ink-muted);
   margin-top: 1px;
 }
 
 .pt-glass-card {
   border-radius: 24px;
-  background: linear-gradient(165deg, rgb(31 33 36 / 92%) 0%, rgb(22 23 26 / 96%) 100%);
-  border: 1px solid rgb(255 255 255 / 8%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 6%);
+  background: var(--pt-card-bg);
+  border: 1px solid var(--pt-card-border);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: var(--pt-card-shadow);
 }
 
 .pt-pair-card {
@@ -773,7 +820,7 @@
 .pt-table-col {
   display: grid;
   gap: 6px;
-  color: rgb(255 255 255 / 46%);
+  color: var(--pt-ink-dim);
 }
 .pt-table-col span {
   font-size: .76rem;
@@ -785,7 +832,7 @@
   font-variant-numeric: tabular-nums;
 }
 .pt-table-col.active {
-  color: #ffffff;
+  color: var(--pt-active);
 }
 .pt-table-col.active span {
   font-weight: 800;
@@ -807,20 +854,20 @@
   gap: 4px;
   padding: 14px 10px;
   border-radius: 18px;
-  background: rgb(45 47 51 / 88%);
-  border: 1px solid rgb(255 255 255 / 6%);
+  background: var(--pt-pill-bg);
+  border: 1px solid var(--pt-pill-border);
   text-align: center;
 }
 .pt-banner-pill span {
   font-size: .74rem;
   font-weight: 600;
-  color: rgb(255 255 255 / 64%);
+  color: var(--pt-ink-muted);
 }
 .pt-banner-pill strong {
   font-size: 1.52rem;
   font-weight: 800;
   line-height: 1.15;
-  color: #ffffff;
+  color: var(--pt-ink);
   font-variant-numeric: tabular-nums;
 }
 
@@ -852,12 +899,12 @@
 }
 .pt-ring-track {
   fill: none;
-  stroke: rgb(255 255 255 / 9%);
+  stroke: var(--pt-ring-track);
   stroke-width: 7.5;
 }
 .pt-ring-arc {
   fill: none;
-  stroke: #ffffff;
+  stroke: var(--pt-ring-arc);
   stroke-width: 7.5;
   stroke-linecap: round;
   transform: rotate(-90deg);
@@ -877,7 +924,7 @@
 .pt-ring-top-time {
   font-size: .82rem;
   font-weight: 700;
-  color: #ffffff;
+  color: var(--pt-ink);
   font-variant-numeric: tabular-nums;
 }
 .pt-ring-callig {
@@ -886,24 +933,24 @@
   font-weight: 700;
   line-height: 1.32;
   margin-top: 4px;
-  color: #ffffff;
+  color: var(--pt-ink);
 }
 .pt-ring-label {
   font-size: .75rem;
   font-weight: 600;
-  color: rgb(255 255 255 / 62%);
+  color: var(--pt-ink-muted);
 }
 .pt-ring-big-time {
   font-size: 1.48rem;
   font-weight: 800;
   line-height: 1.15;
-  color: #ffffff;
+  color: var(--pt-ink);
   font-variant-numeric: tabular-nums;
 }
 .pt-ring-rem {
   font-size: .68rem;
   font-weight: 600;
-  color: rgb(255 255 255 / 54%);
+  color: var(--pt-ink-muted);
 }
 
 /* Bottom Hijri Date + Active Prayer Footer Strip */
@@ -917,12 +964,12 @@
 .pt-date-hijri {
   font-size: .84rem;
   font-weight: 700;
-  color: rgb(255 255 255 / 88%);
+  color: var(--pt-ink);
 }
 .pt-date-prayer {
   font-size: .88rem;
   font-weight: 800;
-  color: #ffffff;
+  color: var(--pt-active);
   white-space: nowrap;
 }
 
@@ -939,15 +986,15 @@
   gap: 8px;
   font-size: .8rem;
   font-weight: 700;
-  color: rgb(255 255 255 / 78%);
+  color: var(--pt-ink-muted);
 }
 .pt-settings-row select {
   height: 34px;
   padding: 0 10px;
   border-radius: 10px;
-  border: 1px solid rgb(255 255 255 / 14%);
-  background: rgb(45 47 51 / 95%);
-  color: #fff;
+  border: 1px solid var(--pt-pill-border);
+  background: var(--pt-pill-bg);
+  color: var(--pt-ink);
   font: inherit;
   font-size: .8rem;
 }
@@ -958,9 +1005,9 @@
   height: 34px;
   padding: 0 10px;
   border-radius: 10px;
-  border: 1px solid rgb(243 213 141 / 45%);
-  background: rgb(243 213 141 / 14%);
-  color: #f3d58d;
+  border: 1px solid var(--pt-orb-border);
+  background: var(--pt-orb-bg);
+  color: var(--pt-orb-ink);
   font: inherit;
   font-size: .76rem;
   font-weight: 700;
@@ -971,8 +1018,8 @@
   gap: 4px;
   padding: 3px;
   border-radius: 10px;
-  background: rgb(15 16 18 / 80%);
-  border: 1px solid rgb(255 255 255 / 10%);
+  background: var(--pt-pill-bg);
+  border: 1px solid var(--pt-pill-border);
 }
 .pt-mini-seg button {
   height: 28px;
@@ -980,13 +1027,16 @@
   border: 0;
   border-radius: 7px;
   background: transparent;
-  color: rgb(255 255 255 / 60%);
+  color: var(--pt-ink-muted);
   font: inherit;
   font-size: .74rem;
   font-weight: 700;
   cursor: pointer;
 }
 .pt-mini-seg button.on {
-  background: #ffffff;
-  color: #111315;
+  background: var(--pt-active);
+  color: #ffffff;
+}
+:root[data-theme="dark"] .pt-mini-seg button.on {
+  color: #0b241f;
 }

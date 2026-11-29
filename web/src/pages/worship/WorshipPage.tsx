@@ -49,7 +49,7 @@ export function WorshipPage() {
       <div
         className="wsp-bg-layer"
         aria-hidden="true"
-        style={{ backgroundImage: `url(${worshipBgUrl})` }}
+        style={{ ['--wsp-bg-url' as string]: `url(${worshipBgUrl})` }}
       />
       {section === 'prayers' ? (
         <PrayerTimesScreen onBack={() => setSection(null)} />
