@@ -257,6 +257,163 @@
 }
 
 /* ── Duas & Ziyarat cards and reader ── */
+.wsp-zgrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (min-width: 768px) {
+  .wsp-zgrid {
+    gap: 16px;
+    max-width: 820px;
+    width: 100%;
+    margin-inline: auto;
+  }
+}
+
+.wsp-zcard {
+  --zc1: #1f6b52;
+  --zc2: #389876;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 152px;
+  padding: 18px 10px 16px;
+  border-radius: 22px;
+  border: 1.5px solid rgb(216 182 108 / 62%);
+  background: linear-gradient(165deg, rgb(255 255 255 / 95%) 0%, rgb(243 249 246 / 91%) 100%);
+  color: #102e27;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow:
+    0 14px 28px -16px rgb(6 22 19 / 48%),
+    inset 0 1px 0 rgb(255 255 255 / 85%);
+  animation: wsp-zcard-in .48s cubic-bezier(.22, 1, .36, 1) both;
+  animation-delay: calc(var(--zi, 0) * 55ms);
+  transition: transform .18s cubic-bezier(.22, 1, .36, 1), border-color .18s ease, box-shadow .18s ease;
+}
+
+:root[data-theme="dark"] .wsp-zcard {
+  border-color: rgb(232 199 122 / 42%);
+  background: linear-gradient(165deg, rgb(16 48 43 / 88%) 0%, rgb(8 26 23 / 94%) 100%);
+  color: #fdf2d2;
+  box-shadow:
+    0 16px 30px -16px rgb(0 0 0 / 68%),
+    inset 0 1px 0 rgb(255 255 255 / 12%);
+}
+
+/* Subtle Islamic arch & golden top accent inside each 2x2 card */
+.wsp-zcard-ornament {
+  position: absolute;
+  top: -34px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 128px;
+  height: 86px;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--zc2) 20%, transparent) 0%, transparent 72%);
+  border-bottom: 1px solid rgb(216 182 108 / 26%);
+  pointer-events: none;
+}
+:root[data-theme="dark"] .wsp-zcard-ornament {
+  background: radial-gradient(circle, color-mix(in srgb, var(--zc2) 26%, transparent) 0%, transparent 72%);
+  border-bottom-color: rgb(232 199 122 / 22%);
+}
+
+.wsp-zcard::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 24%;
+  right: 24%;
+  height: 2.5px;
+  border-radius: 99px 99px 0 0;
+  background: linear-gradient(90deg, transparent, rgb(216 182 108 / 85%), transparent);
+  pointer-events: none;
+}
+
+.wsp-zcard:active {
+  transform: scale(.968);
+  border-color: #e8c77a;
+}
+@media (hover: hover) {
+  .wsp-zcard:hover {
+    transform: translateY(-3px);
+    border-color: #e2bd6b;
+    box-shadow: 0 18px 34px -16px rgb(6 22 19 / 60%);
+  }
+}
+
+.wsp-zcard-badge {
+  position: relative;
+  z-index: 1;
+  width: 54px;
+  height: 54px;
+  display: grid;
+  place-items: center;
+  border-radius: 17px;
+  color: #fff;
+  background: linear-gradient(140deg, var(--zc1), var(--zc2));
+  border: 1.5px solid rgb(245 220 158 / 65%);
+  box-shadow: 0 10px 20px -10px color-mix(in srgb, var(--zc1) 75%, transparent);
+  margin-bottom: 4px;
+}
+:root[data-theme="dark"] .wsp-zcard-badge {
+  box-shadow: 0 10px 22px -10px rgb(0 0 0 / 65%);
+}
+
+.ztone-emerald { --zc1: #1e624c; --zc2: #359474; }
+.ztone-crimson { --zc1: #882335; --zc2: #b83b50; }
+.ztone-amber   { --zc1: #9e6518; --zc2: #cb8b2c; }
+.ztone-teal    { --zc1: #165e68; --zc2: #298c98; }
+.ztone-sage    { --zc1: #2b5946; --zc2: #4a846b; }
+.ztone-royal   { --zc1: #27476e; --zc2: #3f6ca1; }
+
+.wsp-zcard-title {
+  position: relative;
+  z-index: 1;
+  font-size: clamp(.85rem, 3.85vw, 1.04rem);
+  font-weight: 800;
+  line-height: 1.35;
+  color: inherit;
+  white-space: nowrap;
+}
+
+.wsp-zcard-sub {
+  position: relative;
+  z-index: 1;
+  font-size: .74rem;
+  font-weight: 600;
+  color: #4f6c64;
+  line-height: 1.3;
+}
+:root[data-theme="dark"] .wsp-zcard-sub {
+  color: rgb(226 241 236 / 74%);
+}
+
+.wsp-zsoon {
+  justify-items: center;
+  padding: 24px 18px;
+}
+.wsp-zsoon .wsp-toolbar {
+  width: 100%;
+}
+
+@keyframes wsp-zcard-in {
+  from { opacity: 0; transform: translateY(14px) scale(.97); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wsp-zcard { animation: none; }
+}
+
 .wsp-list-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
 .wsp-doc-card {
   display: grid; gap: 6px; padding: 16px; border-radius: 18px; border: 1px solid var(--line);

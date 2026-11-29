@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   ArrowRight, Bookmark, Check, Compass, Copy, LoaderCircle, LocateFixed, RotateCcw, Search, Sparkles,
 } from 'lucide-react';
@@ -156,111 +156,137 @@ export function QuranSection() {
 
 /* ══════════════════════════ 2 & 3 · الأدعية والزيارات ══════════════════════════ */
 
-type SubTab = 'duas' | 'search' | 'ashura' | 'days' | 'general';
-
-function normalizeAr(s: string): string {
-  return s
-    .replace(/[\u064B-\u065F\u0670]/g, '')
-    .replace(/[أإآ]/g, 'ا')
-    .replace(/ة/g, 'ه')
-    .replace(/ى/g, 'ي')
-    .toLowerCase();
+interface ZiyaratCategoryCard {
+  id: string;
+  title: string;
+  subtitle: string;
+  tone: 'emerald' | 'crimson' | 'amber' | 'teal' | 'sage' | 'royal';
+  icon: (props: { size?: number }) => ReactNode;
 }
 
-export function ReaderSection({ kind }: { kind: 'duas' | 'ziyarat' }) {
-  const ashuraDoc = ZIYARAT.find((z) => z.id === 'ashura') ?? ZIYARAT[0];
-  const todayIdx = new Date().getDay();
+function ShrineDomeIcon({ size = 26 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M12 2.5v2" />
+      <path d="M6.5 11.5C6.5 8 9 5.5 12 4.5c3 1 5.5 3.5 5.5 7" />
+      <path d="M4 11.5h16v8.5H4z" />
+      <path d="M9.5 20v-4a2.5 2.5 0 0 1 5 0v4" />
+      <path d="M2.5 20h19" />
+    </svg>
+  );
+}
 
-  const [subTab, setSubTab] = useState<SubTab>(() => (kind === 'duas' ? 'duas' : 'general'));
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [query, setQuery] = useState('');
+function AshuraBannerIcon({ size = 26 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M5 3v18" />
+      <path d="M5 4.5h12.5l-2.4 3.75 2.4 3.75H5" />
+      <path d="M10.5 7.2a1.6 1.6 0 1 0 0 2.2" />
+    </svg>
+  );
+}
+
+function DaysCrescentIcon({ size = 26 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M15.5 4.5a7.5 7.5 0 1 0 4 13.5 6.5 6.5 0 0 1-4-13.5Z" />
+      <path d="M17.5 5v3M16 6.5h3" />
+    </svg>
+  );
+}
+
+function MahdiStarIcon({ size = 26 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="5.5" y="5.5" width="13" height="13" rx="1.2" />
+      <rect x="5.5" y="5.5" width="13" height="13" rx="1.2" transform="rotate(45 12 12)" />
+      <circle cx="12" cy="12" r="2.2" />
+    </svg>
+  );
+}
+
+function MihrabArchIcon({ size = 26 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M5 20V10.5C5 6.8 8.2 4 12 3c3.8 1 7 3.8 7 7.5V20" />
+      <path d="M8.5 20v-7.5c0-2.1 1.6-3.8 3.5-4.5 1.9.7 3.5 2.4 3.5 4.5V20" />
+      <path d="M3.5 20h17" />
+      <path d="M12 8v3" />
+    </svg>
+  );
+}
+
+function ScrollBookIcon({ size = 26 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M12 6.5C10.2 5.2 7.5 4.8 4.5 5.2v12.6c3-.4 5.7 0 7.5 1.3 1.8-1.3 4.5-1.7 7.5-1.3V5.2c-3-.4-5.7 0-7.5 1.3Z" />
+      <path d="M12 6.5v12.6" />
+    </svg>
+  );
+}
+
+const ZIYARAT_CARDS: ZiyaratCategoryCard[] = [
+  { id: 'imams', title: 'زيارة الأئمة', subtitle: 'المعصومين (ع)', tone: 'emerald', icon: ShrineDomeIcon },
+  { id: 'ashura', title: 'زيارة عاشوراء', subtitle: 'سيد الشهداء (ع)', tone: 'crimson', icon: AshuraBannerIcon },
+  { id: 'days', title: 'زيارات الأيام', subtitle: 'أيام الأسبوع', tone: 'amber', icon: DaysCrescentIcon },
+  { id: 'mahdi', title: 'زيارة الإمام المهدي', subtitle: 'صاحب الزمان (عج)', tone: 'teal', icon: MahdiStarIcon },
+  { id: 'graves', title: 'زيارة أهل القبور', subtitle: 'المؤمنين والمؤمنات', tone: 'sage', icon: MihrabArchIcon },
+  { id: 'general', title: 'زيارات عامة', subtitle: 'زيارات جامعة', tone: 'royal', icon: ScrollBookIcon },
+];
+
+export function ReaderSection({ kind }: { kind: 'duas' | 'ziyarat' }) {
   const [selected, setSelected] = useState<WorshipDoc | null>(null);
+  const [pickedZiyaratCard, setPickedZiyaratCard] = useState<ZiyaratCategoryCard | null>(null);
   const [fontSize, setFontSize] = useState(22);
   const [copied, setCopied] = useState(false);
-  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
-  useEffect(() => {
-    setSelected(null);
-    setQuery('');
-    setSearchOpen(false);
-    setSubTab(kind === 'duas' ? 'duas' : 'general');
-  }, [kind]);
-
-  const selectZiyaratTab = (tab: SubTab) => {
-    if (tab === 'search') {
-      const nextOpen = !searchOpen;
-      setSearchOpen(nextOpen);
-      setSubTab(nextOpen ? 'search' : (kind === 'duas' ? 'duas' : 'general'));
-      setSelected(null);
-      if (nextOpen) {
-        window.setTimeout(() => searchInputRef.current?.focus(), 40);
-      } else {
-        setQuery('');
-      }
-      return;
+  if (kind === 'ziyarat') {
+    if (pickedZiyaratCard) {
+      const Icon = pickedZiyaratCard.icon;
+      return (
+        <section className="wsp-panel wsp-zsoon" aria-label={pickedZiyaratCard.title}>
+          <div className="wsp-toolbar">
+            <button type="button" className="wsp-btn" onClick={() => setPickedZiyaratCard(null)}>
+              <ArrowRight size={16} /> جميع الزيارات
+            </button>
+          </div>
+          <div className={`wsp-zcard-badge ztone-${pickedZiyaratCard.tone}`} style={{ marginInline: 'auto' }}>
+            <Icon size={28} />
+          </div>
+          <strong style={{ fontSize: '1.15rem', fontWeight: 800, textAlign: 'center' }}>
+            {pickedZiyaratCard.title}
+          </strong>
+          <p style={{ margin: 0, textAlign: 'center', color: 'var(--ink-3)', fontSize: '.88rem' }}>
+            قيد الإعداد — ستُضاف نصوص وتفاصيل هذا القسم قريباً بإذن الله.
+          </p>
+        </section>
+      );
     }
-    setSearchOpen(false);
-    setQuery('');
-    setSubTab(tab);
-    if (tab === 'ashura') {
-      setSelected(ashuraDoc);
-    } else {
-      setSelected(null);
-    }
-  };
 
-  // Top 4-pill bar ONLY inside Ziyarat (كارت الزيارات فقط): البحث - زيارة عاشوراء - زيارة الأيام - زيارات عامة
-  const topTabsBar = kind === 'ziyarat' ? (
-    <nav className="wsp-tabs" aria-label="تبويبات الزيارات">
-      <button
-        type="button"
-        className={searchOpen ? 'on' : ''}
-        onClick={() => selectZiyaratTab('search')}
-      >
-        <Search size={15} /> البحث
-      </button>
-      <button
-        type="button"
-        className={!searchOpen && subTab === 'ashura' ? 'on' : ''}
-        onClick={() => selectZiyaratTab('ashura')}
-      >
-        زيارة عاشوراء
-      </button>
-      <button
-        type="button"
-        className={!searchOpen && subTab === 'days' ? 'on' : ''}
-        onClick={() => selectZiyaratTab('days')}
-      >
-        زيارة الأيام
-      </button>
-      <button
-        type="button"
-        className={!searchOpen && subTab === 'general' ? 'on' : ''}
-        onClick={() => selectZiyaratTab('general')}
-      >
-        زيارات عامة
-      </button>
-    </nav>
-  ) : null;
-
-  const qNorm = normalizeAr(query.trim());
-  const searchPool = kind === 'duas' ? DUAS : ZIYARAT;
-  const displayedDocs = searchOpen
-    ? (qNorm
-        ? searchPool.filter((doc) =>
-            normalizeAr(doc.title).includes(qNorm)
-            || normalizeAr(doc.summary).includes(qNorm)
-            || normalizeAr(doc.tag).includes(qNorm)
-            || doc.paragraphs.some((p) => normalizeAr(p).includes(qNorm)),
-          )
-        : (kind === 'duas' ? DUAS : ZIYARAT))
-    : subTab === 'duas'
-      ? DUAS
-      : subTab === 'days'
-        ? ZIYARAT.filter((z) => z.category === 'days')
-        : subTab === 'ashura'
-          ? ZIYARAT.filter((z) => z.category === 'ashura')
-          : ZIYARAT.filter((z) => z.category === 'general');
+    return (
+      <section className="wsp-zgrid" aria-label="أقسام الزيارات">
+        {ZIYARAT_CARDS.map((card, idx) => {
+          const Icon = card.icon;
+          return (
+            <button
+              key={card.id}
+              type="button"
+              className={`wsp-zcard ztone-${card.tone}`}
+              style={{ ['--zi' as string]: idx }}
+              onClick={() => setPickedZiyaratCard(card)}
+            >
+              <span className="wsp-zcard-ornament" aria-hidden="true" />
+              <span className={`wsp-zcard-badge ztone-${card.tone}`} aria-hidden="true">
+                <Icon size={26} />
+              </span>
+              <strong className="wsp-zcard-title">{card.title}</strong>
+              <small className="wsp-zcard-sub">{card.subtitle}</small>
+            </button>
+          );
+        })}
+      </section>
+    );
+  }
 
   if (selected) {
     const copyAll = () => {
@@ -270,73 +296,39 @@ export function ReaderSection({ kind }: { kind: 'duas' | 'ziyarat' }) {
       });
     };
     return (
-      <>
-        {topTabsBar}
-        <section className="wsp-panel" aria-label={selected.title}>
-          <div className="wsp-toolbar">
-            <button
-              type="button"
-              className="wsp-btn"
-              onClick={() => {
-                setSelected(null);
-                if (subTab === 'ashura') setSubTab(kind === 'duas' ? 'duas' : 'general');
-              }}
-            >
-              <ArrowRight size={16} /> رجوع للقائمة
+      <section className="wsp-panel" aria-label={selected.title}>
+        <div className="wsp-toolbar">
+          <button type="button" className="wsp-btn" onClick={() => setSelected(null)}>
+            <ArrowRight size={16} /> رجوع للقائمة
+          </button>
+          <strong>{selected.title}</strong>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button type="button" className="wsp-btn" onClick={() => setFontSize((f) => Math.max(16, f - 2))}>أ-</button>
+            <button type="button" className="wsp-btn" onClick={() => setFontSize((f) => Math.min(34, f + 2))}>أ+</button>
+            <button type="button" className="wsp-btn" onClick={copyAll}>
+              {copied ? <Check size={15} /> : <Copy size={15} />} {copied ? 'تم النسخ' : 'نسخ'}
             </button>
-            <strong>{selected.title}</strong>
-            <div style={{ display: 'flex', gap: 6 }}>
-              <button type="button" className="wsp-btn" onClick={() => setFontSize((f) => Math.max(16, f - 2))}>أ-</button>
-              <button type="button" className="wsp-btn" onClick={() => setFontSize((f) => Math.min(34, f + 2))}>أ+</button>
-              <button type="button" className="wsp-btn" onClick={copyAll}>
-                {copied ? <Check size={15} /> : <Copy size={15} />} {copied ? 'تم النسخ' : 'نسخ'}
-              </button>
-            </div>
           </div>
-          <article className="wsp-reader-text" style={{ fontSize }}>
-            {selected.paragraphs.map((p, i) => <p key={i}>{p}</p>)}
-          </article>
-        </section>
-      </>
+        </div>
+        <article className="wsp-reader-text" style={{ fontSize }}>
+          {selected.paragraphs.map((p, i) => <p key={i}>{p}</p>)}
+        </article>
+      </section>
     );
   }
 
   return (
-    <>
-      {topTabsBar}
-      <section className="wsp-panel" aria-label={kind === 'duas' ? 'الأدعية المأثورة' : 'الزيارات المأثورة'}>
-        {searchOpen && (
-          <label className="wsp-search">
-            <Search size={17} aria-hidden />
-            <input
-              ref={searchInputRef}
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="ابحث في العنوان أو نص الزيارة والدعاء…"
-            />
-          </label>
-        )}
-
-        <div className="wsp-list-grid">
-          {displayedDocs.map((doc) => {
-            const isToday = doc.category === 'days' && doc.dayIndex === todayIdx;
-            return (
-              <button key={doc.id} type="button" className={`wsp-doc-card${isToday ? ' is-today' : ''}`} onClick={() => setSelected(doc)}>
-                <span className="wsp-doc-tag">{doc.tag}{isToday ? ' · اليوم' : ''}</span>
-                <strong>{doc.title}</strong>
-                <small>{doc.summary}</small>
-              </button>
-            );
-          })}
-          {displayedDocs.length === 0 && (
-            <p style={{ margin: 0, padding: '16px 8px', textAlign: 'center', color: 'var(--ink-3)', fontWeight: 700 }}>
-              لا توجد نتائج مطابقة للبحث
-            </p>
-          )}
-        </div>
-      </section>
-    </>
+    <section className="wsp-panel" aria-label="الأدعية المأثورة">
+      <div className="wsp-list-grid">
+        {DUAS.map((doc) => (
+          <button key={doc.id} type="button" className="wsp-doc-card" onClick={() => setSelected(doc)}>
+            <span className="wsp-doc-tag">{doc.tag}</span>
+            <strong>{doc.title}</strong>
+            <small>{doc.summary}</small>
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }
 
