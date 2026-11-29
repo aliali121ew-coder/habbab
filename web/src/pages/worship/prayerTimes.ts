@@ -1,0 +1,245 @@
+import { PROVINCE_LIST } from '../requests/locations';
+
+export type CalcMethod = 'jafari' | 'mwl';
+
+export interface PrayerPrefs {
+  province: string;
+  customLat?: number | null;
+  customLng?: number | null;
+  customLabel?: string | null;
+  method: CalcMethod;
+  use24h: boolean;
+}
+
+export interface PrayerEntry {
+  id: 'fajr' | 'sunrise' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';
+  label: string;
+  calligraphy: string;
+  minutesFromMidnight: number;
+  isMainPrayer: boolean;
+}
+
+export interface DailyPrayers {
+  entries: PrayerEntry[];
+  midnightMinutes: number;
+  imsakMinutes: number;
+}
+
+const PREFS_KEY = 'ahbab:worship:prayer-prefs:v1';
+
+const DEFAULT_PREFS: PrayerPrefs = {
+  province: 'بابل',
+  customLat: null,
+  customLng: null,
+  customLabel: null,
+  method: 'jafari',
+  use24h: false,
+};
+
+export function loadPrayerPrefs(): PrayerPrefs {
+  try {
+    const raw = localStorage.getItem(PREFS_KEY);
+    if (!raw) return DEFAULT_PREFS;
+    return { ...DEFAULT_PREFS, ...(JSON.parse(raw) as Partial<PrayerPrefs>) };
+  } catch {
+    return DEFAULT_PREFS;
+  }
+}
+
+export function savePrayerPrefs(prefs: PrayerPrefs): void {
+  try {
+    localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+  } catch { /* storage full */ }
+}
+
+export function resolveCoords(prefs: PrayerPrefs): { lat: number; lng: number; label: string; tzHours: number } {
+  if (prefs.customLat != null && prefs.customLng != null) {
+    const tzHours = -new Date().getTimezoneOffset() / 60;
+    return {
+      lat: prefs.customLat,
+      lng: prefs.customLng,
+      label: prefs.customLabel || 'موقعي الحالي',
+      tzHours: Number.isFinite(tzHours) ? tzHours : 3,
+    };
+  }
+  const found = PROVINCE_LIST.find((p) => p.name === prefs.province) ?? PROVINCE_LIST[3]; // بابل
+  return { lat: found.lat, lng: found.lng, label: found.name, tzHours: 3 };
+}
+
+const DEG = Math.PI / 180;
+const RAD = 180 / Math.PI;
+
+function julianDate(year: number, month: number, day: number): number {
+  let y = year;
+  let m = month;
+  if (m <= 2) {
+    y -= 1;
+    m += 12;
+  }
+  const A = Math.floor(y / 100);
+  const B = 2 - A + Math.floor(A / 4);
+  return Math.floor(365.25 * (y + 4716)) + Math.floor(30.6001 * (m + 1)) + day + B - 1524.5;
+}
+
+function sunPosition(jd: number): { decl: number; eqTimeHours: number } {
+  const d = jd - 2451545.0;
+  const g = ((357.529 + 0.98560028 * d) % 360) * DEG;
+  const q = ((280.459 + 0.98564736 * d) % 360 + 360) % 360;
+  const L = ((q + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) % 360) * DEG;
+  const e = (23.439 - 0.00000036 * d) * DEG;
+
+  const decl = Math.asin(Math.sin(e) * Math.sin(L));
+  let ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)) * RAD / 15;
+  ra = ((ra % 24) + 24) % 24;
+
+  let eq = q / 15 - ra;
+  if (eq > 12) eq -= 24;
+  if (eq < -12) eq += 24;
+  return { decl, eqTimeHours: eq };
+}
+
+function hourAngleHours(lat: number, decl: number, belowHorizonDeg: number): number {
+  const num = -Math.sin(belowHorizonDeg * DEG) - Math.sin(lat * DEG) * Math.sin(decl);
+  const den = Math.cos(lat * DEG) * Math.cos(decl);
+  const cosH = Math.max(-1, Math.min(1, num / den));
+  return (Math.acos(cosH) * RAD) / 15;
+}
+
+function asrOffsetHours(lat: number, decl: number, shadowFactor = 1): number {
+  const angle = Math.atan(1 / (shadowFactor + Math.tan(Math.abs(lat * DEG - decl))));
+  const num = Math.sin(angle) - Math.sin(lat * DEG) * Math.sin(decl);
+  const den = Math.cos(lat * DEG) * Math.cos(decl);
+  const cosH = Math.max(-1, Math.min(1, num / den));
+  return (Math.acos(cosH) * RAD) / 15;
+}
+
+function toMinutes(hours: number): number {
+  const norm = ((hours % 24) + 24) % 24;
+  return Math.round(norm * 60);
+}
+
+export function computeDailyPrayers(
+  date: Date,
+  lat: number,
+  lng: number,
+  tzHours: number,
+  method: CalcMethod,
+): DailyPrayers {
+  const jd = julianDate(date.getFullYear(), date.getMonth() + 1, date.getDate()) - lng / (15 * 24);
+  const { decl, eqTimeHours } = sunPosition(jd + 0.5);
+
+  const noon = 12 + tzHours - lng / 15 - eqTimeHours;
+  const fajrAngle = method === 'jafari' ? 16 : 18;
+  const maghribAngle = method === 'jafari' ? 4 : 0.833;
+  const ishaAngle = method === 'jafari' ? 14 : 17;
+
+  const fajrH = noon - hourAngleHours(lat, decl, fajrAngle);
+  const sunriseH = noon - hourAngleHours(lat, decl, 0.833);
+  const dhuhrH = noon + 1 / 60; // +1 min ihtiyat
+  const asrH = noon + asrOffsetHours(lat, decl, 1);
+  const sunsetH = noon + hourAngleHours(lat, decl, 0.833);
+  const maghribH = noon + hourAngleHours(lat, decl, maghribAngle);
+  const ishaH = noon + hourAngleHours(lat, decl, ishaAngle);
+
+  // Islamic Midnight: midpoint from Sunset to Fajr
+  const nightSpan = ((fajrH + 24 - sunsetH) % 24);
+  const midnightH = (sunsetH + nightSpan / 2) % 24;
+
+  const fajrMin = toMinutes(fajrH);
+
+  const entries: PrayerEntry[] = [
+    { id: 'fajr', label: 'الفجر', calligraphy: 'الفَجْرُ', minutesFromMidnight: fajrMin, isMainPrayer: true },
+    { id: 'sunrise', label: 'الشروق', calligraphy: 'الشُّرُوقُ', minutesFromMidnight: toMinutes(sunriseH), isMainPrayer: false },
+    { id: 'dhuhr', label: 'الظهر', calligraphy: 'الظُّهْرُ', minutesFromMidnight: toMinutes(dhuhrH), isMainPrayer: true },
+    { id: 'asr', label: 'العصر', calligraphy: 'العَصْرُ', minutesFromMidnight: toMinutes(asrH), isMainPrayer: true },
+    { id: 'maghrib', label: 'المغرب', calligraphy: 'المَغْرِبُ', minutesFromMidnight: toMinutes(maghribH), isMainPrayer: true },
+    { id: 'isha', label: 'العشاء', calligraphy: 'العِشَاءُ', minutesFromMidnight: toMinutes(ishaH), isMainPrayer: true },
+  ];
+
+  return {
+    entries,
+    midnightMinutes: toMinutes(midnightH),
+    imsakMinutes: (fajrMin - 10 + 1440) % 1440,
+  };
+}
+
+export function formatPrayerClock(minutesFromMidnight: number, use24h: boolean): string {
+  const total = ((minutesFromMidnight % 1440) + 1440) % 1440;
+  const h24 = Math.floor(total / 60);
+  const m = total % 60;
+  const mm = String(m).padStart(2, '0');
+  if (use24h) {
+    return `${String(h24).padStart(2, '0')}:${mm}`;
+  }
+  const h12 = h24 % 12 || 12;
+  return `${String(h12).padStart(2, '0')}:${mm}`;
+}
+
+export interface UpcomingPrayerState {
+  upcoming: PrayerEntry;
+  previous: PrayerEntry;
+  remainingMinutes: number;
+  progress: number; // 0..1 elapsed from previous to upcoming
+}
+
+export function getUpcomingPrayer(daily: DailyPrayers, now: Date): UpcomingPrayerState {
+  const nowMin = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+  const list = daily.entries;
+
+  for (let i = 0; i < list.length; i++) {
+    if (list[i].minutesFromMidnight > nowMin) {
+      const upcoming = list[i];
+      const previous = i === 0 ? list[list.length - 1] : list[i - 1];
+      const span = i === 0
+        ? (1440 - previous.minutesFromMidnight) + upcoming.minutesFromMidnight
+        : upcoming.minutesFromMidnight - previous.minutesFromMidnight;
+      const elapsed = i === 0
+        ? (nowMin + (1440 - previous.minutesFromMidnight))
+        : (nowMin - previous.minutesFromMidnight);
+      const rem = Math.max(1, Math.ceil(upcoming.minutesFromMidnight - nowMin));
+      return {
+        upcoming,
+        previous,
+        remainingMinutes: rem,
+        progress: Math.max(0.06, Math.min(0.96, elapsed / Math.max(1, span))),
+      };
+    }
+  }
+
+  // After Isha -> upcoming is tomorrow's Fajr
+  const upcoming = list[0];
+  const previous = list[list.length - 1];
+  const span = (1440 - previous.minutesFromMidnight) + upcoming.minutesFromMidnight;
+  const elapsed = nowMin - previous.minutesFromMidnight;
+  const rem = Math.max(1, Math.ceil((1440 - nowMin) + upcoming.minutesFromMidnight));
+  return {
+    upcoming,
+    previous,
+    remainingMinutes: rem,
+    progress: Math.max(0.06, Math.min(0.96, elapsed / Math.max(1, span))),
+  };
+}
+
+export function formatRemainingArabic(mins: number): string {
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  if (h <= 0) return `بعد ${m} د`;
+  if (m === 0) return `بعد ${h} س`;
+  return `بعد ${h} س ${m} د`;
+}
+
+export function formatHijriDateArabic(date: Date): string {
+  try {
+    return new Intl.DateTimeFormat('ar-IQ-u-ca-islamic-umalqura-nu-latn', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+    }).format(date);
+  } catch {
+    return new Intl.DateTimeFormat('ar-IQ-u-nu-latn', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+    }).format(date);
+  }
+}

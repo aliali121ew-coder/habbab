@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowRight, BookOpen, Compass, Hand, Sparkles, type LucideIcon } from 'lucide-react';
 import { AmalSection, IstikharaSection, QiblaSection, ReaderSection } from './WorshipSections';
+import { PrayerTimesScreen, PrayerTopBannerCard } from './PrayerTimesSection';
 import { QuranApp } from './quran/QuranApp';
 import quranCardUrl from '../../assets/worship/quran.jpg';
 import duasCardUrl from '../../assets/worship/duas.jpg';
@@ -21,7 +22,7 @@ function Mosque({ size = 24 }: { size?: number }) {
   );
 }
 
-type SectionSlug = 'quran' | 'duas' | 'ziyarat' | 'amal' | 'qibla' | 'istikhara';
+type SectionSlug = 'quran' | 'duas' | 'ziyarat' | 'amal' | 'qibla' | 'istikhara' | 'prayers';
 type Tile = { slug: SectionSlug; title: string; hint: string; tone: string; icon: LucideIcon | typeof Mosque; cardImg: string };
 
 // The order follows the reference: right column first on an Arabic screen.
@@ -50,61 +51,70 @@ export function WorshipPage() {
         aria-hidden="true"
         style={{ backgroundImage: `url(${worshipBgUrl})` }}
       />
-      <header className="wsp-hero">
-        <div className="wsp-hero-main">
-          <span className="wsp-hero-icon"><Mosque size={34} /></span>
-          <div>
-            <h1>{current ? current.title : 'العبادات'}</h1>
-            <p>{current ? current.hint : 'زادك الروحي في مكان واحد'}</p>
-          </div>
-        </div>
-        {current && (
-          <button type="button" className="wsp-back" onClick={() => setSection(null)}>
-            <ArrowRight size={17} /> جميع الأقسام
-          </button>
-        )}
-      </header>
-
-      {!section ? (
-        <>
-          <div className="wsp-grid">
-            {TILES.map(({ slug, title, hint, tone, icon: Icon }) => (
-              <button key={slug} type="button" className={`wsp-tile tone-${tone}`} onClick={() => setSection(slug)}>
-                <span className="wsp-tile-icon"><Icon size={34} /></span>
-                <strong>{title}</strong>
-                <small>{hint}</small>
-              </button>
-            ))}
-          </div>
-
-          {/* Phone-only: 6 stacked luxury illustrated cards with crisp live Arabic titles & دخول CTA */}
-          <div className="wsp-phone-cards" aria-label="أقسام العبادات">
-            {TILES.map(({ slug, title, hint, cardImg }, idx) => (
-              <button
-                key={slug}
-                type="button"
-                className={`wsp-pcard wsp-pcard-${slug}`}
-                style={{ ['--i' as string]: idx }}
-                aria-label={`${title} — ${hint}`}
-                onClick={() => setSection(slug)}
-              >
-                <img src={cardImg} alt="" aria-hidden="true" loading={idx < 3 ? 'eager' : 'lazy'} decoding="async" />
-                <span className="wsp-pcard-content">
-                  <strong>{title}</strong>
-                  <small>{hint}</small>
-                  <span className="wsp-pcard-cta" aria-hidden="true">دخول</span>
-                </span>
-              </button>
-            ))}
-          </div>
-        </>
+      {section === 'prayers' ? (
+        <PrayerTimesScreen onBack={() => setSection(null)} />
       ) : (
         <>
-          {section === 'duas' && <ReaderSection kind="duas" />}
-          {section === 'ziyarat' && <ReaderSection kind="ziyarat" />}
-          {section === 'amal' && <AmalSection />}
-          {section === 'qibla' && <QiblaSection />}
-          {section === 'istikhara' && <IstikharaSection />}
+          <header className={`wsp-hero${!section ? ' wsp-hero-hub' : ''}`}>
+            <div className="wsp-hero-main">
+              <span className="wsp-hero-icon"><Mosque size={34} /></span>
+              <div>
+                <h1>{current ? current.title : 'العبادات'}</h1>
+                <p>{current ? current.hint : 'زادك الروحي في مكان واحد'}</p>
+              </div>
+            </div>
+            {current && (
+              <button type="button" className="wsp-back" onClick={() => setSection(null)}>
+                <ArrowRight size={17} /> جميع الأقسام
+              </button>
+            )}
+          </header>
+
+          {!section ? (
+            <>
+              {/* Top Prayer Times Card ABOVE the Worship Cards */}
+              <PrayerTopBannerCard onOpen={() => setSection('prayers')} />
+
+              <div className="wsp-grid">
+                {TILES.map(({ slug, title, hint, tone, icon: Icon }) => (
+                  <button key={slug} type="button" className={`wsp-tile tone-${tone}`} onClick={() => setSection(slug)}>
+                    <span className="wsp-tile-icon"><Icon size={34} /></span>
+                    <strong>{title}</strong>
+                    <small>{hint}</small>
+                  </button>
+                ))}
+              </div>
+
+              {/* Phone-only: 6 stacked luxury illustrated cards with crisp live Arabic titles & دخول CTA */}
+              <div className="wsp-phone-cards" aria-label="أقسام العبادات">
+                {TILES.map(({ slug, title, hint, cardImg }, idx) => (
+                  <button
+                    key={slug}
+                    type="button"
+                    className={`wsp-pcard wsp-pcard-${slug}`}
+                    style={{ ['--i' as string]: idx }}
+                    aria-label={`${title} — ${hint}`}
+                    onClick={() => setSection(slug)}
+                  >
+                    <img src={cardImg} alt="" aria-hidden="true" loading={idx < 3 ? 'eager' : 'lazy'} decoding="async" />
+                    <span className="wsp-pcard-content">
+                      <strong>{title}</strong>
+                      <small>{hint}</small>
+                      <span className="wsp-pcard-cta" aria-hidden="true">دخول</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : (
+            <>
+              {section === 'duas' && <ReaderSection kind="duas" />}
+              {section === 'ziyarat' && <ReaderSection kind="ziyarat" />}
+              {section === 'amal' && <AmalSection />}
+              {section === 'qibla' && <QiblaSection />}
+              {section === 'istikhara' && <IstikharaSection />}
+            </>
+          )}
         </>
       )}
     </div>

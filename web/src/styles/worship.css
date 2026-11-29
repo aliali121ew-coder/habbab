@@ -568,3 +568,415 @@
   .wsp-tile-icon { width: 60px; height: 60px; border-radius: 18px; }
   .wsp-tile strong { font-size: .95rem; }
 }
+
+/* On phones, the top bar already displays "العبادات", so the Prayer Times card sits cleanly right at the top above the cards */
+@media (max-width: 767.98px) {
+  .wsp-hero-hub { display: none; }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   Prayer Times — Top Hub Card + Full Glassify / Ritual Smoked-Glass Screen
+   ══════════════════════════════════════════════════════════════════════════════ */
+
+.pt-hub-card {
+  position: relative;
+  width: 100%;
+  display: grid;
+  gap: 10px;
+  padding: 15px 18px 16px;
+  border-radius: 24px;
+  border: 1.5px solid rgb(232 199 122 / 72%);
+  background: linear-gradient(155deg, rgb(22 28 30 / 88%) 0%, rgb(13 20 21 / 94%) 100%);
+  color: #fff;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow:
+    0 16px 32px -16px rgb(0 0 0 / 65%),
+    inset 0 1px 0 rgb(255 255 255 / 14%);
+  transition: transform .18s cubic-bezier(.22, 1, .36, 1), border-color .18s ease;
+}
+.pt-hub-card:active {
+  transform: scale(.978);
+  border-color: #fdf1c8;
+}
+
+.pt-hub-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pt-hub-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: .76rem;
+  font-weight: 700;
+  color: #f3d58d;
+}
+.pt-hub-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: .72rem;
+  font-weight: 700;
+  color: #fce8b2;
+  background: rgb(255 255 255 / 8%);
+  border: 1px solid rgb(243 213 141 / 38%);
+}
+
+.pt-hub-main,
+.pt-pair-card {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 10px;
+}
+
+.pt-calligraphy {
+  font-family: 'Amiri', 'Noto Naskh Arabic', serif;
+  font-size: clamp(1.95rem, 7vw, 2.45rem);
+  font-weight: 700;
+  line-height: 1.15;
+  color: #ffffff;
+  justify-self: start;
+  letter-spacing: 0;
+}
+
+.pt-icon-orb {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgb(255 255 255 / 8%);
+  border: 1px solid rgb(255 255 255 / 10%);
+  color: #ffffff;
+}
+
+.pt-time-col {
+  justify-self: end;
+  text-align: left;
+  display: grid;
+  gap: 2px;
+}
+.pt-time-col strong {
+  font-size: clamp(1.38rem, 5.2vw, 1.65rem);
+  font-weight: 700;
+  line-height: 1.1;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .01em;
+}
+.pt-time-col small {
+  font-size: .76rem;
+  font-weight: 600;
+  color: rgb(255 255 255 / 56%);
+}
+
+/* ── Full Glassify / Ritual Prayer Screen ── */
+.pt-screen {
+  display: grid;
+  gap: 12px;
+  max-width: 520px;
+  width: 100%;
+  margin-inline: auto;
+  padding: 14px 12px 18px;
+  border-radius: 28px;
+  background: linear-gradient(180deg, rgb(15 16 18 / 92%) 0%, rgb(10 11 13 / 96%) 100%);
+  border: 1px solid rgb(255 255 255 / 9%);
+  box-shadow: 0 24px 48px -20px rgb(0 0 0 / 78%);
+  color: #ffffff;
+}
+
+.pt-screen-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 2px 4px;
+}
+
+.pt-round-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid rgb(255 255 255 / 10%);
+  background: rgb(32 34 37 / 90%);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex: none;
+  transition: background-color .16s ease, border-color .16s ease;
+}
+.pt-round-btn.active,
+.pt-round-btn:active {
+  background: rgb(243 213 141 / 20%);
+  border-color: rgb(243 213 141 / 60%);
+  color: #f3d58d;
+}
+
+.pt-screen-title {
+  text-align: center;
+  min-width: 0;
+}
+.pt-screen-title strong {
+  display: block;
+  font-size: 1.02rem;
+  font-weight: 800;
+  letter-spacing: .01em;
+  color: #ffffff;
+}
+.pt-screen-title small {
+  display: block;
+  font-size: .72rem;
+  font-weight: 600;
+  color: rgb(255 255 255 / 50%);
+  margin-top: 1px;
+}
+
+.pt-glass-card {
+  border-radius: 24px;
+  background: linear-gradient(165deg, rgb(31 33 36 / 92%) 0%, rgb(22 23 26 / 96%) 100%);
+  border: 1px solid rgb(255 255 255 / 8%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 6%);
+}
+
+.pt-pair-card {
+  padding: 20px 20px;
+}
+
+/* 5-Prayer Horizontal Strip */
+.pt-table-card {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  padding: 18px 10px;
+  text-align: center;
+}
+.pt-table-col {
+  display: grid;
+  gap: 6px;
+  color: rgb(255 255 255 / 46%);
+}
+.pt-table-col span {
+  font-size: .76rem;
+  font-weight: 600;
+}
+.pt-table-col b {
+  font-size: .88rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.pt-table-col.active {
+  color: #ffffff;
+}
+.pt-table-col.active span {
+  font-weight: 800;
+}
+.pt-table-col.active b {
+  font-weight: 800;
+}
+
+/* Dual Inner-Pill Banner */
+.pt-banner-outer {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 10px;
+}
+.pt-banner-pill {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 14px 10px;
+  border-radius: 18px;
+  background: rgb(45 47 51 / 88%);
+  border: 1px solid rgb(255 255 255 / 6%);
+  text-align: center;
+}
+.pt-banner-pill span {
+  font-size: .74rem;
+  font-weight: 600;
+  color: rgb(255 255 255 / 64%);
+}
+.pt-banner-pill strong {
+  font-size: 1.52rem;
+  font-weight: 800;
+  line-height: 1.15;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dual Square Circular-Arc Gauge Rings */
+.pt-rings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.pt-ring-card {
+  aspect-ratio: 1 / 1;
+  padding: 12px;
+  display: grid;
+  place-items: center;
+}
+.pt-ring-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 152px;
+  aspect-ratio: 1 / 1;
+  display: grid;
+  place-items: center;
+}
+.pt-ring-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.pt-ring-track {
+  fill: none;
+  stroke: rgb(255 255 255 / 9%);
+  stroke-width: 7.5;
+}
+.pt-ring-arc {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 7.5;
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: 50% 50%;
+}
+.pt-ring-inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  text-align: center;
+  padding: 8px;
+}
+.pt-ring-top-time {
+  font-size: .82rem;
+  font-weight: 700;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+.pt-ring-callig {
+  font-family: 'Amiri', 'Noto Naskh Arabic', serif;
+  font-size: 1.52rem;
+  font-weight: 700;
+  line-height: 1.32;
+  margin-top: 4px;
+  color: #ffffff;
+}
+.pt-ring-label {
+  font-size: .75rem;
+  font-weight: 600;
+  color: rgb(255 255 255 / 62%);
+}
+.pt-ring-big-time {
+  font-size: 1.48rem;
+  font-weight: 800;
+  line-height: 1.15;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+.pt-ring-rem {
+  font-size: .68rem;
+  font-weight: 600;
+  color: rgb(255 255 255 / 54%);
+}
+
+/* Bottom Hijri Date + Active Prayer Footer Strip */
+.pt-date-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 15px 18px;
+}
+.pt-date-hijri {
+  font-size: .84rem;
+  font-weight: 700;
+  color: rgb(255 255 255 / 88%);
+}
+.pt-date-prayer {
+  font-size: .88rem;
+  font-weight: 800;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+/* Inline Settings Box */
+.pt-settings-box {
+  padding: 12px 14px;
+  display: grid;
+  gap: 10px;
+}
+.pt-settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: .8rem;
+  font-weight: 700;
+  color: rgb(255 255 255 / 78%);
+}
+.pt-settings-row select {
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid rgb(255 255 255 / 14%);
+  background: rgb(45 47 51 / 95%);
+  color: #fff;
+  font: inherit;
+  font-size: .8rem;
+}
+.pt-gps-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid rgb(243 213 141 / 45%);
+  background: rgb(243 213 141 / 14%);
+  color: #f3d58d;
+  font: inherit;
+  font-size: .76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pt-mini-seg {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgb(15 16 18 / 80%);
+  border: 1px solid rgb(255 255 255 / 10%);
+}
+.pt-mini-seg button {
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: rgb(255 255 255 / 60%);
+  font: inherit;
+  font-size: .74rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pt-mini-seg button.on {
+  background: #ffffff;
+  color: #111315;
+}
