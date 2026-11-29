@@ -9,6 +9,7 @@ import {
   type IstikharaResult, type SurahMeta, type WorshipDoc,
 } from './worshipData';
 import { MAHDI_ZIYARAT } from './mahdiZiyarat';
+import { ASHURA_ZIYARAT } from './ashuraZiyarat';
 
 const toArabicDigits = (n: number) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
 
@@ -236,6 +237,7 @@ const ZIYARAT_CARDS: ZiyaratCategoryCard[] = [
 ];
 
 const ZIYARAT_CATEGORY_DOCS: Partial<Record<string, WorshipDoc[]>> = {
+  ashura: ASHURA_ZIYARAT,
   mahdi: MAHDI_ZIYARAT,
 };
 
@@ -269,8 +271,15 @@ export function ReaderSection({ kind }: { kind: 'duas' | 'ziyarat' }) {
         return (
           <section className="wsp-zcat-wrap" aria-label={selected.title}>
             <div className="wsp-zcat-bar">
-              <button type="button" className="wsp-zback-btn" onClick={() => setSelected(null)}>
-                <ArrowRight size={16} /> {pickedZiyaratCard.title}
+              <button
+                type="button"
+                className="wsp-zback-btn"
+                onClick={() => {
+                  setSelected(null);
+                  if (categoryDocs.length === 1) setPickedZiyaratCard(null);
+                }}
+              >
+                <ArrowRight size={16} /> {categoryDocs.length === 1 ? 'جميع الزيارات' : pickedZiyaratCard.title}
               </button>
               <div style={{ display: 'flex', gap: 6 }}>
                 <button type="button" className="wsp-ztool-btn" onClick={() => setFontSize((f) => Math.max(17, f - 2))} aria-label="تصغير الخط">أ−</button>
@@ -394,9 +403,10 @@ export function ReaderSection({ kind }: { kind: 'duas' | 'ziyarat' }) {
               className={`wsp-zcard ztone-${card.tone}`}
               style={{ ['--zi' as string]: idx }}
               onClick={() => {
-                setSelected(null);
+                const docs = ZIYARAT_CATEGORY_DOCS[card.id];
                 setZQuery('');
                 setPickedZiyaratCard(card);
+                setSelected(docs?.length === 1 ? docs[0] : null);
               }}
             >
               <span className="wsp-zcard-ornament" aria-hidden="true" />
