@@ -348,9 +348,7 @@ export function ReaderSection({ kind }: { kind: 'duas' | 'ziyarat' }) {
                 >
                   <span className="wsp-zdoc-num" aria-hidden="true">{idx + 1}</span>
                   <div className="wsp-zdoc-info">
-                    <span className="wsp-zdoc-tag">{doc.tag}</span>
                     <strong>{doc.title}</strong>
-                    <small>{doc.summary}</small>
                   </div>
                 </button>
               ))}
