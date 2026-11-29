@@ -5,9 +5,10 @@ import {
 import { api } from '../../api';
 import { PROVINCE_LIST, distanceKm } from '../requests/locations';
 import {
-  DAILY_AMAL, DUAS, ISTIKHARA_VERSES, OFFLINE_SURAHS, SURAHS, ZIYARAT,
+  DAILY_AMAL, DUAS, ISTIKHARA_VERSES, OFFLINE_SURAHS, SURAHS,
   type IstikharaResult, type SurahMeta, type WorshipDoc,
 } from './worshipData';
+import { MAHDI_ZIYARAT } from './mahdiZiyarat';
 
 const toArabicDigits = (n: number) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
 
@@ -234,14 +235,135 @@ const ZIYARAT_CARDS: ZiyaratCategoryCard[] = [
   { id: 'general', title: 'زيارات عامة', subtitle: 'زيارات جامعة', tone: 'royal', icon: ScrollBookIcon },
 ];
 
+const ZIYARAT_CATEGORY_DOCS: Partial<Record<string, WorshipDoc[]>> = {
+  mahdi: MAHDI_ZIYARAT,
+};
+
+function normalizeSearchAr(s: string): string {
+  return s
+    .replace(/[\u064B-\u065F\u0670]/g, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .toLowerCase();
+}
+
 export function ReaderSection({ kind }: { kind: 'duas' | 'ziyarat' }) {
   const [selected, setSelected] = useState<WorshipDoc | null>(null);
   const [pickedZiyaratCard, setPickedZiyaratCard] = useState<ZiyaratCategoryCard | null>(null);
+  const [zQuery, setZQuery] = useState('');
   const [fontSize, setFontSize] = useState(22);
   const [copied, setCopied] = useState(false);
 
   if (kind === 'ziyarat') {
     if (pickedZiyaratCard) {
+      const categoryDocs = ZIYARAT_CATEGORY_DOCS[pickedZiyaratCard.id];
+
+      if (categoryDocs && selected) {
+        const copyAll = () => {
+          void navigator.clipboard?.writeText(`${selected.title}\n\n${selected.paragraphs.join('\n\n')}`).then(() => {
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1800);
+          });
+        };
+        return (
+          <section className="wsp-zcat-wrap" aria-label={selected.title}>
+            <div className="wsp-zcat-bar">
+              <button type="button" className="wsp-zback-btn" onClick={() => setSelected(null)}>
+                <ArrowRight size={16} /> {pickedZiyaratCard.title}
+              </button>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <button type="button" className="wsp-ztool-btn" onClick={() => setFontSize((f) => Math.max(17, f - 2))} aria-label="تصغير الخط">أ−</button>
+                <button type="button" className="wsp-ztool-btn" onClick={() => setFontSize((f) => Math.min(34, f + 2))} aria-label="تكبير الخط">أ+</button>
+                <button type="button" className="wsp-ztool-btn" onClick={copyAll}>
+                  {copied ? <Check size={15} /> : <Copy size={15} />} {copied ? 'تم' : 'نسخ'}
+                </button>
+              </div>
+            </div>
+
+            <article className="wsp-zreader-card" style={{ fontSize }}>
+              <header className="wsp-zreader-banner">
+                <strong>{selected.title}</strong>
+                <small>{selected.tag}</small>
+              </header>
+              <div className="wsp-zreader-body">
+                {selected.paragraphs.map((p, i) => {
+                  const isBasmala = p.startsWith('بِسْمِ اللَّهِ');
+                  const isDivider = p.startsWith('﴿') && p.endsWith('﴾');
+                  if (isBasmala) return <p key={i} className="wsp-zreader-basmala">{p}</p>;
+                  if (isDivider) return <div key={i} className="wsp-zreader-divider">{p}</div>;
+                  return <p key={i}>{p}</p>;
+                })}
+              </div>
+            </article>
+          </section>
+        );
+      }
+
+      if (categoryDocs) {
+        const qNorm = normalizeSearchAr(zQuery.trim());
+        const filtered = qNorm
+          ? categoryDocs.filter(
+              (d) =>
+                normalizeSearchAr(d.title).includes(qNorm)
+                || normalizeSearchAr(d.summary).includes(qNorm)
+                || d.paragraphs.some((p) => normalizeSearchAr(p).includes(qNorm)),
+            )
+          : categoryDocs;
+
+        return (
+          <section className="wsp-zcat-wrap" aria-label={pickedZiyaratCard.title}>
+            <div className="wsp-zcat-bar">
+              <button
+                type="button"
+                className="wsp-zback-btn"
+                onClick={() => {
+                  setPickedZiyaratCard(null);
+                  setSelected(null);
+                  setZQuery('');
+                }}
+              >
+                <ArrowRight size={16} /> جميع الزيارات
+              </button>
+              <span className="wsp-zcat-count">{categoryDocs.length} زيارات مأثورة</span>
+            </div>
+
+            <label className="wsp-zsearch">
+              <Search size={17} aria-hidden />
+              <input
+                type="search"
+                value={zQuery}
+                onChange={(e) => setZQuery(e.target.value)}
+                placeholder={`ابحث في ${pickedZiyaratCard.title}…`}
+              />
+            </label>
+
+            <div className="wsp-zdoc-list">
+              {filtered.map((doc, idx) => (
+                <button
+                  key={doc.id}
+                  type="button"
+                  className="wsp-zdoc-card"
+                  onClick={() => setSelected(doc)}
+                >
+                  <span className="wsp-zdoc-num" aria-hidden="true">{idx + 1}</span>
+                  <div className="wsp-zdoc-info">
+                    <span className="wsp-zdoc-tag">{doc.tag}</span>
+                    <strong>{doc.title}</strong>
+                    <small>{doc.summary}</small>
+                  </div>
+                </button>
+              ))}
+              {filtered.length === 0 && (
+                <p style={{ margin: 0, padding: 18, textAlign: 'center', color: 'var(--ink-3)', fontWeight: 700 }}>
+                  لا توجد نتائج مطابقة للبحث
+                </p>
+              )}
+            </div>
+          </section>
+        );
+      }
+
       const Icon = pickedZiyaratCard.icon;
       return (
         <section className="wsp-panel wsp-zsoon" aria-label={pickedZiyaratCard.title}>
@@ -273,7 +395,11 @@ export function ReaderSection({ kind }: { kind: 'duas' | 'ziyarat' }) {
               type="button"
               className={`wsp-zcard ztone-${card.tone}`}
               style={{ ['--zi' as string]: idx }}
-              onClick={() => setPickedZiyaratCard(card)}
+              onClick={() => {
+                setSelected(null);
+                setZQuery('');
+                setPickedZiyaratCard(card);
+              }}
             >
               <span className="wsp-zcard-ornament" aria-hidden="true" />
               <span className={`wsp-zcard-badge ztone-${card.tone}`} aria-hidden="true">
