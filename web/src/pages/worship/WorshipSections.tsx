@@ -1,6 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  ArrowRight, Bookmark, Check, Compass, Copy, LoaderCircle, LocateFixed, RotateCcw, Search, Sparkles,
+  ArrowRight, Bookmark, Check, Compass, Copy, LoaderCircle, LocateFixed, Pause, Play, RotateCcw, Search, Sparkles,
 } from 'lucide-react';
 import { api } from '../../api';
 import { PROVINCE_LIST, distanceKm } from '../requests/locations';
@@ -250,62 +250,224 @@ function normalizeSearchAr(s: string): string {
     .toLowerCase();
 }
 
+function PageScrollDownIcon({ size = 21 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="4.5" y="3.5" width="15" height="17" rx="3" />
+      <path d="M8.5 8h7" />
+      <path d="M12 11v5.5" />
+      <path d="m9.5 14 2.5 2.5 2.5-2.5" />
+    </svg>
+  );
+}
+
+function TextTIcon({ size = 21 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M5 6.5V5h14v1.5" />
+      <path d="M12 5v14" />
+      <path d="M9 19h6" />
+    </svg>
+  );
+}
+
+function DocReaderView({
+  doc,
+  backLabel,
+  onBack,
+}: {
+  doc: WorshipDoc;
+  backLabel: string;
+  onBack: () => void;
+}) {
+  const [fontSize, setFontSize] = useState(22);
+  const [copied, setCopied] = useState(false);
+  const [autoScroll, setAutoScroll] = useState(false);
+  const [scrollSpeed, setScrollSpeed] = useState(1);
+  const [dockPanel, setDockPanel] = useState<'speed' | 'text' | null>(null);
+  const speedRef = useRef(scrollSpeed);
+  speedRef.current = scrollSpeed;
+
+  useEffect(() => {
+    setAutoScroll(false);
+    setDockPanel(null);
+  }, [doc.id]);
+
+  useEffect(() => {
+    if (!autoScroll) return;
+    let rafId = 0;
+    let last = performance.now();
+    let carry = 0;
+
+    const step = (now: number) => {
+      const dt = Math.min(0.08, (now - last) / 1000);
+      last = now;
+      carry += dt * speedRef.current * 36;
+      if (carry >= 1) {
+        const px = Math.floor(carry);
+        carry -= px;
+        const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+        if (window.scrollY >= maxScroll - 2) {
+          setAutoScroll(false);
+          return;
+        }
+        window.scrollBy(0, px);
+      }
+      rafId = requestAnimationFrame(step);
+    };
+
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, [autoScroll]);
+
+  const copyAll = () => {
+    void navigator.clipboard?.writeText(`${doc.title}\n\n${doc.paragraphs.join('\n\n')}`).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    });
+  };
+
+  return (
+    <section className="wsp-zcat-wrap wsp-reader-wrap" aria-label={doc.title}>
+      <div className="wsp-zcat-bar">
+        <button type="button" className="wsp-zback-btn" onClick={onBack}>
+          <ArrowRight size={16} /> {backLabel}
+        </button>
+        <button type="button" className="wsp-ztool-btn" onClick={copyAll}>
+          {copied ? <Check size={15} /> : <Copy size={15} />} {copied ? 'تم' : 'نسخ'}
+        </button>
+      </div>
+
+      <article className="wsp-zreader-card" style={{ fontSize }}>
+        <header className="wsp-zreader-banner">
+          <strong>{doc.title}</strong>
+          <small>{doc.tag}</small>
+        </header>
+        <div className="wsp-zreader-body">
+          {doc.paragraphs.map((p, i) => {
+            const isBasmala = p.startsWith('بِسْمِ اللَّهِ') || p === 'بسم الله الرحمن الرحيم';
+            const isDivider = p.startsWith('﴿') && p.endsWith('﴾');
+            if (isBasmala) return <p key={i} className="wsp-zreader-basmala">{p}</p>;
+            if (isDivider) return <div key={i} className="wsp-zreader-divider">{p}</div>;
+            return <p key={i}>{p}</p>;
+          })}
+        </div>
+      </article>
+
+      <div className="wsp-reader-dock-anchor">
+        {dockPanel === 'speed' && (
+          <div className="wsp-dock-popover" role="region" aria-label="سرعة التمرير التلقائي">
+            <div className="wsp-dock-pop-head">
+              <span>سرعة نزول الصفحة تلقائياً</span>
+              <b>{scrollSpeed.toFixed(2).replace(/\.00$/, '.0')}×</b>
+            </div>
+            <div className="wsp-dock-slider-row">
+              <small>بطيء</small>
+              <input
+                type="range"
+                min={0.5}
+                max={3}
+                step={0.25}
+                value={scrollSpeed}
+                aria-label="سرعة التمرير التلقائي"
+                onChange={(e) => setScrollSpeed(Number(e.target.value))}
+              />
+              <small>سريع</small>
+            </div>
+          </div>
+        )}
+
+        {dockPanel === 'text' && (
+          <div className="wsp-dock-popover" role="region" aria-label="حجم النص">
+            <div className="wsp-dock-pop-head">
+              <span>حجم الخط</span>
+              <b>{toArabicDigits(fontSize)}</b>
+            </div>
+            <div className="wsp-dock-slider-row">
+              <button
+                type="button"
+                className="wsp-dock-step"
+                onClick={() => setFontSize((f) => Math.max(16, f - 2))}
+                aria-label="تصغير النص"
+              >
+                أ−
+              </button>
+              <input
+                type="range"
+                min={16}
+                max={34}
+                step={1}
+                value={fontSize}
+                aria-label="حجم الخط"
+                onChange={(e) => setFontSize(Number(e.target.value))}
+              />
+              <button
+                type="button"
+                className="wsp-dock-step"
+                onClick={() => setFontSize((f) => Math.min(34, f + 2))}
+                aria-label="تكبير النص"
+              >
+                أ+
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div className="wsp-reader-dock" role="toolbar" aria-label="أدوات القراءة">
+          <button
+            type="button"
+            className={`wsp-dock-btn${autoScroll ? ' is-active' : ''}`}
+            onClick={() => setAutoScroll((v) => !v)}
+            aria-pressed={autoScroll}
+            aria-label={autoScroll ? 'إيقاف التمرير التلقائي' : 'تشغيل التمرير التلقائي'}
+          >
+            {autoScroll ? <Pause size={20} /> : <Play size={20} />}
+          </button>
+
+          <button
+            type="button"
+            className={`wsp-dock-btn${dockPanel === 'speed' ? ' is-active' : ''}`}
+            onClick={() => setDockPanel((p) => (p === 'speed' ? null : 'speed'))}
+            aria-pressed={dockPanel === 'speed'}
+            aria-label="سرعة حركة الورقة للأسفل"
+          >
+            <PageScrollDownIcon size={21} />
+          </button>
+
+          <button
+            type="button"
+            className={`wsp-dock-btn${dockPanel === 'text' ? ' is-active' : ''}`}
+            onClick={() => setDockPanel((p) => (p === 'text' ? null : 'text'))}
+            aria-pressed={dockPanel === 'text'}
+            aria-label="حجم النص"
+          >
+            <TextTIcon size={20} />
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function ReaderSection({ kind }: { kind: 'duas' | 'ziyarat' }) {
   const [selected, setSelected] = useState<WorshipDoc | null>(null);
   const [pickedZiyaratCard, setPickedZiyaratCard] = useState<ZiyaratCategoryCard | null>(null);
   const [zQuery, setZQuery] = useState('');
-  const [fontSize, setFontSize] = useState(22);
-  const [copied, setCopied] = useState(false);
 
   if (kind === 'ziyarat') {
     if (pickedZiyaratCard) {
       const categoryDocs = ZIYARAT_CATEGORY_DOCS[pickedZiyaratCard.id];
 
       if (categoryDocs && selected) {
-        const copyAll = () => {
-          void navigator.clipboard?.writeText(`${selected.title}\n\n${selected.paragraphs.join('\n\n')}`).then(() => {
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1800);
-          });
-        };
         return (
-          <section className="wsp-zcat-wrap" aria-label={selected.title}>
-            <div className="wsp-zcat-bar">
-              <button
-                type="button"
-                className="wsp-zback-btn"
-                onClick={() => {
-                  setSelected(null);
-                  if (categoryDocs.length === 1) setPickedZiyaratCard(null);
-                }}
-              >
-                <ArrowRight size={16} /> {categoryDocs.length === 1 ? 'جميع الزيارات' : pickedZiyaratCard.title}
-              </button>
-              <div style={{ display: 'flex', gap: 6 }}>
-                <button type="button" className="wsp-ztool-btn" onClick={() => setFontSize((f) => Math.max(17, f - 2))} aria-label="تصغير الخط">أ−</button>
-                <button type="button" className="wsp-ztool-btn" onClick={() => setFontSize((f) => Math.min(34, f + 2))} aria-label="تكبير الخط">أ+</button>
-                <button type="button" className="wsp-ztool-btn" onClick={copyAll}>
-                  {copied ? <Check size={15} /> : <Copy size={15} />} {copied ? 'تم' : 'نسخ'}
-                </button>
-              </div>
-            </div>
-
-            <article className="wsp-zreader-card" style={{ fontSize }}>
-              <header className="wsp-zreader-banner">
-                <strong>{selected.title}</strong>
-                <small>{selected.tag}</small>
-              </header>
-              <div className="wsp-zreader-body">
-                {selected.paragraphs.map((p, i) => {
-                  const isBasmala = p.startsWith('بِسْمِ اللَّهِ');
-                  const isDivider = p.startsWith('﴿') && p.endsWith('﴾');
-                  if (isBasmala) return <p key={i} className="wsp-zreader-basmala">{p}</p>;
-                  if (isDivider) return <div key={i} className="wsp-zreader-divider">{p}</div>;
-                  return <p key={i}>{p}</p>;
-                })}
-              </div>
-            </article>
-          </section>
+          <DocReaderView
+            doc={selected}
+            backLabel={categoryDocs.length === 1 ? 'جميع الزيارات' : pickedZiyaratCard.title}
+            onBack={() => {
+              setSelected(null);
+              if (categoryDocs.length === 1) setPickedZiyaratCard(null);
+            }}
+          />
         );
       }
 
@@ -423,31 +585,12 @@ export function ReaderSection({ kind }: { kind: 'duas' | 'ziyarat' }) {
   }
 
   if (selected) {
-    const copyAll = () => {
-      void navigator.clipboard?.writeText(`${selected.title}\n\n${selected.paragraphs.join('\n\n')}`).then(() => {
-        setCopied(true);
-        setTimeout(() => setCopied(false), 1800);
-      });
-    };
     return (
-      <section className="wsp-panel" aria-label={selected.title}>
-        <div className="wsp-toolbar">
-          <button type="button" className="wsp-btn" onClick={() => setSelected(null)}>
-            <ArrowRight size={16} /> رجوع للقائمة
-          </button>
-          <strong>{selected.title}</strong>
-          <div style={{ display: 'flex', gap: 6 }}>
-            <button type="button" className="wsp-btn" onClick={() => setFontSize((f) => Math.max(16, f - 2))}>أ-</button>
-            <button type="button" className="wsp-btn" onClick={() => setFontSize((f) => Math.min(34, f + 2))}>أ+</button>
-            <button type="button" className="wsp-btn" onClick={copyAll}>
-              {copied ? <Check size={15} /> : <Copy size={15} />} {copied ? 'تم النسخ' : 'نسخ'}
-            </button>
-          </div>
-        </div>
-        <article className="wsp-reader-text" style={{ fontSize }}>
-          {selected.paragraphs.map((p, i) => <p key={i}>{p}</p>)}
-        </article>
-      </section>
+      <DocReaderView
+        doc={selected}
+        backLabel="رجوع للقائمة"
+        onBack={() => setSelected(null)}
+      />
     );
   }
 
