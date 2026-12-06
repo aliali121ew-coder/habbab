@@ -11,6 +11,7 @@ import {
 import { MAHDI_ZIYARAT } from './mahdiZiyarat';
 import { ASHURA_ZIYARAT } from './ashuraZiyarat';
 import { DAILY_DUAS } from './dailyDuas';
+import { MUNAJAT_15 } from './munajat15';
 import { WORSHIP_AUDIO } from './worshipAudio';
 
 const toArabicDigits = (n: number) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
@@ -297,6 +298,7 @@ const DUAS_CARDS: ZiyaratCategoryCard[] = [
 const DUA_CATEGORY_DOCS: Partial<Record<string, WorshipDoc[]>> = {
   famous: DUAS.filter((d) => d.id !== 'hajah'),
   days: DAILY_DUAS,
+  munajat: MUNAJAT_15,
   needs: DUAS.filter((d) => d.id === 'hajah'),
 };
 
