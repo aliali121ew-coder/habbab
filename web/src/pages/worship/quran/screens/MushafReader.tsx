@@ -121,23 +121,27 @@ function MushafPageSheet({
       else hi = mid;
     }
 
-    const chosenFs = fontScale < 1 ? Math.max(11, lo * fontScale) : lo;
+    const chosenFs = Math.max(11, Math.min(38, lo * fontScale));
     let bestLh = baseLh;
     applySize(chosenFs, bestLh);
 
-    const usedH = inner.offsetHeight;
-    if (fontScale >= 0.98 && usedH < availH * 0.94 && data.ayahs.length > 3) {
-      let lhLo = baseLh;
-      let lhHi = 2.24;
-      for (let j = 0; j < 5; j++) {
-        const lhMid = (lhLo + lhHi) / 2;
-        applySize(chosenFs, lhMid);
-        if (inner.offsetHeight <= availH) lhLo = lhMid;
-        else lhHi = lhMid;
+    if (fontScale <= 1.01) {
+      const usedH = inner.offsetHeight;
+      if (fontScale >= 0.98 && usedH < availH * 0.94 && data.ayahs.length > 3) {
+        let lhLo = baseLh;
+        let lhHi = 2.24;
+        for (let j = 0; j < 5; j++) {
+          const lhMid = (lhLo + lhHi) / 2;
+          applySize(chosenFs, lhMid);
+          if (inner.offsetHeight <= availH) lhLo = lhMid;
+          else lhHi = lhMid;
+        }
+        bestLh = lhLo;
       }
-      bestLh = lhLo;
+      applySize(chosenFs, bestLh);
     }
-    applySize(chosenFs, bestLh);
+
+    body.classList.toggle('is-overflow', inner.scrollHeight > body.clientHeight + 2);
   }, [data, scrollMode, fontSize, fitTrigger]);
 
   if (loading && !data) {
@@ -303,6 +307,12 @@ export function MushafReader({
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const bookRef = useRef<HTMLDivElement | null>(null);
+  const scrollFeedRef = useRef<HTMLDivElement | null>(null);
+  const scrollChangingPageRef = useRef(false);
+  const [scrollRange, setScrollRange] = useState<{ start: number; end: number }>(() => ({
+    start: Math.max(1, initialPage - 1),
+    end: Math.min(TOTAL_PAGES, initialPage + 2),
+  }));
   const [bookSize, setBookSize] = useState<{ w: number; h: number }>({ w: 360, h: 580 });
 
   useEffect(() => {
@@ -403,6 +413,34 @@ export function MushafReader({
     fetchCurrent(page);
     setRevealedAyahs((prev) => (prev.size === 0 ? prev : new Set()));
   }, [page, fetchCurrent]);
+
+  // Continuous vertical scroll mode: keep page window loaded and jump when page changes externally
+  useEffect(() => {
+    if (!isScrollMode) return;
+    if (scrollChangingPageRef.current) {
+      scrollChangingPageRef.current = false;
+      return;
+    }
+    setScrollRange((prev) => {
+      if (page >= prev.start && page <= prev.end) return prev;
+      return {
+        start: Math.max(1, page - 1),
+        end: Math.min(TOTAL_PAGES, page + 2),
+      };
+    });
+    requestAnimationFrame(() => {
+      const feed = scrollFeedRef.current;
+      const target = feed?.querySelector<HTMLElement>(`[data-scroll-page="${page}"]`);
+      if (target) target.scrollIntoView({ block: 'start' });
+    });
+  }, [isScrollMode, page]);
+
+  useEffect(() => {
+    if (!isScrollMode) return;
+    const nums: number[] = [];
+    for (let p = scrollRange.start; p <= scrollRange.end; p++) nums.push(p);
+    ensurePages(nums);
+  }, [isScrollMode, scrollRange.start, scrollRange.end, ensurePages]);
 
   // Pre-warm full-DPR (up to 3x Retina) auto-fitted Canvas textures in idle time
   useEffect(() => {
@@ -811,7 +849,7 @@ export function MushafReader({
 
       {/* Main Stage — Full-height Mushaf sheet (cluttered bottom footer removed!) */}
       <main ref={stageRef} className="qr-stage">
-        {page > 1 && (
+        {!isScrollMode && page > 1 && (
           <button
             type="button"
             className="qr-edge-btn prev"
@@ -821,7 +859,7 @@ export function MushafReader({
             <ChevronRight size={22} />
           </button>
         )}
-        {page < TOTAL_PAGES && (
+        {!isScrollMode && page < TOTAL_PAGES && (
           <button
             type="button"
             className="qr-edge-btn next"
@@ -832,6 +870,77 @@ export function MushafReader({
           </button>
         )}
 
+        {isScrollMode ? (
+          <div
+            ref={scrollFeedRef}
+            className="qr-vertical-feed"
+            onScroll={(e) => {
+              const el = e.currentTarget;
+              if (el.scrollTop + el.clientHeight >= el.scrollHeight - 700 && scrollRange.end < TOTAL_PAGES) {
+                setScrollRange((prev) => ({
+                  ...prev,
+                  end: Math.min(TOTAL_PAGES, prev.end + 3),
+                }));
+              }
+              const cards = el.querySelectorAll<HTMLElement>('[data-scroll-page]');
+              const midY = el.getBoundingClientRect().top + el.clientHeight * 0.35;
+              let bestPage = page;
+              let bestDist = Infinity;
+              cards.forEach((c) => {
+                const r = c.getBoundingClientRect();
+                const dist = Math.abs(r.top - midY);
+                if (dist < bestDist) {
+                  bestDist = dist;
+                  bestPage = Number(c.dataset.scrollPage) || bestPage;
+                }
+              });
+              if (bestPage !== page) {
+                scrollChangingPageRef.current = true;
+                setPage(bestPage);
+              }
+            }}
+          >
+            {scrollRange.start > 1 && (
+              <button
+                type="button"
+                className="qr-scroll-load-prev"
+                onClick={() => {
+                  const prevStart = Math.max(1, scrollRange.start - 3);
+                  setScrollRange((prev) => ({ ...prev, start: prevStart }));
+                }}
+              >
+                عرض الصفحات السابقة ({num(scrollRange.start - 1)})
+              </button>
+            )}
+            {Array.from(
+              { length: scrollRange.end - scrollRange.start + 1 },
+              (_, idx) => scrollRange.start + idx,
+            ).map((slotPage) => (
+              <div key={slotPage} data-scroll-page={slotPage} className="qr-scroll-page-card">
+                <MushafPageSheet
+                  data={pagesMap[slotPage]}
+                  loading={!pagesMap[slotPage]}
+                  error={slotPage === page ? error : ''}
+                  onRetry={() => fetchCurrent(slotPage)}
+                  fontSize={settings.fontSize}
+                  scrollMode
+                  fitTrigger={fitTrigger}
+                  tajweed={settings.tajweed}
+                  hifzMode={hifzMode}
+                  revealedAyahs={revealedAyahs}
+                  highlightedAyah={
+                    slotPage === page && selectedAyah
+                      ? `${selectedAyah.ayah.surah}:${selectedAyah.ayah.n}`
+                      : null
+                  }
+                  showCornerHint={false}
+                  num={num}
+                  onAyahSelect={handleAyahSelect}
+                />
+              </div>
+            ))}
+          </div>
+        ) : (
         <div ref={bookRef} className="qr-book">
           {activeSheetPages.map((slotPage) => {
             const isOutgoing = turnState !== null && slotPage === turnState.fromPage;
@@ -889,6 +998,7 @@ export function MushafReader({
             </Suspense>
           )}
         </div>
+        )}
       </main>
 
       {/* 3-Dots Comprehensive Reader Options Sheet */}

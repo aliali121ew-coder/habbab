@@ -331,13 +331,13 @@ function drawPageAutoFit(
     else hi = mid;
   }
 
-  const bestFs = fontScale < 1 ? Math.max(11, lo * fontScale) : lo;
+  const bestFs = Math.max(10.5, Math.min(38, lo * fontScale));
   const fit = layoutBlocksAtFontSize(ctx, rawBlocks, contentW, bestFs, baseLineRatio);
   const totalLines = fit.prepared.reduce((acc, b) => acc + b.lines.length, 0);
 
   // Gently stretch line-height up to 2.22 if there is extra vertical breathing room, else center cleanly
   let lineH = bestFs * baseLineRatio;
-  if (fontScale >= 0.98 && totalLines > 4 && fit.totalH < availH * 0.95) {
+  if (fontScale >= 0.98 && fontScale <= 1.01 && totalLines > 4 && fit.totalH < availH * 0.95) {
     const extraPerLine = (availH - fit.totalH) / totalLines;
     lineH = Math.min(bestFs * 2.24, lineH + extraPerLine * 0.82);
   }
@@ -347,7 +347,7 @@ function drawPageAutoFit(
     0,
   );
 
-  let cursorY = headH + 8 + Math.max(0, (availH - finalTotalH) / 2);
+  let cursorY = headH + 8 + (fontScale > 1.01 ? 0 : Math.max(0, (availH - finalTotalH) / 2));
   const mainFont = `400 ${bestFs.toFixed(2)}px "Amiri", "Noto Naskh Arabic", serif`;
   const rosetteFont = `700 ${(bestFs * 0.78).toFixed(2)}px "Amiri", "Noto Naskh Arabic", serif`;
 

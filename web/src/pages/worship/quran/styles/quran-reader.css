@@ -348,11 +348,54 @@
   justify-content: center;
   padding: 8px clamp(12px, 3vw, 26px) 10px;
 }
+.qr-page-body.is-overflow {
+  overflow-y: auto;
+  justify-content: flex-start;
+  -webkit-overflow-scrolling: touch;
+}
 .qr-page-body.is-scroll {
   overflow-y: auto;
   justify-content: flex-start;
   padding: 12px clamp(14px, 3.2vw, 30px) 18px;
   -webkit-overflow-scrolling: touch;
+}
+
+.qr-vertical-feed {
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 10px 32px;
+}
+.qr-scroll-page-card {
+  width: min(100%, 540px);
+  flex: none;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 12px 28px -14px rgb(0 0 0 / 28%);
+}
+.qr-scroll-page-card .qr-page-card {
+  height: auto;
+}
+.qr-scroll-page-card .qr-page-body.is-scroll {
+  overflow-y: visible;
+  flex: none;
+}
+.qr-scroll-load-prev {
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--q-page-frame);
+  background: var(--q-page-paper);
+  color: var(--q-gold);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
 }
 .qr-page-fit-inner {
   width: 100%;

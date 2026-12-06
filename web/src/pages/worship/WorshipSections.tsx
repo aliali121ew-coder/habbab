@@ -281,10 +281,9 @@ function formatAudioTime(sec: number): string {
 }
 
 const SCROLL_SPEED_STEPS = [0.15, 0.3, 0.5, 0.7, 1, 1.25, 1.5, 2, 2.5, 3] as const;
-const QUICK_SPEED_PRESETS = [0.15, 0.3, 0.5, 0.7, 1, 1.5, 2] as const;
 
-const READER_FONT_KEY = 'ahbab:worship-reader-font:v1';
-const READER_SIZE_KEY = 'ahbab:worship-reader-size:v1';
+const READER_FONT_KEY = 'ahbab:worship-reader-font:v2';
+const READER_SIZE_KEY = 'ahbab:worship-reader-size:v2';
 
 const READER_FONTS = [
   { id: 'naskh', label: 'النسخ', family: '"Noto Naskh Arabic", "Amiri", serif' },
@@ -393,16 +392,16 @@ function DocReaderView({
   const [fontSize, setFontSize] = useState<number>(() => {
     try {
       const saved = Number(localStorage.getItem(READER_SIZE_KEY));
-      return saved >= 16 && saved <= 34 ? saved : 22;
-    } catch { return 22; }
+      return saved >= 16 && saved <= 34 ? saved : 23;
+    } catch { return 23; }
   });
   const [fontId, setFontId] = useState<ReaderFontId>(() => {
     try {
       const saved = localStorage.getItem(READER_FONT_KEY) as ReaderFontId | null;
-      return READER_FONTS.some((f) => f.id === saved) ? (saved as ReaderFontId) : 'kufi';
-    } catch { return 'kufi'; }
+      return READER_FONTS.some((f) => f.id === saved) ? (saved as ReaderFontId) : 'naskh';
+    } catch { return 'naskh'; }
   });
-  const activeFont = READER_FONTS.find((f) => f.id === fontId) ?? READER_FONTS[1];
+  const activeFont = READER_FONTS.find((f) => f.id === fontId) ?? READER_FONTS[0];
   const [copied, setCopied] = useState(false);
   const [audioPlaying, setAudioPlaying] = useState(false);
   const [audioLoading, setAudioLoading] = useState(false);
@@ -893,6 +892,9 @@ function DocReaderView({
                 step={1}
                 value={audioDuration > 0 ? Math.min(audioTime, audioDuration) : 0}
                 disabled={!(audioDuration > 0)}
+                style={{
+                  ['--slider-pct' as string]: `${audioDuration > 0 ? Math.min(100, (audioTime / audioDuration) * 100) : 0}%`,
+                }}
                 aria-label="تقديم أو تأخير الصوت"
                 onChange={(e) => {
                   const next = Number(e.target.value);
@@ -928,13 +930,29 @@ function DocReaderView({
               </div>
             </div>
             <div className="wsp-dock-slider-row">
-              <small>بطيء</small>
+              <button
+                type="button"
+                className="wsp-dock-step"
+                disabled={speedStepIndex <= 0}
+                aria-label="إبطاء التمرير"
+                onClick={() => {
+                  const next = SCROLL_SPEED_STEPS[Math.max(0, speedStepIndex - 1)];
+                  setScrollSpeed(next);
+                  if (!autoScroll) setAutoScroll(true);
+                  scheduleMotionHide(1600);
+                }}
+              >
+                −
+              </button>
               <input
                 type="range"
                 min={0}
                 max={SCROLL_SPEED_STEPS.length - 1}
                 step={1}
                 value={speedStepIndex}
+                style={{
+                  ['--slider-pct' as string]: `${(speedStepIndex / (SCROLL_SPEED_STEPS.length - 1)) * 100}%`,
+                }}
                 aria-label="سرعة التمرير التلقائي"
                 onChange={(e) => {
                   const next = SCROLL_SPEED_STEPS[Number(e.target.value)] ?? 0.7;
@@ -943,24 +961,20 @@ function DocReaderView({
                   scheduleMotionHide(1600);
                 }}
               />
-              <small>سريع</small>
-            </div>
-            <div className="wsp-speed-presets" role="group" aria-label="سرعات جاهزة">
-              {QUICK_SPEED_PRESETS.map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  dir="ltr"
-                  className={`wsp-speed-pill${Math.abs(scrollSpeed - preset) < 0.01 ? ' on' : ''}`}
-                  onClick={() => {
-                    setScrollSpeed(preset);
-                    if (!autoScroll) setAutoScroll(true);
-                    scheduleMotionHide(1600);
-                  }}
-                >
-                  {formatScrollSpeed(preset)}
-                </button>
-              ))}
+              <button
+                type="button"
+                className="wsp-dock-step"
+                disabled={speedStepIndex >= SCROLL_SPEED_STEPS.length - 1}
+                aria-label="تسريع التمرير"
+                onClick={() => {
+                  const next = SCROLL_SPEED_STEPS[Math.min(SCROLL_SPEED_STEPS.length - 1, speedStepIndex + 1)];
+                  setScrollSpeed(next);
+                  if (!autoScroll) setAutoScroll(true);
+                  scheduleMotionHide(1600);
+                }}
+              >
+                +
+              </button>
             </div>
           </div>
         )}
@@ -1003,6 +1017,9 @@ function DocReaderView({
                 max={34}
                 step={1}
                 value={fontSize}
+                style={{
+                  ['--slider-pct' as string]: `${((fontSize - 16) / (34 - 16)) * 100}%`,
+                }}
                 aria-label="حجم الخط"
                 onChange={(e) => setFontSize(Number(e.target.value))}
               />
