@@ -217,6 +217,33 @@ const AUDIO_STREAMS: Record<string, { primary: string; fallback?: string }> = {
   'taqib-asr': { primary: 'https://hmomen.com/static/app-res/taqeebat/3.mp3' },
   'taqib-maghrib': { primary: 'https://hmomen.com/static/app-res/taqeebat/4.mp3' },
   'taqib-isha': { primary: 'https://hmomen.com/static/app-res/taqeebat/5.mp3' },
+
+  // الأدعية المشهورة (حقيبة المؤمن)
+  'kumayl-hmomen': { primary: 'https://hmomen.com/static/app-res/dua/kumail.mp3' },
+  'tawassul-hmomen': { primary: 'https://hmomen.com/static/app-res/dua/du3a_eltewesul.mp3' },
+  'sabah-hmomen': { primary: 'https://hmomen.com/static/app-res/dua/du3a_seba7.mp3' },
+  'ahd-hmomen': { primary: 'https://hmomen.com/static/app-res/dua/du3a_3ehd.mp3' },
+  'dua-asharat': { primary: 'https://hmomen.com/static/app-res/dua/du3a_3eshrat.mp3' },
+  'dua-simat': { primary: 'https://hmomen.com/static/app-res/dua/du3a_elsmat.mp3' },
+  'dua-mashlul': { primary: 'https://hmomen.com/static/app-res/dua/du3a_mashlool.mp3' },
+  'dua-yastashir': { primary: 'https://hmomen.com/static/app-res/dua/du3a_ysteshir.mp3' },
+  'dua-mujir': { primary: 'https://hmomen.com/static/app-res/dua/du3a_mujir.mp3' },
+  'dua-adilah': { primary: 'https://hmomen.com/static/app-res/dua/du3a_el3edile.mp3' },
+  'dua-jawshan-kabir': { primary: 'https://hmomen.com/static/app-res/dua/du3a_jawshan.mp3' },
+  'dua-jawshan-saghir': { primary: 'https://hmomen.com/static/app-res/dua/du3a_jawshan_kaber.mp3' },
+  'dua-qamus': { primary: 'https://hmomen.com/static/app-res/dua/alqamus.mp3' },
+  'dua-nudbah': { primary: 'https://hmomen.com/static/app-res/dua/du3a_nudbe.mp3' },
+  'dua-ahl-thughur': { primary: 'https://hmomen.com/static/app-res/dua/du3a_ehl_elthkur.mp3' },
+  'dua-abu-hamza': { primary: 'https://hmomen.com/static/app-res/dua/du3a_abo_7amzeh.mp3' },
+  'dua-iftitah': { primary: 'https://hmomen.com/static/app-res/dua/aftitah.mp3' },
+  'dua-baha': { primary: 'https://hmomen.com/static/app-res/dua/albahha.mp3' },
+  'dua-ya-mafzai': { primary: 'https://hmomen.com/static/app-res/dua/ya_mafzaee.mp3' },
+  'dua-ya-uddati': { primary: 'https://hmomen.com/static/app-res/dua/ya_oudate.mp3' },
+  'dua-kisa': { primary: 'https://hmomen.com/static/app-res/dua/alkesa.mp3' },
+  'dua-ghaybah': { primary: 'https://hmomen.com/static/app-res/dua/zamanalghiba.mp3' },
+  'dua-safar': { primary: 'https://hmomen.com/static/app-res/dua/alsafar.mp3' },
+  'dua-hazin': { primary: 'https://hmomen.com/static/app-res/dua/alhazin.mp3' },
+  'dua-um-dawud': { primary: 'https://hmomen.com/static/app-res/dua/UmmDawud.mp3' },
 };
 
 const R2_WORSHIP_AUDIO = new Set([
