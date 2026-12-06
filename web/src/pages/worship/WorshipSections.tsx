@@ -1303,10 +1303,6 @@ export function ReaderSection({ kind }: { kind: 'duas' | 'ziyarat' }) {
             >
               <ArrowRight size={16} /> جميع الأدعية
             </button>
-            <div className="wsp-zcat-title">
-              <strong>{pickedDuaCard.title}</strong>
-              <small>{toArabicDigits(docs.length)} {docs.length === 1 ? 'دعاء' : 'أدعية'}</small>
-            </div>
           </div>
 
           <label className="wsp-search wsp-zsearch">
@@ -1385,7 +1381,6 @@ export function ReaderSection({ kind }: { kind: 'duas' | 'ziyarat' }) {
               <Icon size={26} />
             </span>
             <strong className="wsp-zcard-title">{card.title}</strong>
-            <small className="wsp-zcard-sub">{card.subtitle}</small>
           </button>
         );
       })}
