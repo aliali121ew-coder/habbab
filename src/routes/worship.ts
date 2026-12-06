@@ -292,6 +292,7 @@ worship.get('/audio/:key', async (c) => {
   if (!entry) fail(404, 'التسجيل الصوتي غير موجود');
 
   const reqHeaders = new Headers();
+  reqHeaders.set('user-agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36');
   const range = c.req.header('range');
   if (range) reqHeaders.set('range', range);
 

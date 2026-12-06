@@ -940,7 +940,6 @@ function DocReaderView({
       >
         <header className="wsp-zreader-banner">
           <strong>{doc.title}</strong>
-          <small>{doc.tag}</small>
         </header>
         <div className="wsp-zreader-body" style={{ fontFamily: activeFont.family }}>
           {doc.paragraphs.map((p, i) => {
