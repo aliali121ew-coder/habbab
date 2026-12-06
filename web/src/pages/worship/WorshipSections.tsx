@@ -375,6 +375,7 @@ const SACRED_PHRASE_RE = new RegExp(
     `${flexWord('السلام')}\\s+${flexWord('عليك')}(?:${flexWord('ما')}|${flexWord('م')})?|` +
     `${flexWord('سلام')}\\s+${flexWord('الله')}|` +
     `(?:[اٱ]${DIACRITICS})?${flexWord('للهم')}|` +
+    `[إاأ]${DIACRITICS}${flexWord('لهي')}|` +
     `(?:[وبفكل]${DIACRITICS})?(?:[اٱ]${DIACRITICS})?${flexWord('لله')}|` +
     `${flexWord('محمد')}(?:اً)?` +
   `)(?=$|[^\\u0621-\\u064A\\u0671])`,
@@ -1399,10 +1400,36 @@ export function AmalSection() {
   const [tasbihStage, setTasbihStage] = useState<0 | 1 | 2>(0); // 34, 33, 33
   const [tasbihCount, setTasbihCount] = useState(0);
   const [doneDeeds, setDoneDeeds] = useState<Record<string, boolean>>({});
+  const [speakingAmal, setSpeakingAmal] = useState(false);
 
   const day = DAILY_AMAL.find((d) => d.dayIndex === dayIdx) ?? DAILY_AMAL[0];
   const tasbihLabels = ['الله أكبر (34)', 'الحمد لله (33)', 'سبحان الله (33)'] as const;
   const tasbihMax = [34, 33, 33] as const;
+
+  useEffect(() => () => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+  }, []);
+
+  function toggleSpeakAmal() {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    const synth = window.speechSynthesis;
+    if (speakingAmal) {
+      synth.cancel();
+      setSpeakingAmal(false);
+      return;
+    }
+    synth.cancel();
+    const text = `ذكر يوم ${day.name}: ${day.dhikr}. ${day.deeds.join('. ')}`;
+    const utt = new SpeechSynthesisUtterance(text);
+    utt.lang = 'ar-SA';
+    utt.rate = 0.92;
+    utt.onend = () => setSpeakingAmal(false);
+    utt.onerror = () => setSpeakingAmal(false);
+    setSpeakingAmal(true);
+    synth.speak(utt);
+  }
 
   function tapTasbih() {
     if (tasbihCount + 1 >= tasbihMax[tasbihStage]) {
@@ -1438,9 +1465,19 @@ export function AmalSection() {
             <b><bdi>{dhikrCount}</bdi></b>
             <small>{dhikrCount >= 100 ? 'اكتمل ✓' : 'اضغط للتسبيح'}</small>
           </button>
-          <button type="button" className="wsp-btn" onClick={() => setDhikrCount(0)}>
-            <RotateCcw size={14} /> تصفير
-          </button>
+          <div style={{ display: 'flex', gap: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
+            <button type="button" className="wsp-btn" onClick={() => setDhikrCount(0)}>
+              <RotateCcw size={14} /> تصفير
+            </button>
+            <button
+              type="button"
+              className={`wsp-btn${speakingAmal ? ' primary' : ''}`}
+              onClick={toggleSpeakAmal}
+            >
+              {speakingAmal ? <Pause size={14} /> : <Play size={14} />}
+              {speakingAmal ? 'إيقاف الصوت' : 'استماع للذكر'}
+            </button>
+          </div>
         </div>
 
         <div className="wsp-dhikr-box">
