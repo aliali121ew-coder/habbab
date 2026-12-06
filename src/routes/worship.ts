@@ -269,6 +269,16 @@ const AUDIO_STREAMS: Record<string, { primary: string; fallback?: string }> = {
   'zyarat-wed': { primary: 'https://hmomen.com/static/app-res/days_zyarat/5.mp3' },
   'zyarat-thu': { primary: 'https://hmomen.com/static/app-res/days_zyarat/6.mp3' },
   'zyarat-fri': { primary: 'https://hmomen.com/static/app-res/days_zyarat/7.mp3' },
+
+  // أدعية المعصومين (صوت الشيعة)
+  'masum-zahra-shifa-halwaji': { primary: 'https://shiavoice.com/stream-76nw3' },
+  'masum-zahra-shifa-kazimi': { primary: 'https://shiavoice.com/stream-8E4Ek' },
+  'masum-zahra-shifa-mazidi': { primary: 'https://shiavoice.com/stream-r7it9' },
+  'masum-zahra-hajah': { primary: 'https://shiavoice.com/stream-j0APw' },
+  'masum-husayn-arafah': { primary: 'https://shiavoice.com/stream-jMHP8' },
+  'masum-sajjad-faraj': { primary: 'https://shiavoice.com/stream-Y96h2' },
+  'masum-kadhim-faraj': { primary: 'https://shiavoice.com/stream-deo2k' },
+  'masum-mahdi-istighatha': { primary: 'https://shiavoice.com/stream-RLKTH' },
 };
 
 const R2_WORSHIP_AUDIO = new Set([

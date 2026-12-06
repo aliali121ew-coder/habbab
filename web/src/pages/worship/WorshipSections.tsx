@@ -13,7 +13,7 @@ import { ASHURA_ZIYARAT } from './ashuraZiyarat';
 import { DAYS_ZIYARAT } from './daysZiyarat';
 import { DAILY_DUAS } from './dailyDuas';
 import { FAMOUS_DUAS_EXTRA } from './famousDuas';
-import { MASUMIN_GROUPS, type MasumGroup } from './masuminDuas';
+import { MASUM_CATEGORIES, MASUMIN_GROUPS, type MasumCategoryMeta, type MasumGroup } from './masuminDuas';
 import { MUNAJAT_15 } from './munajat15';
 import { TAQIBAT_DOCS } from './taqibat';
 import { getWorshipTracks } from './worshipAudio';
@@ -1220,6 +1220,7 @@ export function ReaderSection({ kind }: { kind: 'duas' | 'ziyarat' }) {
   const [pickedZiyaratCard, setPickedZiyaratCard] = useState<ZiyaratCategoryCard | null>(null);
   const [pickedDuaCard, setPickedDuaCard] = useState<ZiyaratCategoryCard | null>(null);
   const [pickedMasum, setPickedMasum] = useState<MasumGroup | null>(null);
+  const [pickedMasumCat, setPickedMasumCat] = useState<MasumCategoryMeta | null>(null);
   const [zQuery, setZQuery] = useState('');
   const [dQuery, setDQuery] = useState('');
 
@@ -1358,52 +1359,45 @@ export function ReaderSection({ kind }: { kind: 'duas' | 'ziyarat' }) {
     return (
       <DocReaderView
         doc={selected}
-        backLabel={pickedMasum ? pickedMasum.name : pickedDuaCard ? pickedDuaCard.title : 'رجوع للقائمة'}
-        onBack={() => setSelected(null)}
+        backLabel={
+          pickedMasum && pickedMasumCat
+            ? (pickedMasum.categories[pickedMasumCat.id]?.length === 1 ? pickedMasum.name : pickedMasumCat.title)
+            : pickedMasum
+              ? pickedMasum.name
+              : pickedDuaCard
+                ? pickedDuaCard.title
+                : 'رجوع للقائمة'
+        }
+        onBack={() => {
+          setSelected(null);
+          if (pickedMasum && pickedMasumCat && pickedMasum.categories[pickedMasumCat.id]?.length === 1) {
+            setPickedMasumCat(null);
+          }
+        }}
       />
     );
   }
 
   if (pickedDuaCard?.id === 'masumin') {
-    if (pickedMasum) {
-      if (pickedMasum.docs.length === 0) {
-        return (
-          <section className="wsp-panel wsp-zsoon" aria-label={pickedMasum.name}>
-            <div className="wsp-toolbar">
-              <button type="button" className="wsp-btn" onClick={() => setPickedMasum(null)}>
-                <ArrowRight size={16} /> أدعية المعصومين
-              </button>
-            </div>
-            <div className="wsp-zcard-badge ztone-crimson" style={{ marginInline: 'auto' }}>
-              <ShrineDomeIcon size={28} />
-            </div>
-            <strong style={{ fontSize: '1.1rem', fontWeight: 800, textAlign: 'center' }}>
-              {pickedMasum.name}
-            </strong>
-            <p style={{ margin: 0, textAlign: 'center', color: 'var(--ink-3)', fontSize: '.88rem' }}>
-              ستُضاف أدعية هذا المعصوم (ع) قريباً بإذن الله.
-            </p>
-          </section>
-        );
-      }
-
+    if (pickedMasum && pickedMasumCat) {
+      const catDocs = pickedMasum.categories[pickedMasumCat.id] ?? [];
       const nq = normalizeSearchAr(dQuery.trim());
       const filtered = nq
-        ? pickedMasum.docs.filter((d) => normalizeSearchAr(`${d.title} ${d.tag}`).includes(nq))
-        : pickedMasum.docs;
+        ? catDocs.filter((d) => normalizeSearchAr(`${d.title} ${d.tag}`).includes(nq))
+        : catDocs;
 
       return (
-        <section className="wsp-zcat-wrap" aria-label={pickedMasum.name}>
+        <section className="wsp-zcat-wrap" aria-label={`${pickedMasum.name} - ${pickedMasumCat.title}`}>
           <div className="wsp-zcat-bar">
             <button
               type="button"
               className="wsp-zback-btn"
               onClick={() => {
-                setPickedMasum(null);
+                setPickedMasumCat(null);
                 setDQuery('');
               }}
             >
-              <ArrowRight size={16} /> أدعية المعصومين
+              <ArrowRight size={16} /> {pickedMasum.name}
             </button>
           </div>
 
@@ -1413,7 +1407,7 @@ export function ReaderSection({ kind }: { kind: 'duas' | 'ziyarat' }) {
               type="search"
               value={dQuery}
               onChange={(e) => setDQuery(e.target.value)}
-              placeholder={`ابحث في أدعية ${pickedMasum.name}…`}
+              placeholder={`ابحث في ${pickedMasumCat.title}…`}
             />
           </label>
 
@@ -1429,6 +1423,52 @@ export function ReaderSection({ kind }: { kind: 'duas' | 'ziyarat' }) {
                 <div className="wsp-zdoc-info">
                   <strong>{doc.title}</strong>
                 </div>
+              </button>
+            ))}
+          </div>
+        </section>
+      );
+    }
+
+    if (pickedMasum) {
+      return (
+        <section className="wsp-zcat-wrap" aria-label={pickedMasum.name}>
+          <div className="wsp-zcat-bar">
+            <button
+              type="button"
+              className="wsp-zback-btn"
+              onClick={() => {
+                setPickedMasum(null);
+                setPickedMasumCat(null);
+                setDQuery('');
+              }}
+            >
+              <ArrowRight size={16} /> أدعية المعصومين
+            </button>
+          </div>
+
+          <div className="wsp-zcards-grid">
+            {MASUM_CATEGORIES.map((cat, idx) => (
+              <button
+                key={cat.id}
+                type="button"
+                className="wsp-zcard"
+                style={{ animationDelay: `${idx * 40}ms` }}
+                onClick={() => {
+                  setDQuery('');
+                  const docs = pickedMasum.categories[cat.id] ?? [];
+                  setPickedMasumCat(cat);
+                  if (docs.length === 1) {
+                    setSelected(docs[0]);
+                  }
+                }}
+              >
+                <span className="wsp-zcard-ornament" aria-hidden="true" />
+                <span className={`wsp-zcard-badge ztone-${cat.tone}`} aria-hidden="true">
+                  <OpenBookDuaIcon size={24} />
+                </span>
+                <strong className="wsp-zcard-title">{cat.title}</strong>
+                <small className="wsp-zcard-sub">{cat.subtitle}</small>
               </button>
             ))}
           </div>
@@ -1604,13 +1644,24 @@ export function ReaderSection({ kind }: { kind: 'duas' | 'ziyarat' }) {
         <WorshipBack level={3} onBack={() => setSelected(null)} />
       )}
       {kind === 'duas' && pickedDuaCard && (
-        <WorshipBack level={2} onBack={() => { setPickedDuaCard(null); setPickedMasum(null); setSelected(null); }} />
+        <WorshipBack level={2} onBack={() => { setPickedDuaCard(null); setPickedMasum(null); setPickedMasumCat(null); setSelected(null); }} />
       )}
       {kind === 'duas' && pickedMasum && (
-        <WorshipBack level={3} onBack={() => { setPickedMasum(null); setSelected(null); }} />
+        <WorshipBack level={3} onBack={() => { setPickedMasum(null); setPickedMasumCat(null); setSelected(null); }} />
+      )}
+      {kind === 'duas' && pickedMasum && pickedMasumCat && pickedMasum.categories[pickedMasumCat.id]?.length !== 1 && (
+        <WorshipBack level={4} onBack={() => { setPickedMasumCat(null); setSelected(null); }} />
       )}
       {kind === 'duas' && selected && (
-        <WorshipBack level={pickedMasum ? 4 : 3} onBack={() => setSelected(null)} />
+        <WorshipBack
+          level={pickedMasumCat && pickedMasum && pickedMasum.categories[pickedMasumCat.id]?.length !== 1 ? 5 : pickedMasum ? 4 : 3}
+          onBack={() => {
+            setSelected(null);
+            if (pickedMasum && pickedMasumCat && pickedMasum.categories[pickedMasumCat.id]?.length === 1) {
+              setPickedMasumCat(null);
+            }
+          }}
+        />
       )}
       {renderContent()}
     </>

@@ -235,6 +235,18 @@ export const WORSHIP_AUDIO: Record<string, WorshipAudioTrack | WorshipAudioTrack
   'zyarat-wed': { reciter: 'تلاوة صوتية', url: '/api/worship/audio/zyarat-wed' },
   'zyarat-thu': { reciter: 'تلاوة صوتية', url: '/api/worship/audio/zyarat-thu' },
   'zyarat-fri': { reciter: 'تلاوة صوتية', url: '/api/worship/audio/zyarat-fri' },
+
+  // ── أدعية المعصومين الإضافية (صوت الشيعة) ──
+  'masum-zahra-shifa': [
+    { reciter: 'أباذر الحلواجي', url: '/api/worship/audio/masum-zahra-shifa-halwaji' },
+    { reciter: 'عامر الكاظمي', url: '/api/worship/audio/masum-zahra-shifa-kazimi' },
+    { reciter: 'السيد وليد المزيدي', url: '/api/worship/audio/masum-zahra-shifa-mazidi' },
+  ],
+  'masum-zahra-hajah': { reciter: 'عبد الله بن رستم', url: '/api/worship/audio/masum-zahra-hajah' },
+  'masum-husayn-arafah': { reciter: 'عامر الكاظمي', url: '/api/worship/audio/masum-husayn-arafah' },
+  'masum-sajjad-faraj': { reciter: 'عبد الله بن رستم', url: '/api/worship/audio/masum-sajjad-faraj' },
+  'masum-kadhim-faraj': { reciter: 'جواد بناهي طوسي', url: '/api/worship/audio/masum-kadhim-faraj' },
+  'masum-mahdi-istighatha': { reciter: 'حيدر الصغير', url: '/api/worship/audio/masum-mahdi-istighatha' },
 };
 
 export function getWorshipTracks(docId: string): WorshipAudioTrack[] {
