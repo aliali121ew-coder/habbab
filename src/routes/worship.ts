@@ -174,6 +174,15 @@ const AUDIO_STREAMS: Record<string, { primary: string; fallback?: string }> = {
     fallback:
       'https://archive.org/download/l-.-2024-mp-3-160-k/%D8%B2%D9%8A%D8%A7%D8%B1%D8%A9%20%D8%B9%D8%A7%D8%B4%D9%88%D8%B1%D8%A7%D8%A1%20l%20%D8%A7%D9%84%D8%AD%D8%A7%D8%AC%20%D8%B9%D9%84%D9%8A%20%D8%A7%D9%84%D9%83%D8%B9%D8%A8%D9%8A%20%D9%80%20%D8%B1%D8%A7%D8%A8%D8%B7%D8%A9%20%D8%AE%D8%AF%D8%A7%D9%85%20%D8%A7%D9%84%D8%A7%D9%85%D8%A7%D9%85%20%D8%A7%D9%84%D8%AD%D8%B3%D9%86%20%D8%A7%D9%84%D9%85%D8%AC%D8%AA%D8%A8%D8%A6%20.%20%D8%B9%20%D9%80%202024%28MP3_160K%29.mp3',
   },
+  'ashura-halwaji': {
+    primary: 'https://cdn2.alkawthartv.ir/original/2018/09/19/636729834420007843.mp3',
+  },
+  'ashura-bazzuni': {
+    primary: 'https://shiavoice.com/stream-NJIshq',
+  },
+  'ashura-hammadi': {
+    primary: 'https://shiavoice.com/stream-9HXBG',
+  },
   ashura: { primary: 'https://shiavoice.com/stream-4gHxf' },
   sabah: {
     primary: 'https://shiavoice.com/stream-4dF27',

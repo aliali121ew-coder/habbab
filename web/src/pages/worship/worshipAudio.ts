@@ -11,15 +11,43 @@ export interface WorshipAudioTrack {
  * يدعم تسجيلات متعددة لنفس الدعاء/الزيارة للتبديل بين القرّاء.
  */
 export const WORSHIP_AUDIO: Record<string, WorshipAudioTrack | WorshipAudioTrack[]> = {
-  // ── القارئ الحاج علي الكعبي ──
-  'ashura-main': {
-    reciter: 'القارئ الحاج علي الكعبي',
-    url: '/api/worship/audio/ashura-main',
-  },
-  ashura: {
-    reciter: 'القارئ الحاج علي الكعبي',
-    url: '/api/worship/audio/ashura',
-  },
+  // ── زيارة عاشوراء (4 قرّاء) ──
+  'ashura-main': [
+    {
+      reciter: 'القارئ الحاج علي الكعبي',
+      url: '/api/worship/audio/ashura-main',
+    },
+    {
+      reciter: 'أباذر الحلواجي',
+      url: '/api/worship/audio/ashura-halwaji',
+    },
+    {
+      reciter: 'حيدر محسن البزوني',
+      url: '/api/worship/audio/ashura-bazzuni',
+    },
+    {
+      reciter: 'علي حمادي',
+      url: '/api/worship/audio/ashura-hammadi',
+    },
+  ],
+  ashura: [
+    {
+      reciter: 'القارئ الحاج علي الكعبي',
+      url: '/api/worship/audio/ashura',
+    },
+    {
+      reciter: 'أباذر الحلواجي',
+      url: '/api/worship/audio/ashura-halwaji',
+    },
+    {
+      reciter: 'حيدر محسن البزوني',
+      url: '/api/worship/audio/ashura-bazzuni',
+    },
+    {
+      reciter: 'علي حمادي',
+      url: '/api/worship/audio/ashura-hammadi',
+    },
+  ],
   sabah: [
     {
       reciter: 'القارئ الحاج علي الكعبي',
