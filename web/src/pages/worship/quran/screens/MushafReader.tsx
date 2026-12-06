@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowRight, Bookmark, ChevronLeft, ChevronRight, LoaderCircle, MoreVertical,
+  ArrowRight, Bookmark, ChevronDown, ChevronLeft, ChevronRight, LoaderCircle, MoreVertical,
 } from 'lucide-react';
 import '../styles/quran-reader.css';
 import {
@@ -75,6 +75,16 @@ function MushafPageSheet({
   const longPressTimer = useRef<number | null>(null);
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const innerRef = useRef<HTMLDivElement | null>(null);
+  const [hasMoreBelow, setHasMoreBelow] = useState(false);
+
+  const updateScrollHint = useCallback(() => {
+    const body = bodyRef.current;
+    if (!body || scrollMode) {
+      setHasMoreBelow(false);
+      return;
+    }
+    setHasMoreBelow(body.scrollHeight - body.scrollTop - body.clientHeight > 10);
+  }, [scrollMode]);
 
   // Auto-fit 100% of the page's Quran text strictly inside the paper borders (ZERO vertical scroll!)
   useLayoutEffect(() => {
@@ -141,7 +151,9 @@ function MushafPageSheet({
       applySize(chosenFs, bestLh);
     }
 
-    body.classList.toggle('is-overflow', inner.scrollHeight > body.clientHeight + 2);
+    const hasOverflow = inner.scrollHeight > body.clientHeight + 2;
+    body.classList.toggle('is-overflow', hasOverflow);
+    setHasMoreBelow(body.scrollHeight - body.scrollTop - body.clientHeight > 10);
   }, [data, scrollMode, fontSize, fitTrigger]);
 
   if (loading && !data) {
@@ -182,7 +194,11 @@ function MushafPageSheet({
         <span>{juzMeta.name}</span>
       </div>
 
-      <div ref={bodyRef} className={`qr-page-body${scrollMode ? ' is-scroll' : ''}`}>
+      <div
+        ref={bodyRef}
+        className={`qr-page-body${scrollMode ? ' is-scroll' : ''}`}
+        onScroll={scrollMode ? undefined : updateScrollHint}
+      >
         <div ref={innerRef} className="qr-page-fit-inner">
           {blocks.map((block, bIdx) => (
             <div key={`${block.surah}-${bIdx}`}>
@@ -242,6 +258,22 @@ function MushafPageSheet({
           ))}
         </div>
       </div>
+
+      {hasMoreBelow && !scrollMode && (
+        <button
+          type="button"
+          className="qr-scroll-down-hint"
+          aria-label="مرر للأسفل لقراءة بقية الصفحة"
+          onClick={(e) => {
+            e.stopPropagation();
+            const body = bodyRef.current;
+            if (body) body.scrollBy({ top: Math.round(body.clientHeight * 0.65), behavior: 'smooth' });
+          }}
+        >
+          <ChevronDown size={15} />
+          <span>مرر للأسفل</span>
+        </button>
+      )}
 
       <div className="qr-page-foot">
         <span>— {num(data.page)} —</span>
