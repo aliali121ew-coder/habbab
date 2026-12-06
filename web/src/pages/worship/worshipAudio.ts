@@ -58,8 +58,8 @@ export const WORSHIP_AUDIO: Record<string, WorshipAudioTrack | WorshipAudioTrack
       url: '/api/worship/audio/sabah-halwaji',
     },
     {
-      reciter: 'تلاوة حقيبة المؤمن',
-      url: '/api/worship/audio/sabah-hmomen',
+      reciter: 'عامر الكاظمي',
+      url: '/api/worship/audio/sabah-kazimi',
     },
   ],
   warith: {
@@ -108,34 +108,30 @@ export const WORSHIP_AUDIO: Record<string, WorshipAudioTrack | WorshipAudioTrack
   },
   kumayl: [
     {
+      reciter: 'أباذر الحلواجي',
+      url: '/api/worship/audio/kumayl-halwaji',
+    },
+    {
+      reciter: 'عامر الكاظمي',
+      url: '/api/worship/audio/kumayl-kazimi',
+    },
+    {
+      reciter: 'حيدر محسن البزوني',
+      url: '/api/worship/audio/kumayl-bazzuni',
+    },
+    {
       reciter: 'الشيخ ميثم التمار',
       url: '/api/worship/audio/kumayl',
     },
-    {
-      reciter: 'تلاوة حقيبة المؤمن',
-      url: '/api/worship/audio/kumayl-hmomen',
-    },
   ],
-  ahd: [
-    {
-      reciter: 'الشيخ موسى الأسدي',
-      url: '/api/worship/audio/ahd',
-    },
-    {
-      reciter: 'تلاوة حقيبة المؤمن',
-      url: '/api/worship/audio/ahd-hmomen',
-    },
-  ],
-  tawassul: [
-    {
-      reciter: 'أباذر الحلواجي',
-      url: '/api/worship/audio/tawassul',
-    },
-    {
-      reciter: 'تلاوة حقيبة المؤمن',
-      url: '/api/worship/audio/tawassul-hmomen',
-    },
-  ],
+  ahd: {
+    reciter: 'الشيخ موسى الأسدي',
+    url: '/api/worship/audio/ahd',
+  },
+  tawassul: {
+    reciter: 'أباذر الحلواجي',
+    url: '/api/worship/audio/tawassul',
+  },
 
   // ── تعقيبات الصلوات الخمس ──
   'taqib-fajr': {
@@ -176,37 +172,69 @@ export const WORSHIP_AUDIO: Record<string, WorshipAudioTrack | WorshipAudioTrack
   'munajat-14-mutasimin': { reciter: 'أباذر الحلواجي', url: '/api/worship/audio/munajat-14-mutasimin' },
   'munajat-15-zahidin': { reciter: 'أباذر الحلواجي', url: '/api/worship/audio/munajat-15-zahidin' },
 
-  // ── الأدعية المشهورة الإضافية (حقيبة المؤمن) ──
-  'dua-asharat': { reciter: 'حقيبة المؤمن', url: '/api/worship/audio/dua-asharat' },
-  'dua-simat': { reciter: 'حقيبة المؤمن', url: '/api/worship/audio/dua-simat' },
-  'dua-mashlul': { reciter: 'حقيبة المؤمن', url: '/api/worship/audio/dua-mashlul' },
-  'dua-yastashir': { reciter: 'حقيبة المؤمن', url: '/api/worship/audio/dua-yastashir' },
-  'dua-mujir': { reciter: 'حقيبة المؤمن', url: '/api/worship/audio/dua-mujir' },
-  'dua-adilah': { reciter: 'حقيبة المؤمن', url: '/api/worship/audio/dua-adilah' },
-  'dua-jawshan-kabir': { reciter: 'حقيبة المؤمن', url: '/api/worship/audio/dua-jawshan-kabir' },
-  'dua-jawshan-saghir': { reciter: 'حقيبة المؤمن', url: '/api/worship/audio/dua-jawshan-saghir' },
-  'dua-qamus': { reciter: 'حقيبة المؤمن', url: '/api/worship/audio/dua-qamus' },
-  'dua-nudbah': { reciter: 'حقيبة المؤمن', url: '/api/worship/audio/dua-nudbah' },
-  'dua-ahl-thughur': { reciter: 'حقيبة المؤمن', url: '/api/worship/audio/dua-ahl-thughur' },
-  'dua-abu-hamza': { reciter: 'حقيبة المؤمن', url: '/api/worship/audio/dua-abu-hamza' },
-  'dua-iftitah': { reciter: 'حقيبة المؤمن', url: '/api/worship/audio/dua-iftitah' },
-  'dua-baha': { reciter: 'حقيبة المؤمن', url: '/api/worship/audio/dua-baha' },
-  'dua-ya-mafzai': { reciter: 'حقيبة المؤمن', url: '/api/worship/audio/dua-ya-mafzai' },
-  'dua-ya-uddati': { reciter: 'حقيبة المؤمن', url: '/api/worship/audio/dua-ya-uddati' },
-  'dua-kisa': { reciter: 'حقيبة المؤمن', url: '/api/worship/audio/dua-kisa' },
-  'dua-ghaybah': { reciter: 'حقيبة المؤمن', url: '/api/worship/audio/dua-ghaybah' },
-  'dua-safar': { reciter: 'حقيبة المؤمن', url: '/api/worship/audio/dua-safar' },
-  'dua-hazin': { reciter: 'حقيبة المؤمن', url: '/api/worship/audio/dua-hazin' },
-  'dua-um-dawud': { reciter: 'حقيبة المؤمن', url: '/api/worship/audio/dua-um-dawud' },
+  // ── الأدعية المشهورة (أباذر الحلواجي، عامر الكاظمي، حيدر محسن البزوني) ──
+  'dua-asharat': { reciter: 'أباذر الحلواجي', url: '/api/worship/audio/dua-asharat' },
+  'dua-simat': { reciter: 'أباذر الحلواجي', url: '/api/worship/audio/dua-simat' },
+  'dua-mashlul': { reciter: 'علي حمادي', url: '/api/worship/audio/dua-mashlul' },
+  'dua-yastashir': { reciter: 'أباذر الحلواجي', url: '/api/worship/audio/dua-yastashir' },
+  'dua-mujir': [
+    { reciter: 'أباذر الحلواجي', url: '/api/worship/audio/dua-mujir-halwaji' },
+    { reciter: 'عامر الكاظمي', url: '/api/worship/audio/dua-mujir-kazimi' },
+  ],
+  'dua-adilah': { reciter: 'أباذر الحلواجي', url: '/api/worship/audio/dua-adilah' },
+  'dua-jawshan-kabir': [
+    { reciter: 'أباذر الحلواجي', url: '/api/worship/audio/dua-jawshan-kabir-halwaji' },
+    { reciter: 'عامر الكاظمي', url: '/api/worship/audio/dua-jawshan-kabir-kazimi' },
+  ],
+  'dua-jawshan-saghir': [
+    { reciter: 'أباذر الحلواجي', url: '/api/worship/audio/dua-jawshan-saghir-halwaji' },
+    { reciter: 'عامر الكاظمي', url: '/api/worship/audio/dua-jawshan-saghir-kazimi' },
+  ],
+  'dua-qamus': { reciter: 'تلاوة صوتية', url: '/api/worship/audio/dua-qamus' },
+  'dua-nudbah': { reciter: 'حيدر محسن البزوني', url: '/api/worship/audio/dua-nudbah' },
+  'dua-ahl-thughur': { reciter: 'أباذر الحلواجي', url: '/api/worship/audio/dua-ahl-thughur' },
+  'dua-abu-hamza': [
+    { reciter: 'أباذر الحلواجي', url: '/api/worship/audio/dua-abu-hamza-halwaji' },
+    { reciter: 'عامر الكاظمي', url: '/api/worship/audio/dua-abu-hamza-kazimi' },
+  ],
+  'dua-iftitah': [
+    { reciter: 'عامر الكاظمي', url: '/api/worship/audio/dua-iftitah-kazimi' },
+    { reciter: 'حيدر محسن البزوني', url: '/api/worship/audio/dua-iftitah-bazzuni' },
+  ],
+  'dua-baha': { reciter: 'عامر الكاظمي', url: '/api/worship/audio/dua-baha' },
+  'dua-ya-mafzai': { reciter: 'عامر الكاظمي', url: '/api/worship/audio/dua-ya-mafzai' },
+  'dua-ya-uddati': { reciter: 'مهدي سهوان', url: '/api/worship/audio/dua-ya-uddati' },
+  'dua-kisa': [
+    { reciter: 'أباذر الحلواجي', url: '/api/worship/audio/dua-kisa-halwaji' },
+    { reciter: 'عامر الكاظمي', url: '/api/worship/audio/dua-kisa-kazimi' },
+  ],
+  'dua-ghaybah': { reciter: 'أباذر الحلواجي', url: '/api/worship/audio/dua-ghaybah' },
+  'dua-safar': { reciter: 'تلاوة صوتية', url: '/api/worship/audio/dua-safar' },
+  'dua-qubur': { reciter: 'عامر الكاظمي', url: '/api/worship/audio/dua-qubur' },
+  'dua-alqamah': { reciter: 'أباذر الحلواجي', url: '/api/worship/audio/dua-alqamah' },
+  'dua-hazin': { reciter: 'أباذر الحلواجي', url: '/api/worship/audio/dua-hazin' },
+  'dua-um-dawud': { reciter: 'علي حمادي', url: '/api/worship/audio/dua-um-dawud' },
 
-  // ── زيارات الأيام السبعة (حقيبة المؤمن) ──
-  'zyarat-sat': { reciter: 'حقيبة المؤمن', url: '/api/worship/audio/zyarat-sat' },
-  'zyarat-sun': { reciter: 'حقيبة المؤمن', url: '/api/worship/audio/zyarat-sun' },
-  'zyarat-mon': { reciter: 'حقيبة المؤمن', url: '/api/worship/audio/zyarat-mon' },
-  'zyarat-tue': { reciter: 'حقيبة المؤمن', url: '/api/worship/audio/zyarat-tue' },
-  'zyarat-wed': { reciter: 'حقيبة المؤمن', url: '/api/worship/audio/zyarat-wed' },
-  'zyarat-thu': { reciter: 'حقيبة المؤمن', url: '/api/worship/audio/zyarat-thu' },
-  'zyarat-fri': { reciter: 'حقيبة المؤمن', url: '/api/worship/audio/zyarat-fri' },
+  // ── أدعية الأيام السبعة ──
+  'dua-sat': { reciter: 'عامر الكاظمي', url: '/api/worship/audio/dua-sat' },
+  'dua-sun': [
+    { reciter: 'أباذر الحلواجي', url: '/api/worship/audio/dua-sun-halwaji' },
+    { reciter: 'عامر الكاظمي', url: '/api/worship/audio/dua-sun-kazimi' },
+  ],
+  'dua-mon': { reciter: 'عامر الكاظمي', url: '/api/worship/audio/dua-mon' },
+  'dua-tue': { reciter: 'عامر الكاظمي', url: '/api/worship/audio/dua-tue' },
+  'dua-wed': { reciter: 'عامر الكاظمي', url: '/api/worship/audio/dua-wed' },
+  'dua-thu': { reciter: 'عامر الكاظمي', url: '/api/worship/audio/dua-thu' },
+  'dua-fri': { reciter: 'عامر الكاظمي', url: '/api/worship/audio/dua-fri' },
+
+  // ── زيارات الأيام السبعة ──
+  'zyarat-sat': { reciter: 'تلاوة صوتية', url: '/api/worship/audio/zyarat-sat' },
+  'zyarat-sun': { reciter: 'تلاوة صوتية', url: '/api/worship/audio/zyarat-sun' },
+  'zyarat-mon': { reciter: 'تلاوة صوتية', url: '/api/worship/audio/zyarat-mon' },
+  'zyarat-tue': { reciter: 'تلاوة صوتية', url: '/api/worship/audio/zyarat-tue' },
+  'zyarat-wed': { reciter: 'تلاوة صوتية', url: '/api/worship/audio/zyarat-wed' },
+  'zyarat-thu': { reciter: 'تلاوة صوتية', url: '/api/worship/audio/zyarat-thu' },
+  'zyarat-fri': { reciter: 'تلاوة صوتية', url: '/api/worship/audio/zyarat-fri' },
 };
 
 export function getWorshipTracks(docId: string): WorshipAudioTrack[] {
