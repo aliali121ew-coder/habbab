@@ -219,9 +219,49 @@ const AUDIO_STREAMS: Record<string, { primary: string; fallback?: string }> = {
   'taqib-isha': { primary: 'https://hmomen.com/static/app-res/taqeebat/5.mp3' },
 };
 
-// Streams Ziyarat & Duas MP3 audio from whitelisted sources with Range support (zero CORS/CSP/Referer issues).
+const R2_WORSHIP_AUDIO = new Set([
+  'munajat-1-taibin',
+  'munajat-2-shakin',
+  'munajat-3-khaifin',
+  'munajat-4-rajin',
+  'munajat-5-raghibin',
+  'munajat-6-shakirin',
+  'munajat-7-mutiin',
+  'munajat-8-muridin',
+  'munajat-9-muhibbin',
+  'munajat-10-mutawassilin',
+  'munajat-11-muftaqirin',
+  'munajat-12-arifin',
+  'munajat-13-dhakirin',
+  'munajat-14-mutasimin',
+  'munajat-15-zahidin',
+]);
+
+// Streams Ziyarat & Duas MP3 audio from R2 or whitelisted sources with Range support (zero CORS/CSP/Referer issues).
 worship.get('/audio/:key', async (c) => {
-  const entry = AUDIO_STREAMS[c.req.param('key')];
+  const key = c.req.param('key');
+
+  if (R2_WORSHIP_AUDIO.has(key)) {
+    const rangeHeader = c.req.header('range');
+    const obj = await c.env.FILES.get(`worship/${key}.mp3`, rangeHeader ? { range: c.req.raw.headers } : undefined);
+    if (!obj) fail(404, 'التسجيل الصوتي غير موجود');
+
+    const headers = new Headers();
+    headers.set('content-type', 'audio/mpeg');
+    headers.set('accept-ranges', 'bytes');
+    headers.set('cache-control', 'public, max-age=604800');
+    if (obj.range && 'offset' in obj.range && 'length' in obj.range) {
+      const start = obj.range.offset ?? 0;
+      const len = obj.range.length ?? obj.size;
+      headers.set('content-length', String(len));
+      headers.set('content-range', `bytes ${start}-${start + len - 1}/${obj.size}`);
+      return new Response(obj.body, { status: 206, headers });
+    }
+    headers.set('content-length', String(obj.size));
+    return new Response(obj.body, { status: 200, headers });
+  }
+
+  const entry = AUDIO_STREAMS[key];
   if (!entry) fail(404, 'التسجيل الصوتي غير موجود');
 
   const reqHeaders = new Headers();

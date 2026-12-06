@@ -136,6 +136,23 @@ export const WORSHIP_AUDIO: Record<string, WorshipAudioTrack | WorshipAudioTrack
     reciter: 'محمد التميمي',
     url: '/api/worship/audio/taqib-isha',
   },
+
+  // ── المناجاة الخمس عشرة (أباذر الحلواجي) ──
+  'munajat-1-taibin': { reciter: 'أباذر الحلواجي', url: '/api/worship/audio/munajat-1-taibin' },
+  'munajat-2-shakin': { reciter: 'أباذر الحلواجي', url: '/api/worship/audio/munajat-2-shakin' },
+  'munajat-3-khaifin': { reciter: 'أباذر الحلواجي', url: '/api/worship/audio/munajat-3-khaifin' },
+  'munajat-4-rajin': { reciter: 'أباذر الحلواجي', url: '/api/worship/audio/munajat-4-rajin' },
+  'munajat-5-raghibin': { reciter: 'أباذر الحلواجي', url: '/api/worship/audio/munajat-5-raghibin' },
+  'munajat-6-shakirin': { reciter: 'أباذر الحلواجي', url: '/api/worship/audio/munajat-6-shakirin' },
+  'munajat-7-mutiin': { reciter: 'أباذر الحلواجي', url: '/api/worship/audio/munajat-7-mutiin' },
+  'munajat-8-muridin': { reciter: 'أباذر الحلواجي', url: '/api/worship/audio/munajat-8-muridin' },
+  'munajat-9-muhibbin': { reciter: 'أباذر الحلواجي', url: '/api/worship/audio/munajat-9-muhibbin' },
+  'munajat-10-mutawassilin': { reciter: 'أباذر الحلواجي', url: '/api/worship/audio/munajat-10-mutawassilin' },
+  'munajat-11-muftaqirin': { reciter: 'أباذر الحلواجي', url: '/api/worship/audio/munajat-11-muftaqirin' },
+  'munajat-12-arifin': { reciter: 'أباذر الحلواجي', url: '/api/worship/audio/munajat-12-arifin' },
+  'munajat-13-dhakirin': { reciter: 'أباذر الحلواجي', url: '/api/worship/audio/munajat-13-dhakirin' },
+  'munajat-14-mutasimin': { reciter: 'أباذر الحلواجي', url: '/api/worship/audio/munajat-14-mutasimin' },
+  'munajat-15-zahidin': { reciter: 'أباذر الحلواجي', url: '/api/worship/audio/munajat-15-zahidin' },
 };
 
 export function getWorshipTracks(docId: string): WorshipAudioTrack[] {
