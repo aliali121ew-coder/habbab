@@ -3,6 +3,7 @@ import { ArrowRight, BookOpen, Compass, Hand, Sparkles, type LucideIcon } from '
 import { AmalSection, IstikharaSection, QiblaSection, ReaderSection } from './WorshipSections';
 import { PrayerTimesScreen, PrayerTopBannerCard } from './PrayerTimesSection';
 import { QuranApp } from './quran/QuranApp';
+import { WorshipBack } from './useWorshipBack';
 import quranCardUrl from '../../assets/worship/quran.jpg';
 import duasCardUrl from '../../assets/worship/duas.jpg';
 import ziyaratCardUrl from '../../assets/worship/ziyarat.jpg';
@@ -41,11 +42,17 @@ export function WorshipPage() {
   const current = section ? TILES.find((t) => t.slug === section) ?? null : null;
 
   if (section === 'quran') {
-    return <QuranApp onBackToWorship={() => setSection(null)} />;
+    return (
+      <>
+        <WorshipBack level={1} onBack={() => setSection(null)} />
+        <QuranApp onBackToWorship={() => setSection(null)} />
+      </>
+    );
   }
 
   return (
     <div dir="rtl" className="wsp">
+      {section !== null && <WorshipBack level={1} onBack={() => setSection(null)} />}
       <div
         className="wsp-bg-layer"
         aria-hidden="true"

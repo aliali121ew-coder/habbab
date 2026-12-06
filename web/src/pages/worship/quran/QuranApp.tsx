@@ -7,6 +7,7 @@ import { QuranIndex, type OpenTarget } from './screens/QuranIndex';
 import { QuranSearch } from './screens/QuranSearch';
 import { MushafReader } from './screens/MushafReader';
 import { QButton, QIconButton } from './components/ui/Primitives';
+import { WorshipBack } from '../useWorshipBack';
 
 function QuranOnboarding() {
   const { settings, updateSettings, num } = useQuran();
@@ -133,11 +134,14 @@ function QuranWorkspace({ onBackToWorship }: { onBackToWorship: () => void }) {
       <QuranOnboarding />
 
       {readingTarget && (
-        <MushafReader
-          initialPage={readingTarget.page}
-          initialAyah={readingTarget.ayah}
-          onClose={() => setReadingTarget(null)}
-        />
+        <>
+          <WorshipBack level={2} onBack={() => setReadingTarget(null)} />
+          <MushafReader
+            initialPage={readingTarget.page}
+            initialAyah={readingTarget.ayah}
+            onClose={() => setReadingTarget(null)}
+          />
+        </>
       )}
 
       {!readingTarget && (

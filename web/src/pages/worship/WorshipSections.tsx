@@ -12,7 +12,9 @@ import { MAHDI_ZIYARAT } from './mahdiZiyarat';
 import { ASHURA_ZIYARAT } from './ashuraZiyarat';
 import { DAILY_DUAS } from './dailyDuas';
 import { MUNAJAT_15 } from './munajat15';
+import { TAQIBAT_DOCS } from './taqibat';
 import { getWorshipTracks } from './worshipAudio';
+import { WorshipBack } from './useWorshipBack';
 
 const toArabicDigits = (n: number) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
 
@@ -298,6 +300,7 @@ const DUAS_CARDS: ZiyaratCategoryCard[] = [
 const DUA_CATEGORY_DOCS: Partial<Record<string, WorshipDoc[]>> = {
   famous: DUAS.filter((d) => d.id !== 'hajah'),
   days: DAILY_DUAS,
+  taqibat: TAQIBAT_DOCS,
   munajat: MUNAJAT_15,
   needs: DUAS.filter((d) => d.id === 'hajah'),
 };
@@ -1215,6 +1218,7 @@ export function ReaderSection({ kind }: { kind: 'duas' | 'ziyarat' }) {
   const [zQuery, setZQuery] = useState('');
   const [dQuery, setDQuery] = useState('');
 
+  const renderContent = () => {
   if (kind === 'ziyarat') {
     if (pickedZiyaratCard) {
       const categoryDocs = ZIYARAT_CATEGORY_DOCS[pickedZiyaratCard.id];
@@ -1458,6 +1462,25 @@ export function ReaderSection({ kind }: { kind: 'duas' | 'ziyarat' }) {
         );
       })}
     </section>
+  );
+  };
+
+  return (
+    <>
+      {kind === 'ziyarat' && pickedZiyaratCard && (
+        <WorshipBack level={2} onBack={() => { setPickedZiyaratCard(null); setSelected(null); }} />
+      )}
+      {kind === 'ziyarat' && pickedZiyaratCard && selected && ZIYARAT_CATEGORY_DOCS[pickedZiyaratCard.id]?.length !== 1 && (
+        <WorshipBack level={3} onBack={() => setSelected(null)} />
+      )}
+      {kind === 'duas' && pickedDuaCard && (
+        <WorshipBack level={2} onBack={() => { setPickedDuaCard(null); setSelected(null); }} />
+      )}
+      {kind === 'duas' && selected && (
+        <WorshipBack level={3} onBack={() => setSelected(null)} />
+      )}
+      {renderContent()}
+    </>
   );
 }
 

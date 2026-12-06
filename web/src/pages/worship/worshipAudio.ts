@@ -86,6 +86,28 @@ export const WORSHIP_AUDIO: Record<string, WorshipAudioTrack | WorshipAudioTrack
     reciter: 'أباذر الحلواجي',
     url: '/api/worship/audio/tawassul',
   },
+
+  // ── تعقيبات الصلوات الخمس ──
+  'taqib-fajr': {
+    reciter: 'محمد التميمي',
+    url: '/api/worship/audio/taqib-fajr',
+  },
+  'taqib-dhuhr': {
+    reciter: 'محمد التميمي',
+    url: '/api/worship/audio/taqib-dhuhr',
+  },
+  'taqib-asr': {
+    reciter: 'محمد التميمي',
+    url: '/api/worship/audio/taqib-asr',
+  },
+  'taqib-maghrib': {
+    reciter: 'محمد التميمي',
+    url: '/api/worship/audio/taqib-maghrib',
+  },
+  'taqib-isha': {
+    reciter: 'محمد التميمي',
+    url: '/api/worship/audio/taqib-isha',
+  },
 };
 
 export function getWorshipTracks(docId: string): WorshipAudioTrack[] {

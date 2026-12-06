@@ -201,6 +201,13 @@ const AUDIO_STREAMS: Record<string, { primary: string; fallback?: string }> = {
   kumayl: { primary: 'https://shiavoice.com/stream-hb727' },
   ahd: { primary: 'https://shiavoice.com/stream-pprew' },
   tawassul: { primary: 'https://shiavoice.com/stream-bz1gz' },
+
+  // تعقيبات الصلوات الخمس (محمد التميمي)
+  'taqib-fajr': { primary: 'https://hmomen.com/static/app-res/taqeebat/1.mp3' },
+  'taqib-dhuhr': { primary: 'https://hmomen.com/static/app-res/taqeebat/2.mp3' },
+  'taqib-asr': { primary: 'https://hmomen.com/static/app-res/taqeebat/3.mp3' },
+  'taqib-maghrib': { primary: 'https://hmomen.com/static/app-res/taqeebat/4.mp3' },
+  'taqib-isha': { primary: 'https://hmomen.com/static/app-res/taqeebat/5.mp3' },
 };
 
 // Streams Ziyarat & Duas MP3 audio from whitelisted sources with Range support (zero CORS/CSP/Referer issues).
