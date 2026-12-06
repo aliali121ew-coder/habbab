@@ -10,6 +10,7 @@ import {
 } from './worshipData';
 import { MAHDI_ZIYARAT } from './mahdiZiyarat';
 import { ASHURA_ZIYARAT } from './ashuraZiyarat';
+import { DAYS_ZIYARAT } from './daysZiyarat';
 import { DAILY_DUAS } from './dailyDuas';
 import { FAMOUS_DUAS_EXTRA } from './famousDuas';
 import { MASUMIN_GROUPS, type MasumGroup } from './masuminDuas';
@@ -245,6 +246,7 @@ const ZIYARAT_CARDS: ZiyaratCategoryCard[] = [
 
 const ZIYARAT_CATEGORY_DOCS: Partial<Record<string, WorshipDoc[]>> = {
   ashura: ASHURA_ZIYARAT,
+  days: DAYS_ZIYARAT,
   mahdi: MAHDI_ZIYARAT,
 };
 

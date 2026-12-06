@@ -198,6 +198,15 @@ export const WORSHIP_AUDIO: Record<string, WorshipAudioTrack | WorshipAudioTrack
   'dua-safar': { reciter: 'حقيبة المؤمن', url: '/api/worship/audio/dua-safar' },
   'dua-hazin': { reciter: 'حقيبة المؤمن', url: '/api/worship/audio/dua-hazin' },
   'dua-um-dawud': { reciter: 'حقيبة المؤمن', url: '/api/worship/audio/dua-um-dawud' },
+
+  // ── زيارات الأيام السبعة (حقيبة المؤمن) ──
+  'zyarat-sat': { reciter: 'حقيبة المؤمن', url: '/api/worship/audio/zyarat-sat' },
+  'zyarat-sun': { reciter: 'حقيبة المؤمن', url: '/api/worship/audio/zyarat-sun' },
+  'zyarat-mon': { reciter: 'حقيبة المؤمن', url: '/api/worship/audio/zyarat-mon' },
+  'zyarat-tue': { reciter: 'حقيبة المؤمن', url: '/api/worship/audio/zyarat-tue' },
+  'zyarat-wed': { reciter: 'حقيبة المؤمن', url: '/api/worship/audio/zyarat-wed' },
+  'zyarat-thu': { reciter: 'حقيبة المؤمن', url: '/api/worship/audio/zyarat-thu' },
+  'zyarat-fri': { reciter: 'حقيبة المؤمن', url: '/api/worship/audio/zyarat-fri' },
 };
 
 export function getWorshipTracks(docId: string): WorshipAudioTrack[] {

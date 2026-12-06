@@ -244,6 +244,15 @@ const AUDIO_STREAMS: Record<string, { primary: string; fallback?: string }> = {
   'dua-safar': { primary: 'https://hmomen.com/static/app-res/dua/alsafar.mp3' },
   'dua-hazin': { primary: 'https://hmomen.com/static/app-res/dua/alhazin.mp3' },
   'dua-um-dawud': { primary: 'https://hmomen.com/static/app-res/dua/UmmDawud.mp3' },
+
+  // زيارات الأيام السبعة (حقيبة المؤمن)
+  'zyarat-sat': { primary: 'https://hmomen.com/static/app-res/days_zyarat/1.mp3' },
+  'zyarat-sun': { primary: 'https://hmomen.com/static/app-res/days_zyarat/2.mp3' },
+  'zyarat-mon': { primary: 'https://hmomen.com/static/app-res/days_zyarat/3.mp3' },
+  'zyarat-tue': { primary: 'https://hmomen.com/static/app-res/days_zyarat/4.mp3' },
+  'zyarat-wed': { primary: 'https://hmomen.com/static/app-res/days_zyarat/5.mp3' },
+  'zyarat-thu': { primary: 'https://hmomen.com/static/app-res/days_zyarat/6.mp3' },
+  'zyarat-fri': { primary: 'https://hmomen.com/static/app-res/days_zyarat/7.mp3' },
 };
 
 const R2_WORSHIP_AUDIO = new Set([
