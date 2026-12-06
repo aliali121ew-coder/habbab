@@ -10,6 +10,7 @@ import {
 } from './worshipData';
 import { MAHDI_ZIYARAT } from './mahdiZiyarat';
 import { ASHURA_ZIYARAT } from './ashuraZiyarat';
+import { WORSHIP_AUDIO } from './worshipAudio';
 
 const toArabicDigits = (n: number) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
 
@@ -271,6 +272,14 @@ function TextTIcon({ size = 21 }: { size?: number }) {
   );
 }
 
+function formatAudioTime(sec: number): string {
+  if (!Number.isFinite(sec) || sec < 0) return '00:00';
+  const total = Math.floor(sec);
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
 function DocReaderView({
   doc,
   backLabel,
@@ -280,37 +289,82 @@ function DocReaderView({
   backLabel: string;
   onBack: () => void;
 }) {
+  const track = WORSHIP_AUDIO[doc.id] ?? null;
   const [fontSize, setFontSize] = useState(22);
   const [copied, setCopied] = useState(false);
-  const [speaking, setSpeaking] = useState(false);
+  const [audioPlaying, setAudioPlaying] = useState(false);
+  const [audioLoading, setAudioLoading] = useState(false);
+  const [audioTime, setAudioTime] = useState(0);
+  const [audioDuration, setAudioDuration] = useState(0);
   const [spokenIdx, setSpokenIdx] = useState<number | null>(null);
   const [autoScroll, setAutoScroll] = useState(false);
   const [scrollSpeed, setScrollSpeed] = useState(1);
-  const [dockPanel, setDockPanel] = useState<'speed' | 'text' | null>(null);
+  const [dockPanel, setDockPanel] = useState<'speed' | 'text' | 'audio' | null>(null);
+  const [hiddenByMotion, setHiddenByMotion] = useState(false);
+
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const triedFallbackRef = useRef(false);
   const speedRef = useRef(scrollSpeed);
   speedRef.current = scrollSpeed;
   const dockRef = useRef<HTMLDivElement>(null);
-  const lockDockVisibleRef = useRef(false);
-  lockDockVisibleRef.current = autoScroll || speaking || dockPanel !== null;
+  const fingerDownRef = useRef(false);
+  const dockInteractingRef = useRef(false);
+  const hideTimerRef = useRef<number>(0);
 
+  const clearHideTimer = () => {
+    if (hideTimerRef.current) {
+      window.clearTimeout(hideTimerRef.current);
+      hideTimerRef.current = 0;
+    }
+  };
+
+  const scheduleMotionHide = (delayMs = 1400) => {
+    clearHideTimer();
+    hideTimerRef.current = window.setTimeout(() => {
+      if (!fingerDownRef.current && !dockInteractingRef.current) {
+        setHiddenByMotion(true);
+      }
+    }, delayMs);
+  };
+
+  // Reset state when switching documents or unmounting
   useEffect(() => {
     setAutoScroll(false);
-    setSpeaking(false);
+    setHiddenByMotion(false);
+    setAudioPlaying(false);
+    setAudioLoading(false);
+    setAudioTime(0);
+    setAudioDuration(0);
     setSpokenIdx(null);
     setDockPanel(null);
+    triedFallbackRef.current = false;
+    clearHideTimer();
+    const a = audioRef.current;
+    if (a) {
+      a.pause();
+      a.removeAttribute('src');
+      a.load();
+    }
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
+    return () => {
+      clearHideTimer();
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
   }, [doc.id]);
 
-  // Same scrubbed scroll-hide & reveal motion as BottomNav
+  // Manual scroll: hides while actively scrolling down, and reappears as soon as screen stops moving
   useEffect(() => {
     const el = dockRef.current;
     if (!el) return;
-    const RANGE = 110;
+    const RANGE = 95;
     let progress = 0;
     let lastY = Math.max(0, window.scrollY);
     let raf = 0;
+    let stopTimer = 0;
 
     const apply = () => {
       raf = 0;
@@ -320,7 +374,11 @@ function DocReaderView({
     apply();
 
     const onScroll = () => {
-      if (lockDockVisibleRef.current) {
+      if (autoScroll) {
+        lastY = Math.max(0, window.scrollY);
+        return;
+      }
+      if (dockInteractingRef.current) {
         progress = 0;
         lastY = Math.max(0, window.scrollY);
         if (!raf) raf = window.requestAnimationFrame(apply);
@@ -332,32 +390,47 @@ function DocReaderView({
       lastY = y;
       if (y <= 16) {
         progress = 0;
-      } else if (delta !== 0) {
+      } else if (delta > 0) {
         progress = Math.min(1, Math.max(0, progress + delta / RANGE));
+      } else if (delta < 0) {
+        progress = Math.min(1, Math.max(0, progress + delta / (RANGE * 0.7)));
       }
       if (!raf) raf = window.requestAnimationFrame(apply);
+
+      // As soon as manual scrolling stops, reveal the bar smoothly
+      if (stopTimer) window.clearTimeout(stopTimer);
+      stopTimer = window.setTimeout(() => {
+        progress = 0;
+        if (!raf) raf = window.requestAnimationFrame(apply);
+      }, 240);
     };
 
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => {
       window.removeEventListener('scroll', onScroll);
       if (raf) window.cancelAnimationFrame(raf);
+      if (stopTimer) window.clearTimeout(stopTimer);
     };
-  }, []);
+  }, [autoScroll]);
 
-  // Ensure dock snaps visible whenever auto-scroll, audio reader, or a popover opens
+  // Auto-hide dock once auto-scroll starts moving; reveal immediately when auto-scroll stops
   useEffect(() => {
     const el = dockRef.current;
-    if (!el) return;
-    if (autoScroll || speaking || dockPanel !== null) {
+    if (el) {
       el.style.setProperty('--bn-hide', '0');
       el.classList.remove('is-gone');
     }
-  }, [autoScroll, speaking, dockPanel]);
+    if (autoScroll) {
+      scheduleMotionHide(1350);
+    } else {
+      clearHideTimer();
+      setHiddenByMotion(false);
+    }
+  }, [autoScroll]);
 
-  // Audio reader (Web Speech Arabic TTS reading paragraph by paragraph)
+  // Fallback TTS only when a document has no MP3 track
   useEffect(() => {
-    if (!speaking) {
+    if (track || !audioPlaying) {
       setSpokenIdx(null);
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel();
@@ -365,7 +438,7 @@ function DocReaderView({
       return;
     }
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-      setSpeaking(false);
+      setAudioPlaying(false);
       return;
     }
 
@@ -376,7 +449,7 @@ function DocReaderView({
     const speakFrom = (index: number) => {
       if (cancelled || index >= doc.paragraphs.length) {
         if (!cancelled) {
-          setSpeaking(false);
+          setAudioPlaying(false);
           setSpokenIdx(null);
         }
         return;
@@ -395,7 +468,7 @@ function DocReaderView({
         if (!cancelled) speakFrom(index + 1);
       };
       utt.onerror = () => {
-        if (!cancelled) setSpeaking(false);
+        if (!cancelled) setAudioPlaying(false);
       };
       synth.speak(utt);
     };
@@ -405,9 +478,9 @@ function DocReaderView({
       cancelled = true;
       synth.cancel();
     };
-  }, [speaking, doc]);
+  }, [audioPlaying, doc, track]);
 
-  // Smooth auto-scroll down at selected speed
+  // Smooth auto-scroll down at selected speed (pauses while user holds finger on screen)
   useEffect(() => {
     if (!autoScroll) return;
     let rafId = 0;
@@ -417,16 +490,18 @@ function DocReaderView({
     const step = (now: number) => {
       const dt = Math.min(0.08, (now - last) / 1000);
       last = now;
-      carry += dt * speedRef.current * 36;
-      if (carry >= 1) {
-        const px = Math.floor(carry);
-        carry -= px;
-        const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-        if (window.scrollY >= maxScroll - 2) {
-          setAutoScroll(false);
-          return;
+      if (!fingerDownRef.current) {
+        carry += dt * speedRef.current * 36;
+        if (carry >= 1) {
+          const px = Math.floor(carry);
+          carry -= px;
+          const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+          if (window.scrollY >= maxScroll - 2) {
+            setAutoScroll(false);
+            return;
+          }
+          window.scrollBy(0, px);
         }
-        window.scrollBy(0, px);
       }
       rafId = requestAnimationFrame(step);
     };
@@ -435,6 +510,45 @@ function DocReaderView({
     return () => cancelAnimationFrame(rafId);
   }, [autoScroll]);
 
+  const togglePlayAudio = () => {
+    if (!track) {
+      setAudioPlaying((v) => !v);
+      return;
+    }
+    const a = audioRef.current;
+    if (!a) return;
+    if (audioPlaying) {
+      a.pause();
+      setAudioPlaying(false);
+      return;
+    }
+    if (!a.getAttribute('src')) {
+      triedFallbackRef.current = false;
+      a.src = track.url;
+    }
+    setDockPanel('audio');
+    setAudioLoading(true);
+    void a.play().then(() => {
+      setAudioPlaying(true);
+      setAudioLoading(false);
+    }).catch(() => {
+      if (!triedFallbackRef.current && track.fallbackUrl) {
+        triedFallbackRef.current = true;
+        a.src = track.fallbackUrl;
+        void a.play().then(() => {
+          setAudioPlaying(true);
+          setAudioLoading(false);
+        }).catch(() => {
+          setAudioLoading(false);
+          setAudioPlaying(false);
+        });
+      } else {
+        setAudioLoading(false);
+        setAudioPlaying(false);
+      }
+    });
+  };
+
   const copyAll = () => {
     void navigator.clipboard?.writeText(`${doc.title}\n\n${doc.paragraphs.join('\n\n')}`).then(() => {
       setCopied(true);
@@ -442,27 +556,86 @@ function DocReaderView({
     });
   };
 
-  const revealDockOnTap = () => {
+  // Placing finger on reading area immediately reveals the dock & pauses motion while held
+  const onReaderPointerDown = () => {
+    fingerDownRef.current = true;
+    clearHideTimer();
+    setHiddenByMotion(false);
     const el = dockRef.current;
-    if (!el) return;
-    el.style.setProperty('--bn-hide', '0');
-    el.classList.remove('is-gone');
+    if (el) {
+      el.style.setProperty('--bn-hide', '0');
+      el.classList.remove('is-gone');
+    }
+  };
+
+  const onReaderPointerUp = () => {
+    fingerDownRef.current = false;
+    if (autoScroll) {
+      scheduleMotionHide(2200);
+    }
+  };
+
+  const onDockPointerDown = () => {
+    dockInteractingRef.current = true;
+    clearHideTimer();
+    setHiddenByMotion(false);
+  };
+
+  const onDockPointerUp = () => {
+    dockInteractingRef.current = false;
+    if (autoScroll) {
+      scheduleMotionHide(1500);
+    }
   };
 
   const toggleScrollButton = () => {
     if (!autoScroll) {
       setAutoScroll(true);
       setDockPanel('speed');
-    } else if (dockPanel === 'speed') {
+      setHiddenByMotion(false);
+      scheduleMotionHide(1500);
+    } else {
       setAutoScroll(false);
       setDockPanel(null);
-    } else {
-      setDockPanel('speed');
+      setHiddenByMotion(false);
     }
   };
 
   return (
     <section className="wsp-zcat-wrap wsp-reader-wrap" aria-label={doc.title}>
+      <audio
+        ref={audioRef}
+        preload="none"
+        onTimeUpdate={(e) => setAudioTime(e.currentTarget.currentTime)}
+        onLoadedMetadata={(e) => setAudioDuration(e.currentTarget.duration || 0)}
+        onWaiting={() => setAudioLoading(true)}
+        onPlaying={() => {
+          setAudioLoading(false);
+          setAudioPlaying(true);
+        }}
+        onPause={() => setAudioPlaying(false)}
+        onEnded={() => {
+          setAudioPlaying(false);
+          setAudioTime(0);
+        }}
+        onError={() => {
+          const a = audioRef.current;
+          if (a && track?.fallbackUrl && !triedFallbackRef.current) {
+            triedFallbackRef.current = true;
+            a.src = track.fallbackUrl;
+            if (audioPlaying || audioLoading) {
+              void a.play().catch(() => {
+                setAudioLoading(false);
+                setAudioPlaying(false);
+              });
+            }
+          } else {
+            setAudioLoading(false);
+            setAudioPlaying(false);
+          }
+        }}
+      />
+
       <div className="wsp-zcat-bar">
         <button type="button" className="wsp-zback-btn" onClick={onBack}>
           <ArrowRight size={16} /> {backLabel}
@@ -472,7 +645,15 @@ function DocReaderView({
         </button>
       </div>
 
-      <article className="wsp-zreader-card" style={{ fontSize }} onClick={revealDockOnTap}>
+      <article
+        className="wsp-zreader-card"
+        style={{ fontSize }}
+        onPointerDown={onReaderPointerDown}
+        onPointerUp={onReaderPointerUp}
+        onPointerCancel={onReaderPointerUp}
+        onTouchStart={onReaderPointerDown}
+        onTouchEnd={onReaderPointerUp}
+      >
         <header className="wsp-zreader-banner">
           <strong>{doc.title}</strong>
           <small>{doc.tag}</small>
@@ -489,7 +670,46 @@ function DocReaderView({
         </div>
       </article>
 
-      <div ref={dockRef} className="wsp-reader-dock-anchor">
+      <div
+        ref={dockRef}
+        className={`wsp-reader-dock-anchor${hiddenByMotion ? ' is-motion-hidden' : ''}`}
+        onPointerDown={onDockPointerDown}
+        onPointerUp={onDockPointerUp}
+        onPointerCancel={onDockPointerUp}
+        onTouchStart={onDockPointerDown}
+        onTouchEnd={onDockPointerUp}
+      >
+        {dockPanel === 'audio' && track && (
+          <div className="wsp-dock-popover" role="region" aria-label="مشغل القراءة الصوتية">
+            <div className="wsp-dock-pop-head">
+              <span>{track.reciter}</span>
+              <b dir="ltr">
+                {formatAudioTime(audioTime)}
+                {audioDuration > 0 ? ` / ${formatAudioTime(audioDuration)}` : ''}
+              </b>
+            </div>
+            <div className="wsp-dock-slider-row">
+              <input
+                type="range"
+                dir="ltr"
+                min={0}
+                max={audioDuration > 0 ? audioDuration : 100}
+                step={1}
+                value={audioDuration > 0 ? Math.min(audioTime, audioDuration) : 0}
+                disabled={!(audioDuration > 0)}
+                aria-label="تقديم أو تأخير الصوت"
+                onChange={(e) => {
+                  const next = Number(e.target.value);
+                  setAudioTime(next);
+                  if (audioRef.current && audioDuration > 0) {
+                    audioRef.current.currentTime = next;
+                  }
+                }}
+              />
+            </div>
+          </div>
+        )}
+
         {dockPanel === 'speed' && (
           <div className="wsp-dock-popover" role="region" aria-label="سرعة التمرير التلقائي">
             <div className="wsp-dock-pop-head">
@@ -503,6 +723,7 @@ function DocReaderView({
                     onClick={() => {
                       setAutoScroll(false);
                       setDockPanel(null);
+                      setHiddenByMotion(false);
                     }}
                   >
                     إيقاف
@@ -522,6 +743,7 @@ function DocReaderView({
                 onChange={(e) => {
                   setScrollSpeed(Number(e.target.value));
                   if (!autoScroll) setAutoScroll(true);
+                  scheduleMotionHide(1600);
                 }}
               />
               <small>سريع</small>
@@ -568,17 +790,23 @@ function DocReaderView({
         <div className="wsp-reader-dock" role="toolbar" aria-label="أدوات القراءة">
           <button
             type="button"
-            className={`wsp-dock-btn${speaking ? ' is-active' : ''}`}
-            onClick={() => setSpeaking((v) => !v)}
-            aria-pressed={speaking}
-            aria-label={speaking ? 'إيقاف القارئ الصوتي' : 'تشغيل القارئ الصوتي'}
+            className={`wsp-dock-btn${audioPlaying || audioLoading ? ' is-active' : ''}`}
+            onClick={togglePlayAudio}
+            aria-pressed={audioPlaying}
+            aria-label={audioPlaying ? 'إيقاف القارئ الصوتي' : 'تشغيل القارئ الصوتي'}
           >
-            {speaking ? <Pause size={20} /> : <Play size={20} />}
+            {audioLoading ? (
+              <LoaderCircle size={20} className="wsp-spin" />
+            ) : audioPlaying ? (
+              <Pause size={20} />
+            ) : (
+              <Play size={20} />
+            )}
           </button>
 
           <button
             type="button"
-            className={`wsp-dock-btn${autoScroll || dockPanel === 'speed' ? ' is-active' : ''}`}
+            className={`wsp-dock-btn${autoScroll ? ' is-active' : ''}`}
             onClick={toggleScrollButton}
             aria-pressed={autoScroll}
             aria-label="التمرير التلقائي للورقة"

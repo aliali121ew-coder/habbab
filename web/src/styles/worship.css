@@ -1330,7 +1330,22 @@
   pointer-events: auto;
   opacity: calc(1 - var(--bn-hide, 0));
   transform: translate3d(0, calc(var(--bn-hide, 0) * 102%), 0);
+  transition: transform .28s cubic-bezier(.22, 1, .36, 1), opacity .24s ease;
   will-change: transform, opacity;
+}
+.wsp-reader-dock-anchor.is-motion-hidden {
+  opacity: 0 !important;
+  transform: translate3d(0, 104%, 0) !important;
+  pointer-events: none !important;
+}
+.wsp-reader-dock-anchor.is-motion-hidden > * {
+  pointer-events: none !important;
+}
+@keyframes wsp-spin {
+  to { transform: rotate(360deg); }
+}
+.wsp-spin {
+  animation: wsp-spin .9s linear infinite;
 }
 :root[data-theme="dark"] .wsp-reader-dock-anchor {
   border-top-color: rgba(232, 199, 122, 0.26);

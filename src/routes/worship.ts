@@ -166,3 +166,75 @@ worship.get('/page/:p', async (c) => {
   c.header('cache-control', 'public, max-age=86400');
   return c.body(payload, 200, { 'content-type': 'application/json; charset=utf-8' });
 });
+
+const AUDIO_STREAMS: Record<string, { primary: string; fallback?: string }> = {
+  // القارئ الحاج علي الكعبي
+  'ashura-main': {
+    primary: 'https://shiavoice.com/stream-4gHxf',
+    fallback:
+      'https://archive.org/download/l-.-2024-mp-3-160-k/%D8%B2%D9%8A%D8%A7%D8%B1%D8%A9%20%D8%B9%D8%A7%D8%B4%D9%88%D8%B1%D8%A7%D8%A1%20l%20%D8%A7%D9%84%D8%AD%D8%A7%D8%AC%20%D8%B9%D9%84%D9%8A%20%D8%A7%D9%84%D9%83%D8%B9%D8%A8%D9%8A%20%D9%80%20%D8%B1%D8%A7%D8%A8%D8%B7%D8%A9%20%D8%AE%D8%AF%D8%A7%D9%85%20%D8%A7%D9%84%D8%A7%D9%85%D8%A7%D9%85%20%D8%A7%D9%84%D8%AD%D8%B3%D9%86%20%D8%A7%D9%84%D9%85%D8%AC%D8%AA%D8%A8%D8%A6%20.%20%D8%B9%20%D9%80%202024%28MP3_160K%29.mp3',
+  },
+  ashura: { primary: 'https://shiavoice.com/stream-4gHxf' },
+  sabah: {
+    primary: 'https://shiavoice.com/stream-4dF27',
+    fallback:
+      'https://archive.org/download/mp-3-160-k_20250813/%D8%AF%D8%B9%D8%A7%D8%A1%20%D8%A7%D9%84%D8%B5%D8%A8%D8%A7%D8%AD%20%D9%83%D8%A7%D9%85%D9%84%20%D8%A8%D8%B5%D9%88%D8%AA%20%D8%A7%D9%84%D8%AD%D8%A7%D8%AC%20%28%D8%B9%D9%84%D9%8A%20%D8%A7%D9%84%D9%83%D8%B9%D8%A8%D9%8A%29%28MP3_160K%29.mp3',
+  },
+  warith: { primary: 'https://shiavoice.com/stream-iMtpL' },
+  abbas: { primary: 'https://shiavoice.com/stream-4gOpk' },
+
+  // زيارات الإمام المهدي (عج)
+  'mahdi-al-yasin': { primary: 'https://shiavoice.com/stream-5fzrw' },
+  'al-yasin': { primary: 'https://shiavoice.com/stream-5fzrw' },
+  'mahdi-friday': { primary: 'https://shiavoice.com/stream-zwvzm' },
+  'day-fri': { primary: 'https://shiavoice.com/stream-zwvzm' },
+  'mahdi-fajr': { primary: 'https://shiavoice.com/stream-pprew' },
+  'mahdi-sardab': { primary: 'https://shiavoice.com/stream-Z2EKD' },
+  'mahdi-jamiah': { primary: 'https://shiavoice.com/stream-19p5d' },
+
+  // الأدعية المأثورة
+  faraj: { primary: 'https://shiavoice.com/stream-3ep6n' },
+  kumayl: { primary: 'https://shiavoice.com/stream-hb727' },
+  ahd: { primary: 'https://shiavoice.com/stream-pprew' },
+  tawassul: { primary: 'https://shiavoice.com/stream-bz1gz' },
+};
+
+// Streams Ziyarat & Duas MP3 audio from whitelisted sources with Range support (zero CORS/CSP/Referer issues).
+worship.get('/audio/:key', async (c) => {
+  const entry = AUDIO_STREAMS[c.req.param('key')];
+  if (!entry) fail(404, 'التسجيل الصوتي غير موجود');
+
+  const reqHeaders = new Headers();
+  const range = c.req.header('range');
+  if (range) reqHeaders.set('range', range);
+
+  let upstream = await fetch(entry.primary, {
+    headers: reqHeaders,
+    redirect: 'follow',
+  }).catch(() => null);
+
+  if ((!upstream || (!upstream.ok && upstream.status !== 206)) && entry.fallback) {
+    upstream = await fetch(entry.fallback, {
+      headers: reqHeaders,
+      redirect: 'follow',
+    }).catch(() => null);
+  }
+
+  if (!upstream || (!upstream.ok && upstream.status !== 206)) {
+    return c.json({ error: 'تعذّر تحميل الصوت حالياً' }, 502);
+  }
+
+  const outHeaders = new Headers();
+  outHeaders.set('content-type', upstream.headers.get('content-type') || 'audio/mpeg');
+  outHeaders.set('accept-ranges', upstream.headers.get('accept-ranges') || 'bytes');
+  outHeaders.set('cache-control', 'public, max-age=86400');
+  const len = upstream.headers.get('content-length');
+  if (len) outHeaders.set('content-length', len);
+  const cr = upstream.headers.get('content-range');
+  if (cr) outHeaders.set('content-range', cr);
+
+  return new Response(upstream.body, {
+    status: upstream.status,
+    headers: outHeaders,
+  });
+});
