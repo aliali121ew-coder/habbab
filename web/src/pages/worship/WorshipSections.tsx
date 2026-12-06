@@ -283,6 +283,17 @@ function formatAudioTime(sec: number): string {
 const SCROLL_SPEED_STEPS = [0.15, 0.3, 0.5, 0.7, 1, 1.25, 1.5, 2, 2.5, 3] as const;
 const QUICK_SPEED_PRESETS = [0.15, 0.3, 0.5, 0.7, 1, 1.5, 2] as const;
 
+const READER_FONT_KEY = 'ahbab:worship-reader-font:v1';
+const READER_SIZE_KEY = 'ahbab:worship-reader-size:v1';
+
+const READER_FONTS = [
+  { id: 'naskh', label: 'النسخ', family: '"Noto Naskh Arabic", "Amiri", serif' },
+  { id: 'kufi', label: 'كوفي', family: '"Noto Kufi Arabic Variable", "Noto Kufi Arabic", sans-serif' },
+  { id: 'amiri', label: 'أميري', family: '"Amiri", "Noto Naskh Arabic", serif' },
+  { id: 'modern', label: 'حديث', family: '"IBM Plex Sans Arabic", "Noto Kufi Arabic", sans-serif' },
+] as const;
+type ReaderFontId = (typeof READER_FONTS)[number]['id'];
+
 function formatScrollSpeed(speed: number): string {
   if (speed < 1) return `${speed.toFixed(2)}×`;
   return `${speed.toFixed(2).replace(/\.00$/, '.0').replace(/(\.\d)0$/, '$1')}×`;
@@ -379,7 +390,19 @@ function DocReaderView({
   onBack: () => void;
 }) {
   const track = WORSHIP_AUDIO[doc.id] ?? null;
-  const [fontSize, setFontSize] = useState(22);
+  const [fontSize, setFontSize] = useState<number>(() => {
+    try {
+      const saved = Number(localStorage.getItem(READER_SIZE_KEY));
+      return saved >= 16 && saved <= 34 ? saved : 22;
+    } catch { return 22; }
+  });
+  const [fontId, setFontId] = useState<ReaderFontId>(() => {
+    try {
+      const saved = localStorage.getItem(READER_FONT_KEY) as ReaderFontId | null;
+      return READER_FONTS.some((f) => f.id === saved) ? (saved as ReaderFontId) : 'kufi';
+    } catch { return 'kufi'; }
+  });
+  const activeFont = READER_FONTS.find((f) => f.id === fontId) ?? READER_FONTS[1];
   const [copied, setCopied] = useState(false);
   const [audioPlaying, setAudioPlaying] = useState(false);
   const [audioLoading, setAudioLoading] = useState(false);
@@ -416,6 +439,14 @@ function DocReaderView({
       }
     }, delayMs);
   };
+
+  useEffect(() => {
+    try { localStorage.setItem(READER_SIZE_KEY, String(fontSize)); } catch { /* ignore */ }
+  }, [fontSize]);
+
+  useEffect(() => {
+    try { localStorage.setItem(READER_FONT_KEY, fontId); } catch { /* ignore */ }
+  }, [fontId]);
 
   // Reset state when switching documents or unmounting
   useEffect(() => {
@@ -790,7 +821,7 @@ function DocReaderView({
           <strong>{doc.title}</strong>
           <small>{doc.tag}</small>
         </header>
-        <div className="wsp-zreader-body">
+        <div className="wsp-zreader-body" style={{ fontFamily: activeFont.family }}>
           {doc.paragraphs.map((p, i) => {
             const isBasmala = p.startsWith('بِسْمِ اللَّهِ') || p === 'بسم الله الرحمن الرحيم';
             const isDivider = p.startsWith('﴿') && p.endsWith('﴾');
@@ -809,7 +840,7 @@ function DocReaderView({
                   onClick={seekable ? () => seekToParagraph(i) : undefined}
                   className={`wsp-zreader-basmala${activeClass}`}
                 >
-                  {content}
+                  {p}
                 </p>
               );
             }
@@ -935,8 +966,25 @@ function DocReaderView({
         )}
 
         {dockPanel === 'text' && (
-          <div className="wsp-dock-popover" role="region" aria-label="حجم النص">
+          <div className="wsp-dock-popover" role="region" aria-label="إعدادات الخط">
             <div className="wsp-dock-pop-head">
+              <span>نوع الخط</span>
+              <b>{activeFont.label}</b>
+            </div>
+            <div className="wsp-font-grid" role="group" aria-label="اختيار نوع الخط">
+              {READER_FONTS.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  className={`wsp-font-pill${fontId === f.id ? ' on' : ''}`}
+                  style={{ fontFamily: f.family }}
+                  onClick={() => setFontId(f.id)}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+            <div className="wsp-dock-pop-head" style={{ marginTop: 10 }}>
               <span>حجم الخط</span>
               <b>{toArabicDigits(fontSize)}</b>
             </div>

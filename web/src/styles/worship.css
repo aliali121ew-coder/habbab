@@ -653,8 +653,10 @@
 }
 .wsp-zreader-basmala {
   text-align: center;
-  font-size: 1.28em;
+  font-family: "Noto Kufi Arabic Variable", "Noto Kufi Arabic", sans-serif;
+  font-size: 16px;
   font-weight: 700;
+  line-height: 1.9;
   color: #165942;
 }
 :root[data-theme="dark"] .wsp-zreader-basmala {
@@ -1361,6 +1363,40 @@
   color: #f5dc9e;
 }
 :root[data-theme="dark"] .wsp-speed-pill.on {
+  background: #e8c77a;
+  border-color: #e8c77a;
+  color: #0b241f;
+}
+
+.wsp-font-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 6px;
+}
+.wsp-font-pill {
+  height: 34px;
+  padding: 0 6px;
+  border-radius: 10px;
+  border: 1px solid rgba(22, 89, 66, 0.22);
+  background: rgba(22, 89, 66, 0.06);
+  color: #165942;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.wsp-font-pill.on {
+  background: #165942;
+  border-color: #165942;
+  color: #ffffff;
+}
+:root[data-theme="dark"] .wsp-font-pill {
+  border-color: rgba(232, 199, 122, 0.26);
+  background: rgba(232, 199, 122, 0.08);
+  color: #f5dc9e;
+}
+:root[data-theme="dark"] .wsp-font-pill.on {
   background: #e8c77a;
   border-color: #e8c77a;
   color: #0b241f;
