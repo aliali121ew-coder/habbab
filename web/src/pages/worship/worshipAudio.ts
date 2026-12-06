@@ -2,6 +2,8 @@ export interface WorshipAudioTrack {
   reciter: string;
   url: string;
   fallbackUrl?: string;
+  /** Optional per-paragraph start times (in seconds) for exact audio-to-text highlighting. */
+  cues?: number[];
 }
 
 /**

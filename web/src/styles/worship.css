@@ -628,12 +628,28 @@
 .wsp-zreader-body {
   display: grid;
   gap: 16px;
-  font-family: 'Amiri', 'Noto Naskh Arabic', serif;
-  line-height: 2.35;
+  font-family: "Noto Kufi Arabic Variable", "Noto Kufi Arabic", "Amiri", "Noto Naskh Arabic", sans-serif;
+  font-weight: 700;
+  color: #141c19;
+  line-height: 2.25;
   text-align: justify;
+}
+:root[data-theme="dark"] .wsp-zreader-body {
+  color: #f6f2e6;
+}
+.wsp-sacred-word {
+  color: #a32626;
+  font-weight: 800;
+}
+:root[data-theme="dark"] .wsp-sacred-word {
+  color: #f07b7b;
 }
 .wsp-zreader-body p {
   margin: 0;
+  transition: background-color .28s ease, box-shadow .28s ease;
+}
+.wsp-zreader-body p[data-seekable="true"] {
+  cursor: pointer;
 }
 .wsp-zreader-basmala {
   text-align: center;
@@ -1307,10 +1323,47 @@
 .wsp-zreader-body .is-speaking {
   padding: 6px 10px;
   border-radius: 12px;
-  background: rgba(22, 89, 66, 0.1);
+  background: rgba(22, 89, 66, 0.11);
+  box-shadow: inset 0 0 0 1px rgba(22, 89, 66, 0.22);
 }
 :root[data-theme="dark"] .wsp-zreader-body .is-speaking {
-  background: rgba(232, 199, 122, 0.14);
+  background: rgba(232, 199, 122, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(232, 199, 122, 0.28);
+}
+
+.wsp-speed-presets {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.wsp-speed-pill {
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(22, 89, 66, 0.22);
+  background: rgba(22, 89, 66, 0.06);
+  color: #165942;
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.wsp-speed-pill.on {
+  background: #165942;
+  border-color: #165942;
+  color: #ffffff;
+}
+:root[data-theme="dark"] .wsp-speed-pill {
+  border-color: rgba(232, 199, 122, 0.26);
+  background: rgba(232, 199, 122, 0.08);
+  color: #f5dc9e;
+}
+:root[data-theme="dark"] .wsp-speed-pill.on {
+  background: #e8c77a;
+  border-color: #e8c77a;
+  color: #0b241f;
 }
 
 .wsp-reader-dock-anchor {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowRight, Bookmark, Check, Compass, Copy, LoaderCircle, LocateFixed, Pause, Play, RotateCcw, Search, Sparkles,
 } from 'lucide-react';
@@ -280,6 +280,95 @@ function formatAudioTime(sec: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+const SCROLL_SPEED_STEPS = [0.15, 0.3, 0.5, 0.7, 1, 1.25, 1.5, 2, 2.5, 3] as const;
+const QUICK_SPEED_PRESETS = [0.15, 0.3, 0.5, 0.7, 1, 1.5, 2] as const;
+
+function formatScrollSpeed(speed: number): string {
+  if (speed < 1) return `${speed.toFixed(2)}×`;
+  return `${speed.toFixed(2).replace(/\.00$/, '.0').replace(/(\.\d)0$/, '$1')}×`;
+}
+
+const DIACRITICS = '[\\u064B-\\u065F\\u0670\\u0640]*';
+const flexWord = (word: string) =>
+  word
+    .split('')
+    .map((ch) => {
+      if (ch === 'ا') return `[اٱ]${DIACRITICS}`;
+      if (ch === 'ي') return `[يیى]${DIACRITICS}`;
+      return `${ch}${DIACRITICS}`;
+    })
+    .join('');
+
+// Highlights sacred names and recurring salutations in crimson red (matching traditional prayer books).
+const SACRED_PHRASE_RE = new RegExp(
+  `(^|[^\\u0621-\\u064A\\u0671])(` +
+    `${flexWord('السلام')}\\s+${flexWord('عليك')}(?:${flexWord('ما')}|${flexWord('م')})?|` +
+    `${flexWord('سلام')}\\s+${flexWord('الله')}|` +
+    `(?:[اٱ]${DIACRITICS})?${flexWord('للهم')}|` +
+    `(?:[وبفكل]${DIACRITICS})?(?:[اٱ]${DIACRITICS})?${flexWord('لله')}|` +
+    `${flexWord('محمد')}(?:اً)?` +
+  `)(?=$|[^\\u0621-\\u064A\\u0671])`,
+  'g',
+);
+
+function renderHighlightedWorshipText(text: string): ReactNode {
+  SACRED_PHRASE_RE.lastIndex = 0;
+  const parts: ReactNode[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  let key = 0;
+  while ((match = SACRED_PHRASE_RE.exec(text)) !== null) {
+    const prefix = match[1];
+    const phrase = match[2];
+    const phraseStart = match.index + prefix.length;
+    if (phraseStart > lastIndex) {
+      parts.push(text.slice(lastIndex, phraseStart));
+    }
+    parts.push(
+      <span key={key++} className="wsp-sacred-word">
+        {phrase}
+      </span>,
+    );
+    lastIndex = phraseStart + phrase.length;
+  }
+  if (lastIndex === 0) return text;
+  if (lastIndex < text.length) parts.push(text.slice(lastIndex));
+  return parts;
+}
+
+/**
+ * Computes per-paragraph start times (seconds). Uses exact `cues` if provided,
+ * otherwise distributes `duration` proportionally by spoken Arabic letter count.
+ */
+function computeParagraphCueTimes(paragraphs: string[], duration: number, cues?: number[]): number[] {
+  if (cues && cues.length === paragraphs.length) return cues;
+  if (!Number.isFinite(duration) || duration <= 0 || paragraphs.length === 0) return [];
+  const weights = paragraphs.map((p) => {
+    const t = p.trim();
+    if (!t || (t.startsWith('﴿') && t.endsWith('﴾'))) return 0;
+    const spoken = t.replace(/[\u064B-\u065F\u0670\u0640\s﴿﴾()[\].,،؛:!؟]/g, '');
+    return Math.max(4, spoken.length);
+  });
+  const totalWeight = weights.reduce((acc, w) => acc + w, 0);
+  if (totalWeight <= 0) return [];
+  let elapsed = 0;
+  return weights.map((w) => {
+    const start = (elapsed / totalWeight) * duration;
+    elapsed += w;
+    return start;
+  });
+}
+
+function findCueIndex(cueTimes: number[], currentTime: number): number | null {
+  if (cueTimes.length === 0) return null;
+  let active: number | null = null;
+  for (let i = 0; i < cueTimes.length; i++) {
+    if (currentTime >= cueTimes[i] - 0.15) active = i;
+    else break;
+  }
+  return active;
+}
+
 function DocReaderView({
   doc,
   backLabel,
@@ -298,11 +387,12 @@ function DocReaderView({
   const [audioDuration, setAudioDuration] = useState(0);
   const [spokenIdx, setSpokenIdx] = useState<number | null>(null);
   const [autoScroll, setAutoScroll] = useState(false);
-  const [scrollSpeed, setScrollSpeed] = useState(1);
+  const [scrollSpeed, setScrollSpeed] = useState<number>(0.7);
   const [dockPanel, setDockPanel] = useState<'speed' | 'text' | 'audio' | null>(null);
   const [hiddenByMotion, setHiddenByMotion] = useState(false);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const paragraphRefs = useRef<(HTMLElement | null)[]>([]);
   const triedFallbackRef = useRef(false);
   const speedRef = useRef(scrollSpeed);
   speedRef.current = scrollSpeed;
@@ -601,6 +691,48 @@ function DocReaderView({
     }
   };
 
+  const cueTimes = useMemo(
+    () => (track ? computeParagraphCueTimes(doc.paragraphs, audioDuration, track.cues) : []),
+    [track, doc.paragraphs, audioDuration],
+  );
+  const speedStepIndex = Math.max(
+    0,
+    SCROLL_SPEED_STEPS.reduce((bestIdx, v, idx) =>
+      Math.abs(v - scrollSpeed) < Math.abs(SCROLL_SPEED_STEPS[bestIdx] - scrollSpeed) ? idx : bestIdx,
+    0),
+  );
+
+  // Sync highlighted paragraph with MP3 audio playback
+  useEffect(() => {
+    if (!track) return;
+    if (!audioPlaying && audioTime <= 0) {
+      setSpokenIdx(null);
+      return;
+    }
+    const nextIdx = findCueIndex(cueTimes, audioTime);
+    setSpokenIdx((prev) => (prev === nextIdx ? prev : nextIdx));
+  }, [track, audioPlaying, audioTime, cueTimes]);
+
+  // Smoothly keep the currently spoken paragraph in view while audio plays
+  useEffect(() => {
+    if (!audioPlaying || spokenIdx === null || fingerDownRef.current || autoScroll) return;
+    const el = paragraphRefs.current[spokenIdx];
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    if (rect.top < 84 || rect.bottom > window.innerHeight - 130) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [audioPlaying, spokenIdx, autoScroll]);
+
+  const seekToParagraph = (idx: number) => {
+    if (!track || cueTimes.length === 0 || !audioRef.current || audioDuration <= 0) return;
+    const target = cueTimes[idx];
+    if (!Number.isFinite(target)) return;
+    audioRef.current.currentTime = target;
+    setAudioTime(target);
+    setSpokenIdx(idx);
+  };
+
   return (
     <section className="wsp-zcat-wrap wsp-reader-wrap" aria-label={doc.title}>
       <audio
@@ -663,9 +795,42 @@ function DocReaderView({
             const isBasmala = p.startsWith('بِسْمِ اللَّهِ') || p === 'بسم الله الرحمن الرحيم';
             const isDivider = p.startsWith('﴿') && p.endsWith('﴾');
             const activeClass = spokenIdx === i ? ' is-speaking' : '';
-            if (isBasmala) return <p key={i} className={`wsp-zreader-basmala${activeClass}`}>{p}</p>;
-            if (isDivider) return <div key={i} className={`wsp-zreader-divider${activeClass}`}>{p}</div>;
-            return <p key={i} className={activeClass.trim() || undefined}>{p}</p>;
+            const seekable = Boolean(track && audioDuration > 0 && !isDivider);
+            const content = renderHighlightedWorshipText(p);
+            const setRef = (el: HTMLElement | null) => {
+              paragraphRefs.current[i] = el;
+            };
+            if (isBasmala) {
+              return (
+                <p
+                  key={i}
+                  ref={setRef}
+                  data-seekable={seekable ? 'true' : undefined}
+                  onClick={seekable ? () => seekToParagraph(i) : undefined}
+                  className={`wsp-zreader-basmala${activeClass}`}
+                >
+                  {content}
+                </p>
+              );
+            }
+            if (isDivider) {
+              return (
+                <div key={i} ref={setRef} className={`wsp-zreader-divider${activeClass}`}>
+                  {p}
+                </div>
+              );
+            }
+            return (
+              <p
+                key={i}
+                ref={setRef}
+                data-seekable={seekable ? 'true' : undefined}
+                onClick={seekable ? () => seekToParagraph(i) : undefined}
+                className={activeClass.trim() || undefined}
+              >
+                {content}
+              </p>
+            );
           })}
         </div>
       </article>
@@ -715,7 +880,7 @@ function DocReaderView({
             <div className="wsp-dock-pop-head">
               <span>سرعة نزول الصفحة تلقائياً</span>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <b>{scrollSpeed.toFixed(2).replace(/\.00$/, '.0')}×</b>
+                <b dir="ltr">{formatScrollSpeed(scrollSpeed)}</b>
                 {autoScroll && (
                   <button
                     type="button"
@@ -735,18 +900,36 @@ function DocReaderView({
               <small>بطيء</small>
               <input
                 type="range"
-                min={0.5}
-                max={3}
-                step={0.25}
-                value={scrollSpeed}
+                min={0}
+                max={SCROLL_SPEED_STEPS.length - 1}
+                step={1}
+                value={speedStepIndex}
                 aria-label="سرعة التمرير التلقائي"
                 onChange={(e) => {
-                  setScrollSpeed(Number(e.target.value));
+                  const next = SCROLL_SPEED_STEPS[Number(e.target.value)] ?? 0.7;
+                  setScrollSpeed(next);
                   if (!autoScroll) setAutoScroll(true);
                   scheduleMotionHide(1600);
                 }}
               />
               <small>سريع</small>
+            </div>
+            <div className="wsp-speed-presets" role="group" aria-label="سرعات جاهزة">
+              {QUICK_SPEED_PRESETS.map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  dir="ltr"
+                  className={`wsp-speed-pill${Math.abs(scrollSpeed - preset) < 0.01 ? ' on' : ''}`}
+                  onClick={() => {
+                    setScrollSpeed(preset);
+                    if (!autoScroll) setAutoScroll(true);
+                    scheduleMotionHide(1600);
+                  }}
+                >
+                  {formatScrollSpeed(preset)}
+                </button>
+              ))}
             </div>
           </div>
         )}
