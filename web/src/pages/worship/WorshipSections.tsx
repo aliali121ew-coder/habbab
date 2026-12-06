@@ -12,7 +12,7 @@ import { MAHDI_ZIYARAT } from './mahdiZiyarat';
 import { ASHURA_ZIYARAT } from './ashuraZiyarat';
 import { DAILY_DUAS } from './dailyDuas';
 import { MUNAJAT_15 } from './munajat15';
-import { WORSHIP_AUDIO } from './worshipAudio';
+import { getWorshipTracks } from './worshipAudio';
 
 const toArabicDigits = (n: number) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
 
@@ -440,6 +440,8 @@ function findCueIndex(cueTimes: number[], currentTime: number): number | null {
   return active;
 }
 
+const PREFERRED_RECITER_KEY = 'ahbab:worship-preferred-reciter:v1';
+
 function DocReaderView({
   doc,
   backLabel,
@@ -449,7 +451,19 @@ function DocReaderView({
   backLabel: string;
   onBack: () => void;
 }) {
-  const track = WORSHIP_AUDIO[doc.id] ?? null;
+  const tracks = useMemo(() => getWorshipTracks(doc.id), [doc.id]);
+  const [reciterIdx, setReciterIdx] = useState<number>(() => {
+    if (tracks.length <= 1) return 0;
+    try {
+      const pref = localStorage.getItem(PREFERRED_RECITER_KEY);
+      if (pref) {
+        const found = tracks.findIndex((t) => t.reciter === pref);
+        if (found >= 0) return found;
+      }
+    } catch { /* ignore */ }
+    return 0;
+  });
+  const track = tracks[reciterIdx] ?? tracks[0] ?? null;
   const [fontSize, setFontSize] = useState<number>(() => {
     try {
       const saved = Number(localStorage.getItem(READER_SIZE_KEY));
@@ -824,6 +838,48 @@ function DocReaderView({
     setSpokenIdx(idx);
   };
 
+  // Reset reciter index when switching documents
+  useEffect(() => {
+    if (tracks.length <= 1) {
+      setReciterIdx(0);
+      return;
+    }
+    try {
+      const pref = localStorage.getItem(PREFERRED_RECITER_KEY);
+      const found = pref ? tracks.findIndex((t) => t.reciter === pref) : -1;
+      setReciterIdx(found >= 0 ? found : 0);
+    } catch {
+      setReciterIdx(0);
+    }
+  }, [tracks]);
+
+  const switchReciter = (idx: number) => {
+    const nextTrack = tracks[idx];
+    if (!nextTrack) return;
+    setReciterIdx(idx);
+    try { localStorage.setItem(PREFERRED_RECITER_KEY, nextTrack.reciter); } catch { /* ignore */ }
+    triedFallbackRef.current = false;
+    setAudioTime(0);
+    setAudioDuration(0);
+    setSpokenIdx(null);
+    const a = audioRef.current;
+    if (a) {
+      const wasPlaying = audioPlaying;
+      a.pause();
+      a.src = nextTrack.url;
+      if (wasPlaying) {
+        setAudioLoading(true);
+        void a.play().then(() => {
+          setAudioPlaying(true);
+          setAudioLoading(false);
+        }).catch(() => {
+          setAudioLoading(false);
+          setAudioPlaying(false);
+        });
+      }
+    }
+  };
+
   return (
     <section className="wsp-zcat-wrap wsp-reader-wrap" aria-label={doc.title}>
       <audio
@@ -944,6 +1000,20 @@ function DocReaderView({
                 {audioDuration > 0 ? ` / ${formatAudioTime(audioDuration)}` : ''}
               </b>
             </div>
+            {tracks.length > 1 && (
+              <div className="wsp-reciter-row" role="group" aria-label="اختيار القارئ">
+                {tracks.map((t, idx) => (
+                  <button
+                    key={t.url}
+                    type="button"
+                    className={`wsp-reciter-pill${idx === reciterIdx ? ' on' : ''}`}
+                    onClick={() => switchReciter(idx)}
+                  >
+                    {t.reciter}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="wsp-dock-slider-row">
               <input
                 type="range"

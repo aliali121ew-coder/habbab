@@ -8,9 +8,9 @@ export interface WorshipAudioTrack {
 
 /**
  * تلاوات الزيارات والأدعية الصوتية عبر خادم التطبيق المباشر (/api/worship/audio/:id)
- * بصوت القارئ الحاج علي الكعبي للتسجيلات المتوفرة له، ونخبة القراء لبقية الزيارات والأدعية.
+ * يدعم تسجيلات متعددة لنفس الدعاء/الزيارة للتبديل بين القرّاء.
  */
-export const WORSHIP_AUDIO: Record<string, WorshipAudioTrack> = {
+export const WORSHIP_AUDIO: Record<string, WorshipAudioTrack | WorshipAudioTrack[]> = {
   // ── القارئ الحاج علي الكعبي ──
   'ashura-main': {
     reciter: 'القارئ الحاج علي الكعبي',
@@ -20,10 +20,16 @@ export const WORSHIP_AUDIO: Record<string, WorshipAudioTrack> = {
     reciter: 'القارئ الحاج علي الكعبي',
     url: '/api/worship/audio/ashura',
   },
-  sabah: {
-    reciter: 'القارئ الحاج علي الكعبي',
-    url: '/api/worship/audio/sabah',
-  },
+  sabah: [
+    {
+      reciter: 'القارئ الحاج علي الكعبي',
+      url: '/api/worship/audio/sabah',
+    },
+    {
+      reciter: 'أباذر الحلواجي',
+      url: '/api/worship/audio/sabah-halwaji',
+    },
+  ],
   warith: {
     reciter: 'القارئ الحاج علي الكعبي',
     url: '/api/worship/audio/warith',
@@ -81,3 +87,9 @@ export const WORSHIP_AUDIO: Record<string, WorshipAudioTrack> = {
     url: '/api/worship/audio/tawassul',
   },
 };
+
+export function getWorshipTracks(docId: string): WorshipAudioTrack[] {
+  const entry = WORSHIP_AUDIO[docId];
+  if (!entry) return [];
+  return Array.isArray(entry) ? entry : [entry];
+}

@@ -180,6 +180,10 @@ const AUDIO_STREAMS: Record<string, { primary: string; fallback?: string }> = {
     fallback:
       'https://archive.org/download/mp-3-160-k_20250813/%D8%AF%D8%B9%D8%A7%D8%A1%20%D8%A7%D9%84%D8%B5%D8%A8%D8%A7%D8%AD%20%D9%83%D8%A7%D9%85%D9%84%20%D8%A8%D8%B5%D9%88%D8%AA%20%D8%A7%D9%84%D8%AD%D8%A7%D8%AC%20%28%D8%B9%D9%84%D9%8A%20%D8%A7%D9%84%D9%83%D8%B9%D8%A8%D9%8A%29%28MP3_160K%29.mp3',
   },
+  'sabah-halwaji': {
+    primary:
+      'https://archive.org/download/20230117_20230117_1801/%D8%AF%D8%B9%D8%A7%D8%A1%20%D8%A7%D9%84%D8%B5%D8%A8%D8%A7%D8%AD%20%D8%A7%D8%A8%D8%A7%D8%B0%D8%B1%20%D8%A7%D9%84%D8%AD%D9%84%D9%88%D8%A7%D8%AC%D9%8A.mp3',
+  },
   warith: { primary: 'https://shiavoice.com/stream-iMtpL' },
   abbas: { primary: 'https://shiavoice.com/stream-4gOpk' },
 

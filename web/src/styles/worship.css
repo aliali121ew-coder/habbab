@@ -1517,6 +1517,39 @@
   color: #f5dc9e;
 }
 
+.wsp-reciter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.wsp-reciter-pill {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(22, 89, 66, 0.24);
+  background: rgba(22, 89, 66, 0.06);
+  color: #165942;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.wsp-reciter-pill.on {
+  background: #165942;
+  border-color: #165942;
+  color: #ffffff;
+}
+:root[data-theme="dark"] .wsp-reciter-pill {
+  border-color: rgba(232, 199, 122, 0.28);
+  background: rgba(232, 199, 122, 0.08);
+  color: #f5dc9e;
+}
+:root[data-theme="dark"] .wsp-reciter-pill.on {
+  background: #e8c77a;
+  border-color: #e8c77a;
+  color: #0b241f;
+}
+
 .wsp-dock-slider-row {
   display: flex;
   align-items: center;
