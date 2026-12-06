@@ -381,6 +381,8 @@
 .ztone-teal    { --zc1: #165e68; --zc2: #298c98; }
 .ztone-sage    { --zc1: #2b5946; --zc2: #4a846b; }
 .ztone-royal   { --zc1: #27476e; --zc2: #3f6ca1; }
+.ztone-navy    { --zc1: #1a2d49; --zc2: #2d4c77; }
+.ztone-blue    { --zc1: #2b63a3; --zc2: #4686cc; }
 
 .wsp-zcard-title {
   position: relative;

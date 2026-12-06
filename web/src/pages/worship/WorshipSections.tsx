@@ -10,6 +10,7 @@ import {
 } from './worshipData';
 import { MAHDI_ZIYARAT } from './mahdiZiyarat';
 import { ASHURA_ZIYARAT } from './ashuraZiyarat';
+import { DAILY_DUAS } from './dailyDuas';
 import { WORSHIP_AUDIO } from './worshipAudio';
 
 const toArabicDigits = (n: number) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
@@ -163,7 +164,7 @@ interface ZiyaratCategoryCard {
   id: string;
   title: string;
   subtitle: string;
-  tone: 'emerald' | 'crimson' | 'amber' | 'teal' | 'sage' | 'royal';
+  tone: 'emerald' | 'crimson' | 'amber' | 'teal' | 'sage' | 'royal' | 'navy' | 'blue';
   icon: (props: { size?: number }) => ReactNode;
 }
 
@@ -240,6 +241,63 @@ const ZIYARAT_CARDS: ZiyaratCategoryCard[] = [
 const ZIYARAT_CATEGORY_DOCS: Partial<Record<string, WorshipDoc[]>> = {
   ashura: ASHURA_ZIYARAT,
   mahdi: MAHDI_ZIYARAT,
+};
+
+function OpenBookDuaIcon({ size = 26 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M12 6.5C10.2 5.2 7.5 4.8 4.5 5.2v12.6c3-.4 5.7 0 7.5 1.3 1.8-1.3 4.5-1.7 7.5-1.3V5.2c-3-.4-5.7 0-7.5 1.3Z" />
+      <path d="M12 6.5v12.6" />
+      <path d="M7.5 9.5h2M7.5 12.5h2M14.5 9.5h2M14.5 12.5h2" />
+    </svg>
+  );
+}
+
+function PrayerMatIcon({ size = 26 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="6.5" y="4" width="11" height="16" rx="1.6" />
+      <path d="M9 17V10.5C9 8.6 10.4 7.2 12 6.5c1.6.7 3 2.1 3 4V17" />
+      <circle cx="12" cy="12" r="1.4" />
+      <path d="M8.5 2.5v1.5M12 2.5v1.5M15.5 2.5v1.5M8.5 20v1.5M12 20v1.5M15.5 20v1.5" />
+    </svg>
+  );
+}
+
+function MonthLanternIcon({ size = 26 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M14.5 4.5a7.5 7.5 0 1 0 3.8 13.8 6.2 6.2 0 0 1-3.8-13.8Z" />
+      <path d="M16.5 6v2M14.8 8h3.4l.6 3.8h-4.6L14.8 8Z" />
+      <path d="M15.2 11.8h2.6" />
+    </svg>
+  );
+}
+
+function RaisedHandsIcon({ size = 26 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M10.5 19.5V8.5a1 1 0 0 0-2 0v5.5l-1.3-2.5a1 1 0 0 0-1.8.9l2.1 4.6c.4.9 1.2 2.5 3 2.5Z" />
+      <path d="M13.5 19.5V8.5a1 1 0 0 1 2 0v5.5l1.3-2.5a1 1 0 0 1 1.8.9l-2.1 4.6c-.4.9-1.2 2.5-3 2.5Z" />
+      <path d="M10.5 11.5v-4a1 1 0 0 0-2 0" />
+      <path d="M13.5 11.5v-4a1 1 0 0 1 2 0" />
+    </svg>
+  );
+}
+
+const DUAS_CARDS: ZiyaratCategoryCard[] = [
+  { id: 'famous', title: 'الأدعية المشهورة', subtitle: 'كميل والصباح والتوسل', tone: 'navy', icon: OpenBookDuaIcon },
+  { id: 'days', title: 'أدعية الأيام', subtitle: 'أيام الأسبوع السبعة', tone: 'amber', icon: DaysCrescentIcon },
+  { id: 'taqibat', title: 'تعقيبات الصلوات', subtitle: 'أذكار بعد الفرائض', tone: 'emerald', icon: PrayerMatIcon },
+  { id: 'munajat', title: 'المناجاة', subtitle: 'المناجاة الخمس عشرة', tone: 'teal', icon: MahdiStarIcon },
+  { id: 'months', title: 'أدعية الشهور', subtitle: 'رجب وشعبان ورمضان', tone: 'crimson', icon: MonthLanternIcon },
+  { id: 'needs', title: 'الحوائج والأحراز', subtitle: 'تفريج الهمّ والحفظ', tone: 'blue', icon: RaisedHandsIcon },
+];
+
+const DUA_CATEGORY_DOCS: Partial<Record<string, WorshipDoc[]>> = {
+  famous: DUAS.filter((d) => d.id !== 'hajah'),
+  days: DAILY_DUAS,
+  needs: DUAS.filter((d) => d.id === 'hajah'),
 };
 
 function normalizeSearchAr(s: string): string {
@@ -1080,7 +1138,9 @@ function DocReaderView({
 export function ReaderSection({ kind }: { kind: 'duas' | 'ziyarat' }) {
   const [selected, setSelected] = useState<WorshipDoc | null>(null);
   const [pickedZiyaratCard, setPickedZiyaratCard] = useState<ZiyaratCategoryCard | null>(null);
+  const [pickedDuaCard, setPickedDuaCard] = useState<ZiyaratCategoryCard | null>(null);
   const [zQuery, setZQuery] = useState('');
+  const [dQuery, setDQuery] = useState('');
 
   if (kind === 'ziyarat') {
     if (pickedZiyaratCard) {
@@ -1216,23 +1276,119 @@ export function ReaderSection({ kind }: { kind: 'duas' | 'ziyarat' }) {
     return (
       <DocReaderView
         doc={selected}
-        backLabel="رجوع للقائمة"
+        backLabel={pickedDuaCard ? pickedDuaCard.title : 'رجوع للقائمة'}
         onBack={() => setSelected(null)}
       />
     );
   }
 
-  return (
-    <section className="wsp-panel" aria-label="الأدعية المأثورة">
-      <div className="wsp-list-grid">
-        {DUAS.map((doc) => (
-          <button key={doc.id} type="button" className="wsp-doc-card" onClick={() => setSelected(doc)}>
-            <span className="wsp-doc-tag">{doc.tag}</span>
-            <strong>{doc.title}</strong>
-            <small>{doc.summary}</small>
+  if (pickedDuaCard) {
+    const docs = DUA_CATEGORY_DOCS[pickedDuaCard.id];
+    if (docs && docs.length > 0) {
+      const nq = normalizeSearchAr(dQuery.trim());
+      const filtered = nq
+        ? docs.filter((d) => normalizeSearchAr(`${d.title} ${d.tag}`).includes(nq))
+        : docs;
+
+      return (
+        <section className="wsp-zcat-wrap" aria-label={pickedDuaCard.title}>
+          <div className="wsp-zcat-bar">
+            <button
+              type="button"
+              className="wsp-zback-btn"
+              onClick={() => {
+                setPickedDuaCard(null);
+                setDQuery('');
+              }}
+            >
+              <ArrowRight size={16} /> جميع الأدعية
+            </button>
+            <div className="wsp-zcat-title">
+              <strong>{pickedDuaCard.title}</strong>
+              <small>{toArabicDigits(docs.length)} {docs.length === 1 ? 'دعاء' : 'أدعية'}</small>
+            </div>
+          </div>
+
+          <label className="wsp-search wsp-zsearch">
+            <Search size={17} aria-hidden />
+            <input
+              type="search"
+              value={dQuery}
+              onChange={(e) => setDQuery(e.target.value)}
+              placeholder={`ابحث في ${pickedDuaCard.title}…`}
+            />
+          </label>
+
+          <div className="wsp-zdoc-list">
+            {filtered.map((doc, idx) => (
+              <button
+                key={doc.id}
+                type="button"
+                className="wsp-zdoc-card"
+                onClick={() => setSelected(doc)}
+              >
+                <span className="wsp-zdoc-num" aria-hidden="true">{idx + 1}</span>
+                <div className="wsp-zdoc-info">
+                  <strong>{doc.title}</strong>
+                </div>
+              </button>
+            ))}
+            {filtered.length === 0 && (
+              <p style={{ margin: 0, padding: 18, textAlign: 'center', color: 'var(--ink-3)', fontWeight: 700 }}>
+                لا توجد نتائج مطابقة للبحث
+              </p>
+            )}
+          </div>
+        </section>
+      );
+    }
+
+    const Icon = pickedDuaCard.icon;
+    return (
+      <section className="wsp-panel wsp-zsoon" aria-label={pickedDuaCard.title}>
+        <div className="wsp-toolbar">
+          <button type="button" className="wsp-btn" onClick={() => setPickedDuaCard(null)}>
+            <ArrowRight size={16} /> جميع الأدعية
           </button>
-        ))}
-      </div>
+        </div>
+        <div className={`wsp-zcard-badge ztone-${pickedDuaCard.tone}`} style={{ marginInline: 'auto' }}>
+          <Icon size={28} />
+        </div>
+        <strong style={{ fontSize: '1.15rem', fontWeight: 800, textAlign: 'center' }}>
+          {pickedDuaCard.title}
+        </strong>
+        <p style={{ margin: 0, textAlign: 'center', color: 'var(--ink-3)', fontSize: '.88rem' }}>
+          قيد الإعداد — ستُضاف نصوص هذا القسم قريباً بإذن الله.
+        </p>
+      </section>
+    );
+  }
+
+  return (
+    <section className="wsp-zgrid" aria-label="أقسام الأدعية">
+      {DUAS_CARDS.map((card, idx) => {
+        const Icon = card.icon;
+        return (
+          <button
+            key={card.id}
+            type="button"
+            className={`wsp-zcard ztone-${card.tone}`}
+            style={{ ['--zi' as string]: idx }}
+            onClick={() => {
+              setDQuery('');
+              setPickedDuaCard(card);
+              setSelected(null);
+            }}
+          >
+            <span className="wsp-zcard-ornament" aria-hidden="true" />
+            <span className={`wsp-zcard-badge ztone-${card.tone}`} aria-hidden="true">
+              <Icon size={26} />
+            </span>
+            <strong className="wsp-zcard-title">{card.title}</strong>
+            <small className="wsp-zcard-sub">{card.subtitle}</small>
+          </button>
+        );
+      })}
     </section>
   );
 }
