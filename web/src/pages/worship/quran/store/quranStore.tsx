@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { MUSHAF_SURAHS } from '../data/mushafMeta';
+import { QURAN_RECITERS } from '../data/reciters';
 
 export type QuranTheme = 'light' | 'dark' | 'sepia';
 export type QuranThemePref = QuranTheme | 'auto';
@@ -47,7 +48,7 @@ const DEFAULT_SETTINGS: QuranSettings = {
   wakeLock: true,
   flipSound: true,
   flipSoundStyle: 'soft',
-  reciterId: 'ar.alafasy',
+  reciterId: 'ar.abdulbasitmurattal',
   playbackRate: 1,
   autoPlayNext: true,
   onboarded: false,
@@ -57,7 +58,11 @@ function loadSettings(): QuranSettings {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (!raw) return DEFAULT_SETTINGS;
-    return { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<QuranSettings>) };
+    const parsed = JSON.parse(raw) as Partial<QuranSettings>;
+    const validReciter = parsed.reciterId && QURAN_RECITERS.some((r) => r.id === parsed.reciterId)
+      ? parsed.reciterId
+      : DEFAULT_SETTINGS.reciterId;
+    return { ...DEFAULT_SETTINGS, ...parsed, reciterId: validReciter };
   } catch {
     return DEFAULT_SETTINGS;
   }

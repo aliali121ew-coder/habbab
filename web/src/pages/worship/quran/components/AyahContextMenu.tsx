@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Bookmark, BookOpen, Check, Copy, Image as ImageIcon, Share2, X } from 'lucide-react';
+import { Bookmark, BookOpen, Check, Copy, Image as ImageIcon, Play, Share2, X } from 'lucide-react';
 import type { MushafAyah } from '../data/pageLoader';
 import { idbSet, type StoredBookmark } from '../db/quranDb';
 import { useQuran } from '../store/quranStore';
@@ -90,12 +90,14 @@ export function AyahContextMenu({
   anchorY,
   onClose,
   onOpenTafsir,
+  onPlayAyah,
 }: {
   ayah: MushafAyah;
   page: number;
   anchorY: number;
   onClose: () => void;
   onOpenTafsir?: (ayah: MushafAyah) => void;
+  onPlayAyah?: (ayah: MushafAyah) => void;
 }) {
   const { num } = useQuran();
   const [copied, setCopied] = useState(false);
@@ -180,6 +182,19 @@ export function AyahContextMenu({
 
         {!shareOpen ? (
           <div className="qr-ctx-actions">
+            {onPlayAyah && (
+              <button
+                type="button"
+                className="qr-ctx-btn"
+                onClick={() => {
+                  onPlayAyah(ayah);
+                  onClose();
+                }}
+              >
+                <Play size={17} />
+                <span>استماع</span>
+              </button>
+            )}
             {onOpenTafsir && (
               <button type="button" className="qr-ctx-btn" onClick={() => onOpenTafsir(ayah)}>
                 <BookOpen size={17} />

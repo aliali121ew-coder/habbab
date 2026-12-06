@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowRight, Bookmark, ChevronDown, ChevronLeft, ChevronRight, LoaderCircle, MoreVertical,
+  ArrowRight, Bookmark, ChevronDown, ChevronLeft, ChevronRight, LoaderCircle, MoreVertical, Pause, Play, X,
 } from 'lucide-react';
 import '../styles/quran-reader.css';
 import {
@@ -8,13 +8,14 @@ import {
   type MushafAyah, type MushafPageData,
 } from '../data/pageLoader';
 import { TOTAL_PAGES, juzForPage, surahForPage } from '../data/mushafMeta';
+import { ayahAudioKey, getAyahAudioUrl, getReciterById } from '../data/reciters';
 import { useQuran } from '../store/quranStore';
 import { playPageFlipSound, warmPageAudio } from '../utils/pageSound';
 import { prewarmPageCanvases, renderMushafPageCanvas } from '../utils/mushafCanvasRenderer';
 import { QIconButton } from '../components/ui/Primitives';
 import { AyahContextMenu } from '../components/AyahContextMenu';
 import { ReaderOptionsSheet } from '../components/ReaderOptionsSheet';
-import { idbSet, type StoredBookmark } from '../db/quranDb';
+import { idbGet, idbSet, type StoredBookmark } from '../db/quranDb';
 import type { WebGLCurlFrame } from '../components/WebGLPageCurl';
 
 // Lazy-load Three.js WebGL Page Curl ONLY when MushafReader opens
@@ -326,6 +327,12 @@ export function MushafReader({
   const [menuOpen, setMenuOpen] = useState(false);
   const [hifzMode, setHifzMode] = useState(false);
   const [revealedAyahs, setRevealedAyahs] = useState<Set<string>>(new Set());
+  const [playingAyah, setPlayingAyah] = useState<MushafAyah | null>(null);
+  const [isAudioPlaying, setIsAudioPlaying] = useState(false);
+  const [audioLoading, setAudioLoading] = useState(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const objectUrlRef = useRef<string | null>(null);
+  const pendingNextPageAutoPlayRef = useRef(false);
   const [selectedAyah, setSelectedAyah] = useState<{ ayah: MushafAyah; y: number } | null>(null);
   const [quickBookmarked, setQuickBookmarked] = useState(false);
 
@@ -837,6 +844,125 @@ export function MushafReader({
     }
   };
 
+  const activeReciter = getReciterById(settings.reciterId);
+
+  const stopAudio = useCallback(() => {
+    const a = audioRef.current;
+    if (a) {
+      a.pause();
+      a.removeAttribute('src');
+      a.load();
+    }
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current);
+      objectUrlRef.current = null;
+    }
+    pendingNextPageAutoPlayRef.current = false;
+    setIsAudioPlaying(false);
+    setAudioLoading(false);
+    setPlayingAyah(null);
+  }, []);
+
+  const playAyah = useCallback(async (ayah: MushafAyah) => {
+    const a = audioRef.current;
+    if (!a) return;
+    setPlayingAyah(ayah);
+    setAudioLoading(true);
+    const reciterId = settingsRef.current.reciterId;
+    const key = ayahAudioKey(reciterId, ayah.global);
+    const url = getAyahAudioUrl(reciterId, ayah.global);
+
+    try {
+      let src = url;
+      const cachedBlob = await idbGet<Blob>('audio', key).catch(() => undefined);
+      if (cachedBlob) {
+        if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+        const objUrl = URL.createObjectURL(cachedBlob);
+        objectUrlRef.current = objUrl;
+        src = objUrl;
+      } else {
+        // Fetch and cache in IndexedDB for future offline playback
+        void fetch(url)
+          .then((r) => (r.ok ? r.blob() : null))
+          .then((b) => { if (b) void idbSet('audio', key, b); })
+          .catch(() => undefined);
+      }
+
+      a.src = src;
+      a.playbackRate = settingsRef.current.playbackRate || 1;
+      await a.play();
+      setIsAudioPlaying(true);
+      setAudioLoading(false);
+    } catch {
+      setAudioLoading(false);
+      setIsAudioPlaying(false);
+    }
+  }, []);
+
+  const toggleAudioPlayPause = useCallback(() => {
+    const a = audioRef.current;
+    if (!a) return;
+    if (playingAyah) {
+      if (isAudioPlaying) {
+        a.pause();
+        setIsAudioPlaying(false);
+      } else {
+        void a.play().then(() => setIsAudioPlaying(true)).catch(() => undefined);
+      }
+      return;
+    }
+    const first = pagesMapRef.current[pageRef.current]?.ayahs[0];
+    if (first) void playAyah(first);
+  }, [isAudioPlaying, playAyah, playingAyah]);
+
+  const stepAudioAyah = useCallback((delta: 1 | -1) => {
+    const currPageData = pagesMapRef.current[pageRef.current];
+    if (!currPageData || currPageData.ayahs.length === 0) return;
+    if (!playingAyah) {
+      void playAyah(currPageData.ayahs[0]);
+      return;
+    }
+    const idx = currPageData.ayahs.findIndex(
+      (x) => x.surah === playingAyah.surah && x.n === playingAyah.n,
+    );
+    if (idx !== -1) {
+      const target = currPageData.ayahs[idx + delta];
+      if (target) {
+        void playAyah(target);
+        return;
+      }
+    }
+    const nextPageNum = pageRef.current + delta;
+    if (nextPageNum >= 1 && nextPageNum <= TOTAL_PAGES) {
+      pendingNextPageAutoPlayRef.current = true;
+      setPage(nextPageNum);
+    } else if (delta === 1) {
+      stopAudio();
+    }
+  }, [playAyah, playingAyah, stopAudio]);
+
+  // If page advanced automatically during recitation, play its first ayah once loaded
+  useEffect(() => {
+    if (!pendingNextPageAutoPlayRef.current) return;
+    const pData = pagesMap[page];
+    if (pData && pData.ayahs.length > 0) {
+      pendingNextPageAutoPlayRef.current = false;
+      void playAyah(pData.ayahs[0]);
+    }
+  }, [page, pagesMap, playAyah]);
+
+  // Scroll the highlighted ayah into view when reciting in scroll/overflow modes
+  useEffect(() => {
+    if (!playingAyah) return;
+    const timer = window.setTimeout(() => {
+      const el = document.querySelector<HTMLElement>('.qr-ayah.hl');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [playingAyah]);
+
+  useEffect(() => () => stopAudio(), [stopAudio]);
+
   const surahMeta = surahForPage(page);
   const juzMeta = juzForPage(page);
   const fitTrigger = `${bookSize.w}x${bookSize.h}`;
@@ -862,6 +988,17 @@ export function MushafReader({
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+          <QIconButton
+            active={isAudioPlaying || audioLoading}
+            onClick={toggleAudioPlayPause}
+            aria-label={isAudioPlaying ? 'إيقاف التلاوة مؤقتاً' : 'تشغيل التلاوة'}
+          >
+            {audioLoading
+              ? <LoaderCircle size={18} className="qr-spin" />
+              : isAudioPlaying
+                ? <Pause size={18} />
+                : <Play size={18} />}
+          </QIconButton>
           <QIconButton
             active={quickBookmarked}
             onClick={() => void quickBookmarkPage()}
@@ -961,9 +1098,11 @@ export function MushafReader({
                   hifzMode={hifzMode}
                   revealedAyahs={revealedAyahs}
                   highlightedAyah={
-                    slotPage === page && selectedAyah
-                      ? `${selectedAyah.ayah.surah}:${selectedAyah.ayah.n}`
-                      : null
+                    playingAyah
+                      ? `${playingAyah.surah}:${playingAyah.n}`
+                      : slotPage === page && selectedAyah
+                        ? `${selectedAyah.ayah.surah}:${selectedAyah.ayah.n}`
+                        : null
                   }
                   showCornerHint={false}
                   num={num}
@@ -1005,9 +1144,11 @@ export function MushafReader({
                   hifzMode={hifzMode}
                   revealedAyahs={revealedAyahs}
                   highlightedAyah={
-                    slotPage === page && selectedAyah
-                      ? `${selectedAyah.ayah.surah}:${selectedAyah.ayah.n}`
-                      : null
+                    playingAyah
+                      ? `${playingAyah.surah}:${playingAyah.n}`
+                      : slotPage === page && selectedAyah
+                        ? `${selectedAyah.ayah.surah}:${selectedAyah.ayah.n}`
+                        : null
                   }
                   showCornerHint={useWebGL}
                   num={num}
@@ -1033,6 +1174,46 @@ export function MushafReader({
         )}
       </main>
 
+      <audio
+        ref={audioRef}
+        preload="none"
+        onEnded={() => stepAudioAyah(1)}
+        onPause={() => setIsAudioPlaying(false)}
+        onPlay={() => setIsAudioPlaying(true)}
+      />
+
+      {playingAyah && (
+        <div className="qr-audio-mini" role="region" aria-label="مشغل التلاوة">
+          <div className="qr-audio-mini-info">
+            <strong>{activeReciter.name}</strong>
+            <small>{playingAyah.surahName} · الآية {num(playingAyah.n)}</small>
+          </div>
+          <div className="qr-audio-mini-controls">
+            <button type="button" onClick={() => stepAudioAyah(-1)} aria-label="الآية السابقة">
+              <ChevronRight size={17} />
+            </button>
+            <button
+              type="button"
+              className="primary"
+              onClick={toggleAudioPlayPause}
+              aria-label={isAudioPlaying ? 'إيقاف مؤقت' : 'تشغيل'}
+            >
+              {audioLoading
+                ? <LoaderCircle size={16} className="qr-spin" />
+                : isAudioPlaying
+                  ? <Pause size={16} />
+                  : <Play size={16} />}
+            </button>
+            <button type="button" onClick={() => stepAudioAyah(1)} aria-label="الآية التالية">
+              <ChevronLeft size={17} />
+            </button>
+            <button type="button" onClick={stopAudio} aria-label="إغلاق المشغل">
+              <X size={16} />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* 3-Dots Comprehensive Reader Options Sheet */}
       <ReaderOptionsSheet
         open={menuOpen}
@@ -1048,6 +1229,7 @@ export function MushafReader({
           ayah={selectedAyah.ayah}
           page={page}
           anchorY={selectedAyah.y}
+          onPlayAyah={(a) => void playAyah(a)}
           onClose={() => setSelectedAyah(null)}
         />
       )}

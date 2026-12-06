@@ -1,9 +1,12 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
-  BookOpen, Check, Eye, Gauge, Hash, Headphones, Moon, Palette,
-  Smartphone, Sparkles, Sun, Type, Volume2, VolumeX, X,
+  BookOpen, Check, Download, Eye, Gauge, Hash, Headphones, LoaderCircle, Moon, Palette,
+  Smartphone, Sparkles, Square, Sun, Type, Volume2, VolumeX, X,
 } from 'lucide-react';
-import { QURAN_RECITERS } from '../data/reciters';
+import {
+  ayahAudioKey, getAyahAudioUrl, QURAN_RECITERS, TOTAL_QURAN_AYAHS,
+} from '../data/reciters';
+import { idbGet, idbSet } from '../db/quranDb';
 import { TOTAL_PAGES } from '../data/mushafMeta';
 import {
   useQuran,
@@ -37,8 +40,74 @@ export function ReaderOptionsSheet({
 }) {
   const { settings, updateSettings, num } = useQuran();
   const [jumpInput, setJumpInput] = useState('');
+  const [dlReciter, setDlReciter] = useState<string | null>(null);
+  const [dlProgress, setDlProgress] = useState<Record<string, number>>(() => {
+    const init: Record<string, number> = {};
+    for (const r of QURAN_RECITERS) {
+      try {
+        init[r.id] = Number(localStorage.getItem(`ahbab:quran-dl:${r.id}`)) || 0;
+      } catch {
+        init[r.id] = 0;
+      }
+    }
+    return init;
+  });
+  const dlAbortRef = useRef<AbortController | null>(null);
 
   if (!open) return null;
+
+  const startReciterDownload = async (reciterId: string) => {
+    if (dlReciter) {
+      dlAbortRef.current?.abort();
+      dlAbortRef.current = null;
+      const wasSame = dlReciter === reciterId;
+      setDlReciter(null);
+      if (wasSame) return;
+    }
+
+    const ctrl = new AbortController();
+    dlAbortRef.current = ctrl;
+    setDlReciter(reciterId);
+
+    let doneCount = 0;
+    const CONCURRENCY = 6;
+    let nextAyah = 1;
+
+    const worker = async () => {
+      while (!ctrl.signal.aborted) {
+        const ayah = nextAyah++;
+        if (ayah > TOTAL_QURAN_AYAHS) break;
+        const key = ayahAudioKey(reciterId, ayah);
+        try {
+          const existing = await idbGet<Blob>('audio', key);
+          if (!existing) {
+            const res = await fetch(getAyahAudioUrl(reciterId, ayah), { signal: ctrl.signal });
+            if (res.ok) {
+              const blob = await res.blob();
+              await idbSet('audio', key, blob);
+            }
+          }
+          doneCount++;
+          if (doneCount % 12 === 0 || doneCount === TOTAL_QURAN_AYAHS) {
+            setDlProgress((prev) => ({ ...prev, [reciterId]: doneCount }));
+            try { localStorage.setItem(`ahbab:quran-dl:${reciterId}`, String(doneCount)); } catch { /* quota */ }
+          }
+        } catch {
+          if (ctrl.signal.aborted) break;
+        }
+      }
+    };
+
+    await Promise.all(Array.from({ length: CONCURRENCY }, () => worker()));
+    if (!ctrl.signal.aborted) {
+      setDlProgress((prev) => ({ ...prev, [reciterId]: TOTAL_QURAN_AYAHS }));
+      try { localStorage.setItem(`ahbab:quran-dl:${reciterId}`, String(TOTAL_QURAN_AYAHS)); } catch { /* quota */ }
+    }
+    if (dlAbortRef.current === ctrl) {
+      dlAbortRef.current = null;
+      setDlReciter(null);
+    }
+  };
 
   const currentSpeed = settings.flipSpeed ?? 1;
   const isScrollMode = settings.flipMode === 'scroll';
@@ -280,7 +349,7 @@ export function ReaderOptionsSheet({
             )}
           </div>
 
-          {/* 5. اختيار القارئ */}
+          {/* 5. اختيار القارئ وتحميل التلاوة */}
           <div className="qr-menu-group">
             <div className="qr-menu-group-head">
               <span><Headphones size={15} /> اختيار القارئ</span>
@@ -288,19 +357,51 @@ export function ReaderOptionsSheet({
             <div className="qr-menu-reciters">
               {QURAN_RECITERS.map((r) => {
                 const active = settings.reciterId === r.id;
+                const isDownloading = dlReciter === r.id;
+                const count = dlProgress[r.id] ?? 0;
+                const isComplete = count >= TOTAL_QURAN_AYAHS;
+                const pct = Math.min(100, Math.round((count / TOTAL_QURAN_AYAHS) * 100));
                 return (
-                  <button
-                    key={r.id}
-                    type="button"
-                    className={`qr-menu-reciter${active ? ' active' : ''}`}
-                    onClick={() => updateSettings({ reciterId: r.id })}
-                  >
-                    <div>
-                      <strong>{r.name}</strong>
-                      <small>{r.style}</small>
-                    </div>
-                    {active && <Check size={16} className="qr-menu-check" />}
-                  </button>
+                  <div key={r.id} className={`qr-menu-reciter-card${active ? ' active' : ''}`}>
+                    <button
+                      type="button"
+                      className={`qr-menu-reciter${active ? ' active' : ''}`}
+                      onClick={() => updateSettings({ reciterId: r.id })}
+                    >
+                      <div>
+                        <strong>{r.name}</strong>
+                        <small>{r.style}</small>
+                      </div>
+                      {active && <Check size={16} className="qr-menu-check" />}
+                    </button>
+                    <button
+                      type="button"
+                      className={`qr-reciter-dl-btn${isComplete ? ' done' : ''}${isDownloading ? ' busy' : ''}`}
+                      onClick={() => void startReciterDownload(r.id)}
+                    >
+                      {isDownloading ? (
+                        <>
+                          <Square size={12} />
+                          <span>إيقاف ({num(count)} / {num(TOTAL_QURAN_AYAHS)} · {num(pct)}%)</span>
+                          <LoaderCircle size={13} className="qr-spin" />
+                        </>
+                      ) : isComplete ? (
+                        <>
+                          <Check size={14} />
+                          <span>محمّل بالكامل للاستماع دون إنترنت</span>
+                        </>
+                      ) : (
+                        <>
+                          <Download size={14} />
+                          <span>
+                            {count > 0
+                              ? `استكمال التحميل (${num(count)} / ${num(TOTAL_QURAN_AYAHS)})`
+                              : 'تحميل التلاوة كاملة (٦٢٣٦ آية)'}
+                          </span>
+                        </>
+                      )}
+                    </button>
+                  </div>
                 );
               })}
             </div>

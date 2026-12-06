@@ -238,3 +238,44 @@ worship.get('/audio/:key', async (c) => {
     headers: outHeaders,
   });
 });
+
+const QURAN_RECITER_BITRATES: Record<string, number[]> = {
+  'ar.abdulbasitmurattal': [192, 128, 64],
+  'ar.minshawi': [128, 64],
+};
+
+// Proxies per-ayah Quran MP3 audio for offline IndexedDB caching & zero CORS/CSP issues.
+worship.get('/quran-audio/:reciter/:ayah', async (c) => {
+  const reciter = c.req.param('reciter');
+  const ayah = Number(c.req.param('ayah'));
+  const bitrates = QURAN_RECITER_BITRATES[reciter];
+  if (!bitrates || !Number.isInteger(ayah) || ayah < 1 || ayah > 6236) {
+    fail(400, 'بيانات التلاوة غير صحيحة');
+  }
+
+  let upstream: Response | null = null;
+  for (const br of bitrates) {
+    const res = await fetch(`https://cdn.islamic.network/quran/audio/${br}/${reciter}/${ayah}.mp3`, {
+      redirect: 'follow',
+    }).catch(() => null);
+    if (res && res.ok) {
+      upstream = res;
+      break;
+    }
+  }
+
+  if (!upstream) {
+    return c.json({ error: 'تعذّر تحميل صوت الآية حالياً' }, 502);
+  }
+
+  const outHeaders = new Headers();
+  outHeaders.set('content-type', upstream.headers.get('content-type') || 'audio/mpeg');
+  outHeaders.set('cache-control', 'public, max-age=604800');
+  const len = upstream.headers.get('content-length');
+  if (len) outHeaders.set('content-length', len);
+
+  return new Response(upstream.body, {
+    status: 200,
+    headers: outHeaders,
+  });
+});
