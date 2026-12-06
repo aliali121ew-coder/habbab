@@ -12,6 +12,7 @@ import { MAHDI_ZIYARAT } from './mahdiZiyarat';
 import { ASHURA_ZIYARAT } from './ashuraZiyarat';
 import { DAILY_DUAS } from './dailyDuas';
 import { FAMOUS_DUAS_EXTRA } from './famousDuas';
+import { MASUMIN_GROUPS, type MasumGroup } from './masuminDuas';
 import { MUNAJAT_15 } from './munajat15';
 import { TAQIBAT_DOCS } from './taqibat';
 import { getWorshipTracks } from './worshipAudio';
@@ -294,7 +295,7 @@ const DUAS_CARDS: ZiyaratCategoryCard[] = [
   { id: 'days', title: 'أدعية الأيام', subtitle: 'أيام الأسبوع السبعة', tone: 'amber', icon: DaysCrescentIcon },
   { id: 'taqibat', title: 'تعقيبات الصلوات', subtitle: 'أذكار بعد الفرائض', tone: 'emerald', icon: PrayerMatIcon },
   { id: 'munajat', title: 'المناجاة', subtitle: 'المناجاة الخمس عشرة', tone: 'teal', icon: MahdiStarIcon },
-  { id: 'months', title: 'أدعية الشهور', subtitle: 'رجب وشعبان ورمضان', tone: 'crimson', icon: MonthLanternIcon },
+  { id: 'masumin', title: 'أدعية المعصومين', subtitle: 'أدعية الأئمة (ع)', tone: 'crimson', icon: ShrineDomeIcon },
   { id: 'needs', title: 'الحوائج والأحراز', subtitle: 'تفريج الهمّ والحفظ', tone: 'blue', icon: RaisedHandsIcon },
 ];
 
@@ -1216,6 +1217,7 @@ export function ReaderSection({ kind }: { kind: 'duas' | 'ziyarat' }) {
   const [selected, setSelected] = useState<WorshipDoc | null>(null);
   const [pickedZiyaratCard, setPickedZiyaratCard] = useState<ZiyaratCategoryCard | null>(null);
   const [pickedDuaCard, setPickedDuaCard] = useState<ZiyaratCategoryCard | null>(null);
+  const [pickedMasum, setPickedMasum] = useState<MasumGroup | null>(null);
   const [zQuery, setZQuery] = useState('');
   const [dQuery, setDQuery] = useState('');
 
@@ -1354,9 +1356,134 @@ export function ReaderSection({ kind }: { kind: 'duas' | 'ziyarat' }) {
     return (
       <DocReaderView
         doc={selected}
-        backLabel={pickedDuaCard ? pickedDuaCard.title : 'رجوع للقائمة'}
+        backLabel={pickedMasum ? pickedMasum.name : pickedDuaCard ? pickedDuaCard.title : 'رجوع للقائمة'}
         onBack={() => setSelected(null)}
       />
+    );
+  }
+
+  if (pickedDuaCard?.id === 'masumin') {
+    if (pickedMasum) {
+      if (pickedMasum.docs.length === 0) {
+        return (
+          <section className="wsp-panel wsp-zsoon" aria-label={pickedMasum.name}>
+            <div className="wsp-toolbar">
+              <button type="button" className="wsp-btn" onClick={() => setPickedMasum(null)}>
+                <ArrowRight size={16} /> أدعية المعصومين
+              </button>
+            </div>
+            <div className="wsp-zcard-badge ztone-crimson" style={{ marginInline: 'auto' }}>
+              <ShrineDomeIcon size={28} />
+            </div>
+            <strong style={{ fontSize: '1.1rem', fontWeight: 800, textAlign: 'center' }}>
+              {pickedMasum.name}
+            </strong>
+            <p style={{ margin: 0, textAlign: 'center', color: 'var(--ink-3)', fontSize: '.88rem' }}>
+              ستُضاف أدعية هذا المعصوم (ع) قريباً بإذن الله.
+            </p>
+          </section>
+        );
+      }
+
+      const nq = normalizeSearchAr(dQuery.trim());
+      const filtered = nq
+        ? pickedMasum.docs.filter((d) => normalizeSearchAr(`${d.title} ${d.tag}`).includes(nq))
+        : pickedMasum.docs;
+
+      return (
+        <section className="wsp-zcat-wrap" aria-label={pickedMasum.name}>
+          <div className="wsp-zcat-bar">
+            <button
+              type="button"
+              className="wsp-zback-btn"
+              onClick={() => {
+                setPickedMasum(null);
+                setDQuery('');
+              }}
+            >
+              <ArrowRight size={16} /> أدعية المعصومين
+            </button>
+          </div>
+
+          <label className="wsp-search wsp-zsearch">
+            <Search size={17} aria-hidden />
+            <input
+              type="search"
+              value={dQuery}
+              onChange={(e) => setDQuery(e.target.value)}
+              placeholder={`ابحث في أدعية ${pickedMasum.name}…`}
+            />
+          </label>
+
+          <div className="wsp-zdoc-list">
+            {filtered.map((doc, idx) => (
+              <button
+                key={doc.id}
+                type="button"
+                className="wsp-zdoc-card"
+                onClick={() => setSelected(doc)}
+              >
+                <span className="wsp-zdoc-num" aria-hidden="true">{idx + 1}</span>
+                <div className="wsp-zdoc-info">
+                  <strong>{doc.title}</strong>
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+      );
+    }
+
+    const nq = normalizeSearchAr(dQuery.trim());
+    const filteredMasumin = nq
+      ? MASUMIN_GROUPS.filter((m) => normalizeSearchAr(m.name).includes(nq))
+      : MASUMIN_GROUPS;
+
+    return (
+      <section className="wsp-zcat-wrap" aria-label="أدعية المعصومين">
+        <div className="wsp-zcat-bar">
+          <button
+            type="button"
+            className="wsp-zback-btn"
+            onClick={() => {
+              setPickedDuaCard(null);
+              setPickedMasum(null);
+              setDQuery('');
+            }}
+          >
+            <ArrowRight size={16} /> جميع الأدعية
+          </button>
+        </div>
+
+        <label className="wsp-search wsp-zsearch">
+          <Search size={17} aria-hidden />
+          <input
+            type="search"
+            value={dQuery}
+            onChange={(e) => setDQuery(e.target.value)}
+            placeholder="ابحث باسم المعصوم (ع)…"
+          />
+        </label>
+
+        <div className="wsp-zdoc-list">
+          {filteredMasumin.map((m, idx) => (
+            <button
+              key={m.id}
+              type="button"
+              className="wsp-zdoc-card"
+              onClick={() => {
+                setDQuery('');
+                setPickedMasum(m);
+              }}
+            >
+              <span className="wsp-zdoc-num" aria-hidden="true">{idx + 1}</span>
+              <div className="wsp-zdoc-info">
+                <strong>{m.name}</strong>
+              </div>
+            </button>
+          ))}
+        </div>
+      </section>
     );
   }
 
@@ -1475,10 +1602,13 @@ export function ReaderSection({ kind }: { kind: 'duas' | 'ziyarat' }) {
         <WorshipBack level={3} onBack={() => setSelected(null)} />
       )}
       {kind === 'duas' && pickedDuaCard && (
-        <WorshipBack level={2} onBack={() => { setPickedDuaCard(null); setSelected(null); }} />
+        <WorshipBack level={2} onBack={() => { setPickedDuaCard(null); setPickedMasum(null); setSelected(null); }} />
+      )}
+      {kind === 'duas' && pickedMasum && (
+        <WorshipBack level={3} onBack={() => { setPickedMasum(null); setSelected(null); }} />
       )}
       {kind === 'duas' && selected && (
-        <WorshipBack level={3} onBack={() => setSelected(null)} />
+        <WorshipBack level={pickedMasum ? 4 : 3} onBack={() => setSelected(null)} />
       )}
       {renderContent()}
     </>
