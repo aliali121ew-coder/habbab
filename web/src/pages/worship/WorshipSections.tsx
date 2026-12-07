@@ -1954,6 +1954,7 @@ export function AmalSection() {
 /* ══════════════════════════ 5 · اتجاه القبلة ══════════════════════════ */
 
 const KAABA = { lat: 21.422487, lng: 39.826206 };
+const QIBLA_COORDS_KEY = 'ahbab:qibla-coords:v1';
 
 function calcQiblaBearing(lat: number, lng: number): number {
   const rad = (d: number) => (d * Math.PI) / 180;
@@ -1964,34 +1965,117 @@ function calcQiblaBearing(lat: number, lng: number): number {
   return (deg(Math.atan2(y, x)) + 360) % 360;
 }
 
+/**
+ * Lightweight WMM-2025 magnetic declination approximation (degrees East)
+ * tuned for Iraq & surrounding region (~+4.3° to +5.1° in Iraq).
+ */
+function estimateDeclinationDeg(lat: number, lng: number): number {
+  return 4.5 + (lng - 44.4) * 0.11 + (lat - 33.3) * 0.04;
+}
+
 export function QiblaSection() {
   const babil = PROVINCE_LIST.find((p) => p.name === 'بابل') ?? PROVINCE_LIST[0];
-  const [coords, setCoords] = useState<{ lat: number; lng: number; label: string }>({ lat: babil.lat, lng: babil.lng, label: 'بابل' });
+  const [coords, setCoords] = useState<{ lat: number; lng: number; label: string; accuracy?: number }>(() => {
+    try {
+      const saved = localStorage.getItem(QIBLA_COORDS_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved) as { lat: number; lng: number; label: string; accuracy?: number };
+        if (typeof parsed.lat === 'number' && typeof parsed.lng === 'number' && parsed.label) return parsed;
+      }
+    } catch { /* ignore */ }
+    return { lat: babil.lat, lng: babil.lng, label: 'بابل' };
+  });
   const [heading, setHeading] = useState<number | null>(null);
   const [sensorOn, setSensorOn] = useState(false);
+  const [sensorQuality, setSensorQuality] = useState<'none' | 'absolute' | 'relative'>('none');
+  const [useDeclination, setUseDeclination] = useState(true);
+  const [showCalibrate, setShowCalibrate] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
 
+  const smoothVecRef = useRef<{ x: number; y: number } | null>(null);
+  const unwrappedRotRef = useRef<number>(0);
+  const lastAlignedRef = useRef<boolean>(false);
+  const hasAbsoluteRef = useRef<boolean>(false);
+
   const qibla = calcQiblaBearing(coords.lat, coords.lng);
+  const declination = useDeclination ? estimateDeclinationDeg(coords.lat, coords.lng) : 0;
   const distKm = Math.round(distanceKm(coords.lat, coords.lng, KAABA.lat, KAABA.lng));
   const diff = heading !== null ? ((qibla - heading + 540) % 360) - 180 : null;
-  const aligned = diff !== null && Math.abs(diff) <= 6;
+  const aligned = diff !== null && Math.abs(diff) <= 3.5;
 
   useEffect(() => {
-    if (!sensorOn) return undefined;
+    try { localStorage.setItem(QIBLA_COORDS_KEY, JSON.stringify(coords)); } catch { /* ignore */ }
+  }, [coords]);
+
+  // Haptic pulse once when entering exact Qibla alignment
+  useEffect(() => {
+    if (aligned && !lastAlignedRef.current) {
+      try { navigator.vibrate?.(35); } catch { /* ignore */ }
+    }
+    lastAlignedRef.current = aligned;
+  }, [aligned]);
+
+  useEffect(() => {
+    if (!sensorOn) {
+      smoothVecRef.current = null;
+      hasAbsoluteRef.current = false;
+      setSensorQuality('none');
+      return undefined;
+    }
+
+    const pushHeading = (rawMagnetic: number, isAbsolute: boolean) => {
+      const screenAngle = window.screen?.orientation?.angle ?? 0;
+      const trueDeg = (rawMagnetic + screenAngle + declination + 720) % 360;
+      const rad = (trueDeg * Math.PI) / 180;
+      const alpha = 0.22;
+      const prev = smoothVecRef.current;
+      const nextVec = prev
+        ? {
+            x: prev.x * (1 - alpha) + Math.cos(rad) * alpha,
+            y: prev.y * (1 - alpha) + Math.sin(rad) * alpha,
+          }
+        : { x: Math.cos(rad), y: Math.sin(rad) };
+      smoothVecRef.current = nextVec;
+      const smoothed = ((Math.atan2(nextVec.y, nextVec.x) * 180) / Math.PI + 360) % 360;
+      setHeading(smoothed);
+      setSensorQuality(isAbsolute ? 'absolute' : 'relative');
+    };
+
+    const onAbsOrient = (ev: DeviceOrientationEvent) => {
+      if (typeof ev.alpha !== 'number' || Number.isNaN(ev.alpha)) return;
+      hasAbsoluteRef.current = true;
+      pushHeading((360 - ev.alpha) % 360, true);
+    };
+
     const onOrient = (ev: DeviceOrientationEvent) => {
       const webkit = (ev as DeviceOrientationEvent & { webkitCompassHeading?: number }).webkitCompassHeading;
       if (typeof webkit === 'number' && !Number.isNaN(webkit)) {
-        setHeading(webkit);
-      } else if (typeof ev.alpha === 'number') {
-        setHeading((360 - ev.alpha) % 360);
+        hasAbsoluteRef.current = true;
+        pushHeading(webkit, true);
+        return;
+      }
+      if (hasAbsoluteRef.current) return;
+      if (typeof ev.alpha === 'number' && !Number.isNaN(ev.alpha)) {
+        const isAbs = ev.absolute === true;
+        if (isAbs) hasAbsoluteRef.current = true;
+        pushHeading((360 - ev.alpha) % 360, isAbs);
       }
     };
+
+    window.addEventListener('deviceorientationabsolute' as keyof WindowEventMap, onAbsOrient as EventListener, true);
     window.addEventListener('deviceorientation', onOrient, true);
-    return () => window.removeEventListener('deviceorientation', onOrient, true);
-  }, [sensorOn]);
+    return () => {
+      window.removeEventListener('deviceorientationabsolute' as keyof WindowEventMap, onAbsOrient as EventListener, true);
+      window.removeEventListener('deviceorientation', onOrient, true);
+    };
+  }, [sensorOn, declination]);
 
   async function enableCompass() {
+    if (sensorOn) {
+      setSensorOn(false);
+      return;
+    }
     setNote('');
     const DevOri = DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> };
     if (typeof DevOri?.requestPermission === 'function') {
@@ -2011,15 +2095,32 @@ export function QiblaSection() {
     setBusy(true); setNote('');
     navigator.geolocation.getCurrentPosition(
       (p) => {
-        setCoords({ lat: p.coords.latitude, lng: p.coords.longitude, label: 'موقعك الحالي (GPS)' });
+        setCoords({
+          lat: p.coords.latitude,
+          lng: p.coords.longitude,
+          label: 'موقعك الحالي (GPS)',
+          accuracy: Math.round(p.coords.accuracy),
+        });
         setBusy(false);
       },
       () => { setNote('تعذّر قراءة GPS — يمكنك اختيار محافظتك من القائمة'); setBusy(false); },
-      { enableHighAccuracy: true, timeout: 8000 },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
     );
   }
 
-  const dialRotation = heading !== null ? -heading : 0;
+  // Shortest-angle continuous rotation to prevent 359° -> 0° spin-back
+  const dialRotation = (() => {
+    if (heading === null) {
+      unwrappedRotRef.current = 0;
+      return 0;
+    }
+    const target = -heading;
+    const prev = unwrappedRotRef.current;
+    const delta = ((target - prev + 540) % 360) - 180;
+    const next = prev + delta;
+    unwrappedRotRef.current = next;
+    return next;
+  })();
   const bearingText = (() => {
     const dirs = ['شمال', 'شمال شرق', 'شرق', 'جنوب شرق', 'جنوب', 'جنوب غرب', 'غرب', 'شمال غرب'];
     return dirs[Math.round(((qibla % 360) + 360) % 360 / 45) % 8];
@@ -2050,10 +2151,35 @@ export function QiblaSection() {
             {busy ? <LoaderCircle size={15} className="rq-spin" /> : <LocateFixed size={15} />} تحديد موقعي
           </button>
           <button type="button" className="wsp-btn primary" onClick={() => void enableCompass()}>
-            <Compass size={15} /> {sensorOn ? 'البوصلة مفعّلة' : 'تشغيل البوصلة الحية'}
+            <Compass size={15} /> {sensorOn ? 'إيقاف البوصلة' : 'تشغيل البوصلة الحية'}
+          </button>
+          <button
+            type="button"
+            className="wsp-btn"
+            onClick={() => setShowCalibrate((v) => !v)}
+            aria-expanded={showCalibrate}
+          >
+            معايرة ∞
           </button>
         </div>
       </div>
+
+      {showCalibrate && (
+        <div className="wsp-qibla-cal-box">
+          <strong>معايرة ودقة البوصلة:</strong>
+          <p>
+            لأعلى دقة، أبعد الهاتف عن الأجسام المعدنية والمغناطيسية وحرّكه في الهواء بشكل علامة اللانهاية (∞) 3 مرات.
+          </p>
+          <label className="wsp-qibla-cal-toggle">
+            <input
+              type="checkbox"
+              checked={useDeclination}
+              onChange={(e) => setUseDeclination(e.target.checked)}
+            />
+            <span>تصحيح الانحراف المغناطيسي تلقائياً ({estimateDeclinationDeg(coords.lat, coords.lng).toFixed(1)}° شرقاً)</span>
+          </label>
+        </div>
+      )}
 
       <div className="wsp-qibla">
         {aligned ? (
@@ -2061,6 +2187,12 @@ export function QiblaSection() {
         ) : turnHint ? (
           <span className="wsp-qibla-hint">{turnHint}</span>
         ) : null}
+
+        {sensorOn && sensorQuality === 'relative' && (
+          <span className="wsp-qibla-warn">
+            المستشعر نسبي على هذا المتصفح — يُنصح بتحريك الهاتف بشكل ∞ أو ضبط الشمال يدوياً
+          </span>
+        )}
 
         <div className={`wsp-compass-wrap${aligned ? ' is-aligned' : ''}`}>
           {/* Fixed top phone-heading marker */}
@@ -2128,17 +2260,37 @@ export function QiblaSection() {
         <div className="wsp-qibla-stats">
           <div className="wsp-qibla-stat">
             <small>زاوية القبلة</small>
-            <strong><bdi>{Math.round(qibla)}°</bdi> · {bearingText}</strong>
+            <strong><bdi>{qibla.toFixed(1)}°</bdi> · {bearingText}</strong>
+          </div>
+          <div className="wsp-qibla-stat">
+            <small>اتجاه الهاتف</small>
+            <strong>{heading !== null ? <><bdi>{Math.round(heading)}°</bdi> ({sensorQuality === 'absolute' ? 'حقيقي' : sensorOn ? 'نسبي' : 'يدوي'})</> : 'ثابت (الشمال للأعلى)'}</strong>
           </div>
           <div className="wsp-qibla-stat">
             <small>المسافة إلى مكة</small>
             <strong><bdi>{distKm.toLocaleString('en-US')}</bdi> كم</strong>
           </div>
           <div className="wsp-qibla-stat">
-            <small>الموقع</small>
+            <small>الموقع {coords.accuracy ? `(±${coords.accuracy} م)` : ''}</small>
             <strong>{coords.label}</strong>
           </div>
         </div>
+
+        {!sensorOn && (
+          <div className="wsp-qibla-manual">
+            <label htmlFor="wsp-manual-heading">ضبط اتجاه الشمال يدوياً: <bdi>{Math.round(heading ?? 0)}°</bdi></label>
+            <input
+              id="wsp-manual-heading"
+              type="range"
+              dir="ltr"
+              min={0}
+              max={359}
+              step={1}
+              value={Math.round(heading ?? 0)}
+              onChange={(e) => setHeading(Number(e.target.value))}
+            />
+          </div>
+        )}
         {note && <p className="rq-route-err">{note}</p>}
       </div>
     </section>
