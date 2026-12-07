@@ -143,7 +143,12 @@ export function PrayerTimesScreen({
   const [isDark, setIsDark] = useState(() =>
     typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark',
   );
+  const [liveHeading, setLiveHeading] = useState<number | null>(null);
   const lastAlertKeyRef = useRef('');
+  const smoothVecRef = useRef<{ x: number; y: number } | null>(null);
+  const unwrappedRotRef = useRef<number>(0);
+  const hasAbsoluteRef = useRef<boolean>(false);
+  const lastAlignedRef = useRef<boolean>(false);
 
   useEffect(() => {
     const t = window.setInterval(() => setNow(new Date()), 1000);
@@ -198,6 +203,75 @@ export function PrayerTimesScreen({
 
   const loc = useMemo(() => resolveCoords(prefs), [prefs]);
   const qiblaQuick = useMemo(() => calcQiblaQuick(loc.lat, loc.lng), [loc.lat, loc.lng]);
+  const declination = 4.5 + (loc.lng - 44.4) * 0.11 + (loc.lat - 33.3) * 0.04;
+  const qiblaDiff = liveHeading !== null ? ((qiblaQuick.deg - liveHeading + 540) % 360) - 180 : null;
+  const qiblaAligned = qiblaDiff !== null && Math.abs(qiblaDiff) <= 4;
+
+  // Auto-start real live Qibla compass sensor
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) return undefined;
+    const DevOri = DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> };
+    if (typeof DevOri?.requestPermission === 'function') return undefined;
+
+    const pushHeading = (rawMagnetic: number) => {
+      const screenAngle = window.screen?.orientation?.angle ?? 0;
+      const trueDeg = (rawMagnetic + screenAngle + declination + 720) % 360;
+      const rad = (trueDeg * Math.PI) / 180;
+      const alpha = 0.22;
+      const prev = smoothVecRef.current;
+      const nextVec = prev
+        ? { x: prev.x * (1 - alpha) + Math.cos(rad) * alpha, y: prev.y * (1 - alpha) + Math.sin(rad) * alpha }
+        : { x: Math.cos(rad), y: Math.sin(rad) };
+      smoothVecRef.current = nextVec;
+      setLiveHeading(((Math.atan2(nextVec.y, nextVec.x) * 180) / Math.PI + 360) % 360);
+    };
+
+    const onAbs = (ev: DeviceOrientationEvent) => {
+      if (typeof ev.alpha !== 'number' || Number.isNaN(ev.alpha)) return;
+      hasAbsoluteRef.current = true;
+      pushHeading((360 - ev.alpha) % 360);
+    };
+    const onOrient = (ev: DeviceOrientationEvent) => {
+      const webkit = (ev as DeviceOrientationEvent & { webkitCompassHeading?: number }).webkitCompassHeading;
+      if (typeof webkit === 'number' && !Number.isNaN(webkit)) {
+        hasAbsoluteRef.current = true;
+        pushHeading(webkit);
+        return;
+      }
+      if (hasAbsoluteRef.current) return;
+      if (typeof ev.alpha === 'number' && !Number.isNaN(ev.alpha)) {
+        if (ev.absolute) hasAbsoluteRef.current = true;
+        pushHeading((360 - ev.alpha) % 360);
+      }
+    };
+
+    window.addEventListener('deviceorientationabsolute' as keyof WindowEventMap, onAbs as EventListener, true);
+    window.addEventListener('deviceorientation', onOrient, true);
+    return () => {
+      window.removeEventListener('deviceorientationabsolute' as keyof WindowEventMap, onAbs as EventListener, true);
+      window.removeEventListener('deviceorientation', onOrient, true);
+    };
+  }, [declination]);
+
+  useEffect(() => {
+    if (qiblaAligned && !lastAlignedRef.current) {
+      try { navigator.vibrate?.(30); } catch { /* ignore */ }
+    }
+    lastAlignedRef.current = qiblaAligned;
+  }, [qiblaAligned]);
+
+  const dialRotation = (() => {
+    if (liveHeading === null) {
+      unwrappedRotRef.current = 0;
+      return 0;
+    }
+    const target = -liveHeading;
+    const prev = unwrappedRotRef.current;
+    const delta = ((target - prev + 540) % 360) - 180;
+    const next = prev + delta;
+    unwrappedRotRef.current = next;
+    return next;
+  })();
   const daily = useMemo(
     () => computeDailyPrayers(now, loc.lat, loc.lng, loc.tzHours, prefs.method),
     [now, loc.lat, loc.lng, loc.tzHours, prefs.method],
@@ -235,9 +309,13 @@ export function PrayerTimesScreen({
     }
   }, [now, prefs.notifyEnabled, prefs.preAlertMinutes, prefs.adhanSound, state.upcoming, loc.label]);
 
-  const fivePrayers = daily.entries.filter((e) => e.isMainPrayer);
   const sunriseEntry = daily.entries.find((e) => e.id === 'sunrise') ?? daily.entries[1];
   const dhuhrEntry = daily.entries.find((e) => e.id === 'dhuhr') ?? daily.entries[2];
+  const fajrEntry = daily.entries.find((e) => e.id === 'fajr') ?? daily.entries[0];
+  const asrEntry = daily.entries.find((e) => e.id === 'asr') ?? daily.entries[3];
+  const maghribEntry = daily.entries.find((e) => e.id === 'maghrib') ?? daily.entries[4];
+  const ishaEntry = daily.entries.find((e) => e.id === 'isha') ?? daily.entries[5];
+  const fiveSlots = [fajrEntry, sunriseEntry, asrEntry, maghribEntry, ishaEntry];
   const nextMain = state.upcoming.isMainPrayer ? state.upcoming : dhuhrEntry;
   const countdownHMS = formatCountdownHMS(state.upcoming.minutesFromMidnight, now);
 
@@ -276,7 +354,7 @@ export function PrayerTimesScreen({
           }}
         />
 
-        {/* Top Bar Overlay */}
+        {/* Top Bar Overlay (Title is already in artwork) */}
         <header className="pt-tpl-topbar">
           <div style={{ display: 'flex', gap: 6 }}>
             <button
@@ -299,11 +377,6 @@ export function PrayerTimesScreen({
             </button>
           </div>
 
-          <div className="pt-tpl-title">
-            <strong>مواقيت الصلاة</strong>
-            <small>وقرب إلى الله</small>
-          </div>
-
           <button
             type="button"
             className={`pt-tpl-icon-btn${settingsOpen ? ' active' : ''}`}
@@ -315,13 +388,12 @@ export function PrayerTimesScreen({
           </button>
         </header>
 
-        {/* Location Pill below Mosque */}
+        {/* Location text inside the drawn green pill */}
         <button
           type="button"
           className="pt-tpl-loc-pill"
           onClick={() => setSettingsOpen((v) => !v)}
         >
-          <MapPin size={13} />
           <span>{loc.label}</span>
           <ChevronLeft size={13} />
         </button>
@@ -431,10 +503,9 @@ export function PrayerTimesScreen({
           </div>
         )}
 
-        {/* 1. Next Prayer Cream Card Overlay */}
+        {/* 1. Next Prayer Cream Card Overlay ("الصلاة القادمة" is already drawn on right) */}
         <div className="pt-tpl-next-card">
           <div className="pt-tpl-next-right">
-            <small>الصلاة القادمة</small>
             <strong>{state.upcoming.label}</strong>
             <span className="pt-tpl-next-clock" dir="ltr">
               {formatPrayerClock(state.upcoming.minutesFromMidnight, prefs.use24h)}
@@ -456,34 +527,33 @@ export function PrayerTimesScreen({
           </div>
         </div>
 
-        {/* 2. 5-Prayer Tiles Overlay (over the 5 template boxes) */}
-        <div className="pt-tpl-five-row" role="list" aria-label="جدول الصلوات الخمس">
-          {fivePrayers.map((p, idx) => {
+        {/* 2. 5-Prayer Time Slots (Icons & names are already drawn in artwork) */}
+        <div className="pt-tpl-five-row" role="list" aria-label="جدول أوقات الصلاة">
+          {fiveSlots.map((p, idx) => {
             const isCenter = idx === 2;
-            const isActive = p.id === nextMain.id;
+            const isActive = p.id === state.upcoming.id;
             return (
               <div
                 key={p.id}
                 role="listitem"
                 className={`pt-tpl-five-slot${isCenter ? ' is-center' : ''}${isActive ? ' is-active' : ''}`}
               >
-                <span>{p.label}</span>
                 <b dir="ltr">{formatPrayerClock(p.minutesFromMidnight, prefs.use24h)}</b>
               </div>
             );
           })}
         </div>
 
-        {/* 3. Dual Middle Cards Overlay: Hijri/Gregorian (Right) + Qibla Compass (Left) */}
+        {/* 3. Dual Middle Cards Overlay: Hijri/Gregorian (Right) + Live Qibla Compass (Left) */}
         <div className="pt-tpl-mid-row">
           <div className="pt-tpl-hijri-slot">
-            <strong className="pt-tpl-mid-head">التاريخ الهجري والميلادي</strong>
+            <strong className="pt-tpl-mid-head pt-tpl-hijri-head">التاريخ الهجري والميلادي</strong>
             <div className="pt-tpl-hijri-cols">
               <div className="pt-tpl-hijri-col">
                 <span>{formatGregorianDateArabic(now)}</span>
-                <small>الشروق <bdi dir="ltr">{formatPrayerClock(sunriseEntry.minutesFromMidnight, prefs.use24h)}</bdi></small>
+                <small>الظهر <bdi dir="ltr">{formatPrayerClock(dhuhrEntry.minutesFromMidnight, prefs.use24h)}</bdi></small>
               </div>
-              <div className="pt-tpl-hijri-col">
+              <div className="pt-tpl-hijri-col pt-tpl-hijri-col-left">
                 <span>{formatHijriDateArabic(now)}</span>
                 <small>منتصف الليل <bdi dir="ltr">{formatPrayerClock(daily.midnightMinutes, prefs.use24h)}</bdi></small>
               </div>
@@ -496,29 +566,33 @@ export function PrayerTimesScreen({
             onClick={() => onNavigate?.('qibla')}
             aria-label="فتح بوصلة اتجاه القبلة"
           >
-            <strong className="pt-tpl-mid-head">اتجاه القبلة</strong>
-            <div className="pt-tpl-dial-overlay">
-              <span className="pt-tpl-dial-n">N</span>
-              <span className="pt-tpl-dial-e">E</span>
-              <span className="pt-tpl-dial-w">W</span>
-              <span
-                className="pt-tpl-dial-arrow"
-                style={{ transform: `rotate(${qiblaQuick.deg.toFixed(1)}deg)` }}
-                aria-hidden="true"
-              />
-              <span className="pt-tpl-dial-kaaba" aria-hidden="true">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                  <rect x="4" y="4" width="16" height="16" rx="2.5" fill="#18181b" stroke="#f59e0b" strokeWidth="1.6" />
-                  <path d="M4.5 9.2h15" stroke="#fbbf24" strokeWidth="2.1" />
-                  <path d="M10.5 14v5.5M13.5 14v5.5" stroke="#fbbf24" strokeWidth="1.2" strokeLinecap="round" />
-                </svg>
-              </span>
-              <b className="pt-tpl-dial-deg" dir="ltr">{Math.round(qiblaQuick.deg)}°</b>
+            <div className={`pt-tpl-live-compass${qiblaAligned ? ' is-aligned' : ''}`}>
+              <div className="pt-tpl-compass-dial" style={{ transform: `rotate(${dialRotation.toFixed(1)}deg)` }}>
+                <span className="pt-tpl-dial-n">N</span>
+                <span className="pt-tpl-dial-s">S</span>
+                <span className="pt-tpl-dial-e">E</span>
+                <span className="pt-tpl-dial-w">W</span>
+                <span
+                  className="pt-tpl-dial-arrow"
+                  style={{ transform: `rotate(${qiblaQuick.deg.toFixed(1)}deg)` }}
+                  aria-hidden="true"
+                />
+                <span className="pt-tpl-dial-kaaba" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <rect x="4" y="4" width="16" height="16" rx="2.5" fill="#18181b" stroke="#f59e0b" strokeWidth="1.6" />
+                    <path d="M4.5 9.2h15" stroke="#fbbf24" strokeWidth="2.1" />
+                    <path d="M10.5 14v5.5M13.5 14v5.5" stroke="#fbbf24" strokeWidth="1.2" strokeLinecap="round" />
+                  </svg>
+                </span>
+              </div>
+              <b className="pt-tpl-dial-deg" dir="ltr">
+                {Math.round(qiblaQuick.deg)}° {qiblaAligned ? '✓' : ''}
+              </b>
             </div>
           </button>
         </div>
 
-        {/* 4. Adhkar Bar Overlay */}
+        {/* 4. Adhkar Bar Overlay ("أذكار المسلم" & "< >" & "1 / 10" are drawn in artwork) */}
         <div className="pt-tpl-adhkar-bar">
           <button
             type="button"
@@ -527,9 +601,7 @@ export function PrayerTimesScreen({
             aria-label="الذكر التالي"
           />
           <div className="pt-tpl-adhkar-content">
-            <strong>أذكار المسلم</strong>
             <p>{DAILY_ADHKAR[ayahIdx]}</p>
-            <small dir="ltr">{ayahIdx + 1} / {DAILY_ADHKAR.length}</small>
           </div>
           <button
             type="button"
@@ -539,23 +611,13 @@ export function PrayerTimesScreen({
           />
         </div>
 
-        {/* 5. Bottom 5 Action Buttons Overlay (matches template icons left-to-right: Sections, Quran, Amal, Adhkar, Dark Mode) */}
+        {/* 5. Bottom 5 Transparent Action Hitboxes (Icons & labels are drawn in artwork) */}
         <div className="pt-tpl-bottom-dock" role="navigation" aria-label="اختصارات العبادات">
-          <button type="button" className="pt-tpl-dock-btn" onClick={toggleTheme}>
-            <span>{isDark ? 'النهاري' : 'الليلي'}</span>
-          </button>
-          <button type="button" className="pt-tpl-dock-btn" onClick={() => onNavigate?.('duas')}>
-            <span>الأذكار</span>
-          </button>
-          <button type="button" className="pt-tpl-dock-btn" onClick={() => onNavigate?.('amal')}>
-            <span>الأعمال</span>
-          </button>
-          <button type="button" className="pt-tpl-dock-btn" onClick={() => onNavigate?.('quran')}>
-            <span>القرآن</span>
-          </button>
-          <button type="button" className="pt-tpl-dock-btn" onClick={onBack}>
-            <span>الأقسام</span>
-          </button>
+          <button type="button" className="pt-tpl-dock-btn" onClick={() => setSettingsOpen(true)} aria-label="المزيد والإعدادات" />
+          <button type="button" className="pt-tpl-dock-btn" onClick={() => onNavigate?.('quran')} aria-label="المكتبة والقرآن" />
+          <button type="button" className="pt-tpl-dock-btn" onClick={() => onNavigate?.('amal')} aria-label="التقويم الشهري والأعمال" />
+          <button type="button" className="pt-tpl-dock-btn" onClick={() => onNavigate?.('duas')} aria-label="الأذكار والأدعية" />
+          <button type="button" className="pt-tpl-dock-btn" onClick={onBack} aria-label="الرئيسية" />
         </div>
       </div>
     </section>
