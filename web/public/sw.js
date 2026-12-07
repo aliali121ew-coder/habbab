@@ -8,7 +8,8 @@
 // The app deletes the data cache when anyone signs out (see localRecords.ts).
 const SHELL_CACHE = 'shell-v1';
 const DATA_CACHE = 'api-v1';
-const KEEP = [SHELL_CACHE, DATA_CACHE];
+const WORSHIP_AUDIO_CACHE = 'ahbab-worship-audio-v1';
+const KEEP = [SHELL_CACHE, DATA_CACHE, WORSHIP_AUDIO_CACHE];
 const NETWORK_WAIT = 4000;
 const SHELL = ['/', '/manifest.webmanifest', '/favicon.svg', '/theme.js', '/icons/icon-192.png', '/icons/icon-512.png'];
 let cacheEpoch = 0;
@@ -88,6 +89,48 @@ function cacheFirst(event, cacheName) {
   }));
 }
 
+async function worshipAudioCacheFirst(event) {
+  const { request } = event;
+  const url = new URL(request.url);
+  const cacheKey = url.pathname;
+  const cache = await caches.open(WORSHIP_AUDIO_CACHE);
+  const hit = await cache.match(cacheKey);
+  const rangeHeader = request.headers.get('range');
+
+  if (hit) {
+    const contentType = hit.headers.get('content-type') || 'audio/mpeg';
+    if (rangeHeader) {
+      const blob = await hit.blob();
+      const total = blob.size;
+      const match = /bytes=(\d+)-(\d*)/.exec(rangeHeader);
+      const start = match ? Math.min(Number(match[1]), Math.max(0, total - 1)) : 0;
+      const end = match && match[2] ? Math.min(Number(match[2]), total - 1) : total - 1;
+      const sliced = blob.slice(start, end + 1, contentType);
+      return new Response(sliced, {
+        status: 206,
+        headers: {
+          'content-type': contentType,
+          'content-range': `bytes ${start}-${end}/${total}`,
+          'content-length': String(sliced.size),
+          'accept-ranges': 'bytes',
+        },
+      });
+    }
+    return hit;
+  }
+
+  try {
+    const response = await fetch(request);
+    if (!rangeHeader && response.ok && response.status === 200) {
+      const copy = response.clone();
+      event.waitUntil(cache.put(cacheKey, copy));
+    }
+    return response;
+  } catch {
+    return offlineAnswer();
+  }
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
@@ -106,6 +149,7 @@ self.addEventListener('fetch', (event) => {
   ) {
     return;
   }
+  if (url.pathname.startsWith('/api/worship/audio/')) { event.respondWith(worshipAudioCacheFirst(event)); return; }
   if (url.pathname.startsWith('/api/')) { event.respondWith(dataNetworkFirst(event)); return; }
 
   // The app's pages (#/… routes all load "/"): fresh from the network, the cached shell offline.

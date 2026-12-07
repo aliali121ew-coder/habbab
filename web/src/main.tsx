@@ -25,6 +25,9 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
     navigator.serviceWorker.register('/sw.js').catch(() => {
       // Not installable this visit; the app works the same in the browser.
     });
+    void import('./pages/worship/worshipAudioOffline')
+      .then((m) => m.scheduleAutoDownloadWorshipAudio())
+      .catch(() => undefined);
   });
 }
 
