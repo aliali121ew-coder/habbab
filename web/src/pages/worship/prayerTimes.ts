@@ -9,6 +9,9 @@ export interface PrayerPrefs {
   customLabel?: string | null;
   method: CalcMethod;
   use24h: boolean;
+  notifyEnabled?: boolean;
+  preAlertMinutes?: 0 | 5 | 10 | 15;
+  adhanSound?: boolean;
 }
 
 export interface PrayerEntry {
@@ -34,6 +37,9 @@ const DEFAULT_PREFS: PrayerPrefs = {
   customLabel: null,
   method: 'jafari',
   use24h: false,
+  notifyEnabled: false,
+  preAlertMinutes: 10,
+  adhanSound: true,
 };
 
 export function loadPrayerPrefs(): PrayerPrefs {
@@ -242,4 +248,64 @@ export function formatHijriDateArabic(date: Date): string {
       month: 'long',
     }).format(date);
   }
+}
+
+export function formatGregorianDateArabic(date: Date): string {
+  try {
+    return new Intl.DateTimeFormat('ar-IQ-u-nu-latn', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }).format(date);
+  } catch {
+    return '';
+  }
+}
+
+export function formatCountdownHMS(upcomingMinutes: number, now: Date): string {
+  const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+  let targetSec = upcomingMinutes * 60;
+  if (targetSec <= nowSec) targetSec += 86400;
+  const diff = Math.max(0, targetSec - nowSec);
+  const h = Math.floor(diff / 3600);
+  const m = Math.floor((diff % 3600) / 60);
+  const s = diff % 60;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(h)}:${pad(m)}:${pad(s)}`;
+}
+
+export function calcQiblaQuick(lat: number, lng: number): { deg: number; dir: string } {
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const degFn = (r: number) => (r * 180) / Math.PI;
+  const kLat = 21.422487;
+  const kLng = 39.826206;
+  const dLng = rad(kLng - lng);
+  const y = Math.sin(dLng);
+  const x = Math.cos(rad(lat)) * Math.tan(rad(kLat)) - Math.sin(rad(lat)) * Math.cos(dLng);
+  const deg = (degFn(Math.atan2(y, x)) + 360) % 360;
+  const dirs = ['شمال', 'شمال شرق', 'شرق', 'جنوب شرق', 'جنوب', 'جنوب غرب', 'غرب', 'شمال غرب'];
+  return { deg, dir: dirs[Math.round(deg / 45) % 8] };
+}
+
+export function playAdhanChime(): void {
+  try {
+    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    const notes = [523.25, 659.25, 783.99];
+    notes.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      const start = ctx.currentTime + idx * 0.22;
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.exponentialRampToValueAtTime(0.14, start + 0.05);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.55);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.6);
+    });
+  } catch { /* ignore */ }
 }

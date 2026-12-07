@@ -59,7 +59,7 @@ export function WorshipPage() {
         style={{ ['--wsp-bg-url' as string]: `url(${worshipBgUrl})` }}
       />
       {section === 'prayers' ? (
-        <PrayerTimesScreen onBack={() => setSection(null)} />
+        <PrayerTimesScreen onBack={() => setSection(null)} onNavigate={(s) => setSection(s)} />
       ) : (
         <>
           <header className={`wsp-hero${!section ? ' wsp-hero-hub' : ''}`}>
