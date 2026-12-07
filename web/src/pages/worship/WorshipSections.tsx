@@ -1447,13 +1447,12 @@ export function ReaderSection({ kind }: { kind: 'duas' | 'ziyarat' }) {
             </button>
           </div>
 
-          <div className="wsp-zcards-grid">
+          <div className="wsp-zdoc-list">
             {MASUM_CATEGORIES.map((cat, idx) => (
               <button
                 key={cat.id}
                 type="button"
-                className="wsp-zcard"
-                style={{ animationDelay: `${idx * 40}ms` }}
+                className="wsp-zdoc-card"
                 onClick={() => {
                   setDQuery('');
                   const docs = pickedMasum.categories[cat.id] ?? [];
@@ -1463,12 +1462,11 @@ export function ReaderSection({ kind }: { kind: 'duas' | 'ziyarat' }) {
                   }
                 }}
               >
-                <span className="wsp-zcard-ornament" aria-hidden="true" />
-                <span className={`wsp-zcard-badge ztone-${cat.tone}`} aria-hidden="true">
-                  <OpenBookDuaIcon size={24} />
-                </span>
-                <strong className="wsp-zcard-title">{cat.title}</strong>
-                <small className="wsp-zcard-sub">{cat.subtitle}</small>
+                <span className="wsp-zdoc-num" aria-hidden="true">{idx + 1}</span>
+                <div className="wsp-zdoc-info">
+                  <strong>{cat.title}</strong>
+                  <small>{cat.subtitle}</small>
+                </div>
               </button>
             ))}
           </div>
