@@ -80,13 +80,18 @@ function dataNetworkFirst(event) {
 
 function cacheFirst(event, cacheName) {
   const { request } = event;
-  return caches.match(request, { cacheName }).then((hit) => hit || fetch(request).then((response) => {
-    if (response.ok) {
-      const copy = response.clone();
-      event.waitUntil(caches.open(cacheName).then((cache) => cache.put(request, copy)));
-    }
-    return response;
-  }));
+  return caches.match(request, { cacheName }).then((hit) => {
+    if (hit) return hit;
+    return fetch(request)
+      .then((response) => {
+        if (response.ok && response.status === 200) {
+          const copy = response.clone();
+          event.waitUntil(caches.open(cacheName).then((cache) => cache.put(request, copy)));
+        }
+        return response;
+      })
+      .catch(async () => (await caches.match(request)) || new Response('', { status: 503 }));
+  });
 }
 
 async function worshipAudioCacheFirst(event) {

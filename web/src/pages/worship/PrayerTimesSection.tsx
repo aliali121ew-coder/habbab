@@ -258,7 +258,23 @@ export function PrayerTimesScreen({
   return (
     <section className="pt-screen pt-tpl-screen" dir="rtl" aria-label="أوقات الصلاة">
       <div className="pt-tpl-stage">
-        <img src={prayerBgTemplateUrl} alt="" aria-hidden="true" className="pt-tpl-bg" />
+        <img
+          src={prayerBgTemplateUrl}
+          alt=""
+          aria-hidden="true"
+          className="pt-tpl-bg"
+          loading="eager"
+          decoding="sync"
+          fetchPriority="high"
+          onError={(e) => {
+            const img = e.currentTarget;
+            if (img.dataset.retried) return;
+            img.dataset.retried = '1';
+            window.setTimeout(() => {
+              img.src = `${prayerBgTemplateUrl}${prayerBgTemplateUrl.includes('?') ? '&' : '?'}r=1`;
+            }, 600);
+          }}
+        />
 
         {/* Top Bar Overlay */}
         <header className="pt-tpl-topbar">
