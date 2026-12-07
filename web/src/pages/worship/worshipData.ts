@@ -367,7 +367,7 @@ export const ZIYARAT: WorshipDoc[] = [
   },
   {
     id: 'warith',
-    title: 'زيارة وارث',
+    title: 'زيارة الإمام الحسين (عليه السلام)',
     tag: 'الإمام الحسين (ع)',
     category: 'general',
     summary: 'السلام عليك يا وارث آدم صفوة الله… من أعظم زيارات سيد الشهداء',
