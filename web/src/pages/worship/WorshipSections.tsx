@@ -2020,6 +2020,15 @@ export function QiblaSection() {
   }
 
   const dialRotation = heading !== null ? -heading : 0;
+  const bearingText = (() => {
+    const dirs = ['شمال', 'شمال شرق', 'شرق', 'جنوب شرق', 'جنوب', 'جنوب غرب', 'غرب', 'شمال غرب'];
+    return dirs[Math.round(((qibla % 360) + 360) % 360 / 45) % 8];
+  })();
+  const turnHint = diff !== null && !aligned
+    ? diff > 0
+      ? `أدر الهاتف ${Math.round(diff)}° لليمين`
+      : `أدر الهاتف ${Math.abs(Math.round(diff))}° لليسار`
+    : '';
 
   return (
     <section className="wsp-panel" aria-label="بوصلة اتجاه القبلة">
@@ -2047,23 +2056,88 @@ export function QiblaSection() {
       </div>
 
       <div className="wsp-qibla">
-        {aligned && <span className="wsp-qibla-ok">أنت متجه نحو القبلة تماماً ✓</span>}
-        <div className="wsp-compass-wrap">
+        {aligned ? (
+          <span className="wsp-qibla-ok">أنت متجه نحو القبلة تماماً ✓</span>
+        ) : turnHint ? (
+          <span className="wsp-qibla-hint">{turnHint}</span>
+        ) : null}
+
+        <div className={`wsp-compass-wrap${aligned ? ' is-aligned' : ''}`}>
+          {/* Fixed top phone-heading marker */}
+          <span className="wsp-compass-lubber" aria-hidden="true" />
+
           <div className="wsp-compass-dial" style={{ transform: `rotate(${dialRotation.toFixed(1)}deg)` }}>
+            {/* Precision degree ticks & geometric rose */}
+            <svg className="wsp-compass-svg" viewBox="0 0 260 260" aria-hidden="true">
+              <defs>
+                <radialGradient id="wspRoseGlow" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stopColor="currentColor" stopOpacity="0.09" />
+                  <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
+                </radialGradient>
+              </defs>
+              <circle cx="130" cy="130" r="118" fill="none" stroke="currentColor" strokeOpacity="0.12" strokeWidth="1" />
+              <circle cx="130" cy="130" r="88" fill="none" stroke="currentColor" strokeOpacity="0.1" strokeWidth="1" strokeDasharray="3 5" />
+              <circle cx="130" cy="130" r="64" fill="url(#wspRoseGlow)" />
+              {/* Subtle 8-point Islamic star */}
+              <g stroke="currentColor" strokeOpacity="0.12" strokeWidth="1" fill="none">
+                <rect x="94" y="94" width="72" height="72" rx="4" />
+                <rect x="94" y="94" width="72" height="72" rx="4" transform="rotate(45 130 130)" />
+              </g>
+              {Array.from({ length: 72 }, (_, i) => {
+                const deg = i * 5;
+                const isMajor = deg % 30 === 0;
+                const isCardinal = deg % 90 === 0;
+                const r1 = isCardinal ? 105 : isMajor ? 109 : 114;
+                const r2 = 120;
+                return (
+                  <line
+                    key={deg}
+                    x1="130"
+                    y1={130 - r1}
+                    x2="130"
+                    y2={130 - r2}
+                    stroke={deg === 0 ? '#dc4c4c' : 'currentColor'}
+                    strokeOpacity={deg === 0 ? 0.9 : isCardinal ? 0.55 : isMajor ? 0.35 : 0.16}
+                    strokeWidth={isCardinal ? 2 : isMajor ? 1.5 : 1}
+                    strokeLinecap="round"
+                    transform={`rotate(${deg} 130 130)`}
+                  />
+                );
+              })}
+            </svg>
+
             <span className="wsp-compass-dir n">ش</span>
             <span className="wsp-compass-dir s">ج</span>
             <span className="wsp-compass-dir e">شرق</span>
             <span className="wsp-compass-dir w">غرب</span>
+
             <div className="wsp-qibla-needle" style={{ transform: `rotate(${qibla.toFixed(1)}deg)` }}>
-              <span className="wsp-qibla-kaaba" title="الكعبة المشرفة">الكعبة</span>
-              <span className="wsp-qibla-shaft" />
+              <span className="wsp-qibla-kaaba" title="الكعبة المشرفة" aria-label="الكعبة المشرفة">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <rect x="4" y="4" width="16" height="16" rx="2.5" fill="#18181b" stroke="#f59e0b" strokeWidth="1.6" />
+                  <path d="M4.5 9.2h15" stroke="#fbbf24" strokeWidth="2.1" />
+                  <path d="M10.5 14v5.5M13.5 14v5.5" stroke="#fbbf24" strokeWidth="1.2" strokeLinecap="round" />
+                </svg>
+              </span>
+              <span className="wsp-qibla-pointer" />
             </div>
+            <span className="wsp-compass-pivot" aria-hidden="true" />
           </div>
         </div>
+
         <div className="wsp-qibla-stats">
-          <span>زاوية القبلة: <bdi>{Math.round(qibla)}°</bdi> (جنوب غرب)</span>
-          <span>المسافة إلى مكة: <bdi>{distKm.toLocaleString('en-US')}</bdi> كم</span>
-          <span>الموقع: {coords.label}</span>
+          <div className="wsp-qibla-stat">
+            <small>زاوية القبلة</small>
+            <strong><bdi>{Math.round(qibla)}°</bdi> · {bearingText}</strong>
+          </div>
+          <div className="wsp-qibla-stat">
+            <small>المسافة إلى مكة</small>
+            <strong><bdi>{distKm.toLocaleString('en-US')}</bdi> كم</strong>
+          </div>
+          <div className="wsp-qibla-stat">
+            <small>الموقع</small>
+            <strong>{coords.label}</strong>
+          </div>
         </div>
         {note && <p className="rq-route-err">{note}</p>}
       </div>

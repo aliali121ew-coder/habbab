@@ -762,42 +762,109 @@
 .wsp-deeds li button.done .wsp-check { border-color: #16a34a; background: #16a34a; }
 
 /* ── Qibla compass ── */
-.wsp-qibla { display: grid; justify-items: center; gap: 18px; text-align: center; padding: 12px 0; }
+.wsp-qibla { display: grid; justify-items: center; gap: 20px; text-align: center; padding: 14px 0 6px; }
 .wsp-compass-wrap {
-  position: relative; width: min(74vw, 270px); aspect-ratio: 1; display: grid; place-items: center;
+  position: relative; width: min(76vw, 290px); aspect-ratio: 1; display: grid; place-items: center;
+  padding: 12px; border-radius: 50%;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--bar-active) 10%, var(--surface)), color-mix(in srgb, var(--ink) 4%, var(--surface)));
+  border: 1.5px solid color-mix(in srgb, var(--bar-active) 24%, var(--line));
+  box-shadow:
+    0 22px 46px -22px color-mix(in srgb, var(--bar-active) 35%, rgb(15 23 42 / 35%)),
+    inset 0 2px 6px rgb(255 255 255 / 60%);
+  transition: box-shadow .28s ease, border-color .28s ease;
 }
+:root[data-theme="dark"] .wsp-compass-wrap {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--bar-active) 14%, var(--surface-2)), var(--surface));
+  box-shadow:
+    0 24px 48px -20px rgb(0 0 0 / 70%),
+    inset 0 1px 4px rgb(255 255 255 / 8%);
+}
+.wsp-compass-wrap.is-aligned {
+  border-color: #16a34a;
+  box-shadow:
+    0 0 0 6px color-mix(in srgb, #16a34a 18%, transparent),
+    0 20px 44px -18px color-mix(in srgb, #16a34a 45%, transparent);
+}
+.wsp-compass-lubber {
+  position: absolute; top: 2px; left: 50%; transform: translateX(-50%); z-index: 4;
+  width: 0; height: 0;
+  border-left: 7px solid transparent; border-right: 7px solid transparent;
+  border-top: 10px solid var(--bar-active);
+  filter: drop-shadow(0 2px 4px rgb(0 0 0 / 25%));
+}
+.wsp-compass-wrap.is-aligned .wsp-compass-lubber { border-top-color: #16a34a; }
 .wsp-compass-dial {
   position: relative; width: 100%; height: 100%; border-radius: 50%;
-  border: 3px solid var(--line); background: radial-gradient(circle, var(--surface) 58%, color-mix(in srgb, var(--ink) 5%, var(--surface)));
-  box-shadow: 0 18px 40px -22px rgb(15 23 42 / 40%);
+  border: 1px solid color-mix(in srgb, var(--bar-active) 20%, var(--line));
+  background: radial-gradient(circle at 50% 42%, var(--surface) 45%, color-mix(in srgb, var(--bar-active) 7%, var(--surface-2)) 100%);
+  box-shadow: inset 0 4px 16px -6px rgb(15 23 42 / 14%);
   transition: transform .18s ease-out;
 }
-.wsp-compass-dir { position: absolute; font-size: .82rem; font-weight: 800; color: var(--ink-3); }
-.wsp-compass-dir.n { top: 10px; left: 50%; transform: translateX(-50%); color: #dc4c4c; }
-.wsp-compass-dir.s { bottom: 10px; left: 50%; transform: translateX(-50%); }
-.wsp-compass-dir.e { right: 12px; top: 50%; transform: translateY(-50%); }
-.wsp-compass-dir.w { left: 12px; top: 50%; transform: translateY(-50%); }
+:root[data-theme="dark"] .wsp-compass-dial {
+  background: radial-gradient(circle at 50% 42%, var(--surface-2) 45%, color-mix(in srgb, var(--bar-active) 10%, var(--surface)) 100%);
+  box-shadow: inset 0 6px 20px -4px rgb(0 0 0 / 55%);
+}
+.wsp-compass-svg {
+  position: absolute; inset: 0; width: 100%; height: 100%; color: var(--ink); pointer-events: none;
+}
+.wsp-compass-dir {
+  position: absolute; font-size: .78rem; font-weight: 800; color: var(--ink-2); line-height: 1;
+}
+.wsp-compass-dir.n { top: 26px; left: 50%; transform: translateX(-50%); color: #dc4c4c; font-size: .88rem; }
+.wsp-compass-dir.s { bottom: 26px; left: 50%; transform: translateX(-50%); }
+.wsp-compass-dir.e { right: 26px; top: 50%; transform: translateY(-50%); }
+.wsp-compass-dir.w { left: 26px; top: 50%; transform: translateY(-50%); }
 .wsp-qibla-needle {
-  position: absolute; inset: 14px; display: flex; flex-direction: column; align-items: center;
-  transition: transform .25s ease-out;
+  position: absolute; inset: 18px; display: flex; flex-direction: column; align-items: center;
+  transition: transform .25s ease-out; z-index: 2; pointer-events: none;
 }
 .wsp-qibla-kaaba {
-  width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px;
-  background: #111827; color: #f59e0b; border: 2px solid #f59e0b; font-size: .8rem; font-weight: 900;
-  box-shadow: 0 6px 14px -4px rgb(0 0 0 / 45%);
+  width: 34px; height: 34px; display: grid; place-items: center; border-radius: 11px;
+  background: color-mix(in srgb, var(--bar-active) 14%, var(--surface));
+  border: 1.5px solid color-mix(in srgb, var(--bar-active) 45%, #f59e0b);
+  box-shadow: 0 6px 16px -4px rgb(0 0 0 / 30%);
 }
-.wsp-qibla-shaft {
-  width: 4px; flex: 1; margin-top: 2px; border-radius: 4px;
-  background: linear-gradient(180deg, #dc4c4c 0%, #dc4c4c 48%, transparent 50%);
+.wsp-qibla-pointer {
+  width: 10px; height: 42%; margin-top: 3px;
+  clip-path: polygon(50% 0%, 100% 100%, 50% 88%, 0% 100%);
+  background: linear-gradient(180deg, var(--bar-active) 0%, color-mix(in srgb, var(--bar-active) 65%, #f59e0b) 100%);
+  filter: drop-shadow(0 2px 4px color-mix(in srgb, var(--bar-active) 35%, transparent));
+}
+.wsp-compass-pivot {
+  position: absolute; top: 50%; left: 50%; width: 14px; height: 14px; transform: translate(-50%, -50%);
+  border-radius: 50%; z-index: 3;
+  background: radial-gradient(circle at 35% 35%, #fff, var(--bar-active));
+  border: 2px solid var(--surface);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 35%);
 }
 .wsp-qibla-ok {
-  padding: 8px 16px; border-radius: 99px; background: color-mix(in srgb, #16a34a 14%, var(--surface));
+  padding: 8px 18px; border-radius: 99px; background: color-mix(in srgb, #16a34a 14%, var(--surface));
+  border: 1px solid color-mix(in srgb, #16a34a 30%, transparent);
   color: #15803d; font-weight: 800; font-size: .9rem;
 }
 :root[data-theme="dark"] .wsp-qibla-ok { color: #86efac; background: color-mix(in srgb, #16a34a 22%, transparent); }
-.wsp-qibla-stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-.wsp-qibla-stats span {
-  padding: 8px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); font-size: .84rem; font-weight: 700;
+.wsp-qibla-hint {
+  padding: 7px 16px; border-radius: 99px;
+  background: color-mix(in srgb, var(--bar-active) 10%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--bar-active) 22%, transparent);
+  color: var(--bar-active); font-weight: 800; font-size: .86rem;
+}
+:root[data-theme="dark"] .wsp-qibla-hint {
+  color: color-mix(in srgb, var(--bar-active) 70%, #fff);
+  background: color-mix(in srgb, var(--bar-active) 18%, transparent);
+}
+.wsp-qibla-stats {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: 100%; max-width: 540px;
+}
+.wsp-qibla-stat {
+  display: grid; gap: 3px; padding: 10px 12px; border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--bar-active) 16%, var(--line));
+  background: color-mix(in srgb, var(--bar-active) 4%, var(--surface-2));
+}
+.wsp-qibla-stat small { font-size: .74rem; font-weight: 700; color: var(--ink-3); }
+.wsp-qibla-stat strong { font-size: .86rem; font-weight: 800; color: var(--ink); }
+@media (max-width: 520px) {
+  .wsp-qibla-stats { grid-template-columns: 1fr; max-width: 320px; }
 }
 
 /* ── Istikhara ── */
