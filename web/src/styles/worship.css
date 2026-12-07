@@ -1361,40 +1361,41 @@
 
 /* 1. Next Prayer Cream Card */
 .pt-tpl-next-card {
-  position: absolute; top: 29%; inset-inline: 3.6%; height: 13.8%; z-index: 3;
-  display: grid; grid-template-columns: 1fr 1fr; align-items: center; padding: 4px 10px;
+  position: absolute; top: 28.8%; inset-inline: 3.6%; height: 13.8%; z-index: 3;
+  display: grid; grid-template-columns: 1fr 1fr; align-items: center; padding: 2px 10px;
 }
 .pt-tpl-next-right { display: grid; justify-items: center; align-content: center; gap: 1px; color: #0b3b2c; }
-.pt-tpl-next-right small { font-size: clamp(.66rem, 2.7cqw, .76rem); font-weight: 800; opacity: .78; }
-.pt-tpl-next-right strong { font-family: 'Amiri', serif; font-size: clamp(1.45rem, 6.8cqw, 1.9rem); line-height: 1; font-weight: 900; }
-.pt-tpl-next-clock { font-size: clamp(.72rem, 3cqw, .82rem); font-weight: 800; color: #0f5132; }
+.pt-tpl-next-right small { font-size: clamp(.64rem, 2.5cqw, .74rem); font-weight: 800; opacity: .78; }
+.pt-tpl-next-right strong { font-family: 'Amiri', serif; font-size: clamp(1.4rem, 6.4cqw, 1.85rem); line-height: 1; font-weight: 900; }
+.pt-tpl-next-clock { font-size: clamp(.7rem, 2.8cqw, .8rem); font-weight: 800; color: #0f5132; }
 
-.pt-tpl-next-left { display: grid; justify-items: center; align-content: center; gap: 2px; }
-.pt-tpl-next-dates { text-align: center; line-height: 1.2; color: #0b3b2c; }
-.pt-tpl-next-dates span { display: block; font-size: clamp(.64rem, 2.5cqw, .74rem); font-weight: 800; }
-.pt-tpl-next-dates small { display: block; font-size: clamp(.58rem, 2.2cqw, .68rem); font-weight: 700; opacity: .78; }
+.pt-tpl-next-left { display: grid; justify-items: center; align-content: start; gap: 0; height: 100%; padding-top: 4px; }
+.pt-tpl-next-dates { text-align: center; line-height: 1.15; color: #0b3b2c; }
+.pt-tpl-next-dates span { display: block; font-size: clamp(.6rem, 2.35cqw, .7rem); font-weight: 800; }
+.pt-tpl-next-dates small { display: block; font-size: clamp(.54rem, 2.05cqw, .64rem); font-weight: 700; opacity: .78; }
 .pt-tpl-hms-pill {
-  font-size: clamp(.95rem, 4.4cqw, 1.25rem); font-weight: 900; letter-spacing: .04em;
-  color: #fff; font-variant-numeric: tabular-nums; margin-top: 4px; line-height: 1.3;
+  font-size: clamp(.9rem, 4.1cqw, 1.18rem); font-weight: 900; letter-spacing: .04em;
+  color: #fff; font-variant-numeric: tabular-nums; margin-top: 6px; line-height: 1.15;
 }
 .pt-tpl-hms-labels {
-  display: flex; gap: 14px; font-size: clamp(.55rem, 2.1cqw, .64rem); font-weight: 800; color: #0b3b2c; opacity: .78;
+  display: flex; gap: 14px; font-size: clamp(.52rem, 1.95cqw, .6rem); font-weight: 800; color: #0b3b2c; opacity: .82;
+  margin-top: 7px;
 }
 
-/* 2. 5-Prayer Row */
+/* 2. 5-Prayer Row (text strictly in bottom half below drawn icons) */
 .pt-tpl-five-row {
   position: absolute; top: 44.3%; inset-inline: 2%; height: 9.4%; z-index: 3;
   display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px;
 }
 .pt-tpl-five-slot {
   display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
-  padding-bottom: 6px; gap: 1px; color: #0b3b2c; text-align: center;
+  padding-top: 42%; padding-bottom: 4px; gap: 0; color: #0b3b2c; text-align: center;
 }
-.pt-tpl-five-slot span { font-size: clamp(.64rem, 2.6cqw, .76rem); font-weight: 800; line-height: 1.1; }
-.pt-tpl-five-slot b { font-size: clamp(.64rem, 2.6cqw, .76rem); font-weight: 900; font-variant-numeric: tabular-nums; }
+.pt-tpl-five-slot span { font-size: clamp(.56rem, 2.2cqw, .68rem); font-weight: 800; line-height: 1.05; }
+.pt-tpl-five-slot b { font-size: clamp(.58rem, 2.25cqw, .7rem); font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .pt-tpl-five-slot.is-center { color: #fef3c7; }
 .pt-tpl-five-slot.is-active {
-  border-radius: 14px; box-shadow: inset 0 0 0 2px #f59e0b;
+  border-radius: 14px; box-shadow: inset 0 0 0 2px #fbbf24;
 }
 
 /* 3. Dual Middle Row */
@@ -1408,54 +1409,56 @@
 }
 .pt-tpl-qibla-slot { cursor: pointer; }
 .pt-tpl-mid-head {
-  font-size: clamp(.64rem, 2.6cqw, .76rem); font-weight: 800; color: #fde68a;
-  text-shadow: 0 1px 4px rgb(0 0 0 / 50%); margin-bottom: 2px;
+  font-size: clamp(.62rem, 2.4cqw, .74rem); font-weight: 800; color: #fde68a;
+  text-shadow: 0 1px 4px rgb(0 0 0 / 55%); margin-bottom: 4px;
 }
 .pt-tpl-hijri-cols {
-  flex: 1; width: 100%; display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 4px;
+  flex: 1; width: 100%; display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 5px;
+  padding: 5px; border-radius: 12px;
+  background: rgb(4 36 26 / 64%); backdrop-filter: blur(4px);
+  border: 1px solid rgb(253 230 138 / 18%);
 }
 .pt-tpl-hijri-col { display: grid; gap: 3px; padding: 2px; }
-.pt-tpl-hijri-col span { font-size: clamp(.6rem, 2.3cqw, .7rem); font-weight: 800; line-height: 1.25; text-shadow: 0 1px 4px rgb(0 0 0 / 60%); }
-.pt-tpl-hijri-col small { font-size: clamp(.54rem, 2cqw, .63rem); color: #fde68a; font-weight: 700; }
+.pt-tpl-hijri-col span { font-size: clamp(.58rem, 2.15cqw, .68rem); font-weight: 800; line-height: 1.25; }
+.pt-tpl-hijri-col small { font-size: clamp(.52rem, 1.9cqw, .6rem); color: #fde68a; font-weight: 700; }
 
 .pt-tpl-dial-overlay {
   position: relative; flex: 1; width: 72%; display: grid; place-items: center; color: #0b3b2c;
 }
-.pt-tpl-dial-n { position: absolute; top: 6%; font-size: .62rem; font-weight: 900; color: #b91c1c; }
-.pt-tpl-dial-e { position: absolute; right: 10%; font-size: .58rem; font-weight: 900; }
-.pt-tpl-dial-w { position: absolute; left: 10%; font-size: .58rem; font-weight: 900; }
+.pt-tpl-dial-n { position: absolute; top: 12%; font-size: .58rem; font-weight: 900; color: #b91c1c; }
+.pt-tpl-dial-e { position: absolute; right: 13%; font-size: .56rem; font-weight: 900; }
+.pt-tpl-dial-w { position: absolute; left: 13%; font-size: .56rem; font-weight: 900; }
 .pt-tpl-dial-arrow {
-  position: absolute; width: 4px; height: 54%; border-radius: 99px;
+  position: absolute; width: 3.5px; height: 48%; border-radius: 99px;
   background: linear-gradient(180deg, #064e3b 0%, #064e3b 50%, transparent 50%);
 }
-.pt-tpl-dial-kaaba { font-size: .95rem; z-index: 1; }
-.pt-tpl-dial-deg { position: absolute; bottom: 7%; font-size: clamp(.64rem, 2.6cqw, .75rem); font-weight: 900; color: #0b3b2c; }
+.pt-tpl-dial-kaaba { display: grid; place-items: center; z-index: 1; }
+.pt-tpl-dial-deg { position: absolute; bottom: 13%; font-size: clamp(.58rem, 2.25cqw, .68rem); font-weight: 900; color: #0b3b2c; }
 
-/* 4. Adhkar Bar */
+/* 4. Adhkar Bar (stays completely to the left of the Quran stand) */
 .pt-tpl-adhkar-bar {
   position: absolute; top: 76.1%; inset-inline: 2.8%; height: 8.8%; z-index: 3;
-  display: grid; grid-template-columns: 36px 1fr 36px; align-items: center;
+  display: grid; grid-template-columns: 38px 1fr 38px; align-items: center;
 }
 .pt-tpl-adhkar-btn {
   height: 100%; border: 0; background: transparent; cursor: pointer;
 }
 .pt-tpl-adhkar-content {
-  padding-inline-start: 22%; text-align: center; color: #0b3b2c; line-height: 1.2;
+  padding-inline-start: 30%; padding-inline-end: 6%; text-align: center; color: #0b3b2c; line-height: 1.2;
 }
-.pt-tpl-adhkar-content strong { display: block; font-size: clamp(.64rem, 2.5cqw, .74rem); font-weight: 900; }
-.pt-tpl-adhkar-content p { margin: 1px 0; font-size: clamp(.6rem, 2.3cqw, .7rem); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pt-tpl-adhkar-content small { font-size: clamp(.54rem, 2cqw, .62rem); font-weight: 800; opacity: .75; }
+.pt-tpl-adhkar-content strong { display: block; font-size: clamp(.6rem, 2.3cqw, .7rem); font-weight: 900; }
+.pt-tpl-adhkar-content p { margin: 1px 0; font-size: clamp(.56rem, 2.1cqw, .66rem); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pt-tpl-adhkar-content small { font-size: clamp(.5rem, 1.85cqw, .58rem); font-weight: 800; opacity: .75; }
 
-/* 5. Bottom 5 Buttons */
+/* 5. Bottom 5 Buttons (labels sit cleanly in the bottom cream strip below the button icons) */
 .pt-tpl-bottom-dock {
-  position: absolute; top: 86.7%; inset-inline: 2%; height: 8.6%; z-index: 3;
+  position: absolute; top: 86.7%; inset-inline: 2%; height: 11.4%; z-index: 3;
   display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px;
 }
 .pt-tpl-dock-btn {
   display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
-  padding-bottom: 3px; border: 0; background: transparent; cursor: pointer;
-  color: #fde68a; font-size: clamp(.58rem, 2.2cqw, .68rem); font-weight: 800;
-  text-shadow: 0 1px 3px rgb(0 0 0 / 70%);
+  padding-bottom: 1px; border: 0; background: transparent; cursor: pointer;
+  color: #0b3b2c; font-size: clamp(.56rem, 2.1cqw, .66rem); font-weight: 900;
 }
 
 /* 5-Prayer Horizontal Strip */

@@ -490,7 +490,13 @@ export function PrayerTimesScreen({
                 style={{ transform: `rotate(${qiblaQuick.deg.toFixed(1)}deg)` }}
                 aria-hidden="true"
               />
-              <span className="pt-tpl-dial-kaaba" aria-hidden="true">🕋</span>
+              <span className="pt-tpl-dial-kaaba" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                  <rect x="4" y="4" width="16" height="16" rx="2.5" fill="#18181b" stroke="#f59e0b" strokeWidth="1.6" />
+                  <path d="M4.5 9.2h15" stroke="#fbbf24" strokeWidth="2.1" />
+                  <path d="M10.5 14v5.5M13.5 14v5.5" stroke="#fbbf24" strokeWidth="1.2" strokeLinecap="round" />
+                </svg>
+              </span>
               <b className="pt-tpl-dial-deg" dir="ltr">{Math.round(qiblaQuick.deg)}°</b>
             </div>
           </button>
@@ -517,22 +523,22 @@ export function PrayerTimesScreen({
           />
         </div>
 
-        {/* 5. Bottom 5 Action Buttons Overlay */}
+        {/* 5. Bottom 5 Action Buttons Overlay (matches template icons left-to-right: Sections, Quran, Amal, Adhkar, Dark Mode) */}
         <div className="pt-tpl-bottom-dock" role="navigation" aria-label="اختصارات العبادات">
-          <button type="button" className="pt-tpl-dock-btn" onClick={onBack}>
-            <span>الأقسام</span>
-          </button>
-          <button type="button" className="pt-tpl-dock-btn" onClick={() => onNavigate?.('quran')}>
-            <span>القرآن</span>
-          </button>
-          <button type="button" className="pt-tpl-dock-btn" onClick={() => onNavigate?.('amal')}>
-            <span>الأعمال</span>
+          <button type="button" className="pt-tpl-dock-btn" onClick={toggleTheme}>
+            <span>{isDark ? 'النهاري' : 'الليلي'}</span>
           </button>
           <button type="button" className="pt-tpl-dock-btn" onClick={() => onNavigate?.('duas')}>
             <span>الأذكار</span>
           </button>
-          <button type="button" className="pt-tpl-dock-btn" onClick={toggleTheme}>
-            <span>{isDark ? 'النهاري' : 'الليلي'}</span>
+          <button type="button" className="pt-tpl-dock-btn" onClick={() => onNavigate?.('amal')}>
+            <span>الأعمال</span>
+          </button>
+          <button type="button" className="pt-tpl-dock-btn" onClick={() => onNavigate?.('quran')}>
+            <span>القرآن</span>
+          </button>
+          <button type="button" className="pt-tpl-dock-btn" onClick={onBack}>
+            <span>الأقسام</span>
           </button>
         </div>
       </div>
