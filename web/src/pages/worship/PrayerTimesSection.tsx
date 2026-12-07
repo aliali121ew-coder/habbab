@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight, Bell, BellOff, BookOpen, CalendarDays, ChevronLeft, ChevronRight,
-  Compass, LocateFixed, MapPin, Moon, Settings, Sparkles, Sun, Sunrise, Sunset, Volume2,
+  Home, LocateFixed, MapPin, Moon, Settings, Sparkles, Sun, Sunrise, Sunset, Volume2, X,
 } from 'lucide-react';
 import { PROVINCE_LIST } from '../requests/locations';
 import {
@@ -42,8 +42,31 @@ const DAILY_ADHKAR = [
   '﴿أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ﴾',
 ];
 
+function formatDateParts(date: Date, calendar?: 'islamic-umalqura') {
+  const locale = calendar
+    ? 'ar-IQ-u-ca-islamic-umalqura-nu-latn'
+    : 'ar-IQ-u-nu-latn';
+  try {
+    const parts = new Intl.DateTimeFormat(locale, {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }).formatToParts(date);
+    return {
+      day: parts.find((p) => p.type === 'day')?.value ?? '',
+      month: parts.find((p) => p.type === 'month')?.value ?? '',
+      year: parts.find((p) => p.type === 'year')?.value ?? '',
+    };
+  } catch {
+    return { day: '', month: '', year: '' };
+  }
+}
+
 import prayersCardUrl from '../../assets/worship/prayers.jpg';
-import prayerBgTemplateUrl from '../../assets/worship/prayer-bg-template.jpg';
+import prayerHeaderUrl from '../../assets/worship/prayer-header.jpg';
+import mushafStandUrl from '../../assets/worship/mushaf-stand.png';
+import kaabaHaramUrl from '../../assets/worship/kaaba-haram.png';
+import prophetsDomeUrl from '../../assets/worship/prophets-dome.png';
 
 /**
  * Top Prayer Times Card placed ABOVE the Worship cards:
@@ -309,13 +332,9 @@ export function PrayerTimesScreen({
     }
   }, [now, prefs.notifyEnabled, prefs.preAlertMinutes, prefs.adhanSound, state.upcoming, loc.label]);
 
+  const fivePrayers = daily.entries.filter((e) => e.isMainPrayer);
   const sunriseEntry = daily.entries.find((e) => e.id === 'sunrise') ?? daily.entries[1];
   const dhuhrEntry = daily.entries.find((e) => e.id === 'dhuhr') ?? daily.entries[2];
-  const fajrEntry = daily.entries.find((e) => e.id === 'fajr') ?? daily.entries[0];
-  const asrEntry = daily.entries.find((e) => e.id === 'asr') ?? daily.entries[3];
-  const maghribEntry = daily.entries.find((e) => e.id === 'maghrib') ?? daily.entries[4];
-  const ishaEntry = daily.entries.find((e) => e.id === 'isha') ?? daily.entries[5];
-  const fiveSlots = [fajrEntry, sunriseEntry, asrEntry, maghribEntry, ishaEntry];
   const nextMain = state.upcoming.isMainPrayer ? state.upcoming : dhuhrEntry;
   const countdownHMS = formatCountdownHMS(state.upcoming.minutesFromMidnight, now);
 
@@ -334,80 +353,365 @@ export function PrayerTimesScreen({
   const arcLeft = C * Math.max(0.24, Math.min(0.84, 1 - Math.min(0.82, afterRem / 600)));
 
   return (
-    <section className="pt-screen pt-tpl-screen" dir="rtl" aria-label="أوقات الصلاة">
-      <div className="pt-tpl-stage">
-        <img
-          src={prayerBgTemplateUrl}
-          alt=""
-          aria-hidden="true"
-          className="pt-tpl-bg"
-          loading="eager"
-          decoding="sync"
-          fetchPriority="high"
-          onError={(e) => {
-            const img = e.currentTarget;
-            if (img.dataset.retried) return;
-            img.dataset.retried = '1';
-            window.setTimeout(() => {
-              img.src = `${prayerBgTemplateUrl}${prayerBgTemplateUrl.includes('?') ? '&' : '?'}r=1`;
-            }, 600);
-          }}
-        />
+    <section className="pt-screen pt-v2-screen" dir="rtl" aria-label="أوقات الصلاة">
+      <div className="pt-v2-shell">
+        {/* Top Shrine Header Image */}
+        <div className="pt-v2-hero">
+          <img
+            src={prayerHeaderUrl}
+            alt="مواقيت الصلاة والتقرب إلى الله"
+            className="pt-v2-hero-img"
+            loading="eager"
+            decoding="sync"
+            fetchPriority="high"
+          />
+          <div className="pt-v2-hero-fade" aria-hidden="true" />
+          <header className="pt-v2-topbar">
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button
+                type="button"
+                className="pt-tpl-icon-btn"
+                onClick={onBack}
+                aria-label="العودة إلى العبادات"
+                title="رجوع"
+              >
+                <ArrowRight size={17} />
+              </button>
+              <button
+                type="button"
+                className={`pt-tpl-icon-btn${prefs.notifyEnabled ? ' active' : ''}`}
+                onClick={() => void toggleNotifications()}
+                aria-label={prefs.notifyEnabled ? 'إيقاف إشعارات الأذان' : 'تفعيل إشعارات الأذان'}
+                title="إشعارات الأذان"
+              >
+                {prefs.notifyEnabled ? <Bell size={17} /> : <BellOff size={17} />}
+              </button>
+            </div>
 
-        {/* Top Bar Overlay (Title is already in artwork) */}
-        <header className="pt-tpl-topbar">
-          <div style={{ display: 'flex', gap: 6 }}>
             <button
               type="button"
-              className="pt-tpl-icon-btn"
-              onClick={onBack}
-              aria-label="العودة إلى العبادات"
-              title="رجوع"
+              className={`pt-tpl-icon-btn${settingsOpen ? ' active' : ''}`}
+              onClick={() => setSettingsOpen((v) => !v)}
+              aria-label="إعدادات الموقع وطريقة الحساب"
+              title="الإعدادات"
             >
-              <ArrowRight size={17} />
+              <Settings size={17} />
             </button>
+          </header>
+        </div>
+
+        <div className="pt-v2-body">
+          {alertBanner && (
+            <div className="pt-alert-toast" role="status">
+              <Bell size={14} /> {alertBanner}
+            </div>
+          )}
+
+          {/* 1. Next Prayer Cream Card */}
+          <div className="pt-v2-next-card">
+            <img
+              src={kaabaHaramUrl}
+              alt=""
+              aria-hidden="true"
+              className="pt-v2-next-kaaba"
+              decoding="async"
+            />
+            <div className="pt-v2-next-right">
+              <small>الصلاة القادمة</small>
+              <strong>{state.upcoming.label}</strong>
+              <span className="pt-v2-next-clock" dir="ltr">
+                {formatPrayerClock(state.upcoming.minutesFromMidnight, prefs.use24h)}
+              </span>
+            </div>
+            <div className="pt-v2-next-divider" aria-hidden="true" />
+            <div className="pt-v2-next-left">
+              <div className="pt-v2-next-dates">
+                <span>{formatGregorianDateArabic(now)}</span>
+                <small>{formatHijriDateArabic(now)}</small>
+              </div>
+              <div className="pt-v2-hms-pill" dir="ltr">
+                {countdownHMS}
+              </div>
+              <div className="pt-v2-hms-labels" dir="ltr">
+                <span>ساعة</span>
+                <span>دقيقة</span>
+                <span>ثانية</span>
+              </div>
+            </div>
+          </div>
+
+          {/* 2. Dynamic 5-Prayer Cards (Emerald highlight moves automatically to the upcoming prayer) */}
+          <div className="pt-v2-five-row" role="list" aria-label="جدول الصلوات الخمس">
+            {fivePrayers.map((p) => {
+              const isActive = p.id === nextMain.id;
+              return (
+                <div key={p.id} role="listitem" className={`pt-v2-five-card${isActive ? ' active' : ''}`}>
+                  <span className="pt-v2-five-icon" aria-hidden="true">
+                    <PrayerGlyph id={p.id} size={19} />
+                  </span>
+                  <span className="pt-v2-five-name">{p.label}</span>
+                  <b dir="ltr">{formatPrayerClock(p.minutesFromMidnight, prefs.use24h)}</b>
+                  {isActive && <span className="pt-v2-active-dot" aria-hidden="true" />}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* 3. Dual Middle Cards: Hijri/Gregorian (Right) + Live Qibla Compass (Left) */}
+          <div className="pt-v2-mid-row">
+            {(() => {
+              const greg = formatDateParts(now);
+              const hijri = formatDateParts(now, 'islamic-umalqura');
+              return (
+                <div className="pt-v2-mid-card pt-v2-hijri-card">
+                  <div className="pt-v2-mid-title pt-v2-mid-title-line">
+                    <CalendarDays size={14} />
+                    <span>التاريخ الهجري والميلادي</span>
+                  </div>
+                  <div className="pt-v2-hijri-cols">
+                    <div className="pt-v2-hijri-col">
+                      <Sun size={14} className="pt-v2-date-icon" aria-hidden="true" />
+                      <small className="pt-v2-date-kind">الميلادي</small>
+                      <strong className="pt-v2-date-day" dir="ltr">{greg.day}</strong>
+                      <span className="pt-v2-date-month">{greg.month}</span>
+                      <span className="pt-v2-date-year" dir="ltr">{greg.year}</span>
+                    </div>
+                    <div className="pt-v2-hijri-col pt-v2-hijri-left">
+                      <Moon size={14} className="pt-v2-date-icon" aria-hidden="true" />
+                      <small className="pt-v2-date-kind">الهجري</small>
+                      <strong className="pt-v2-date-day" dir="ltr">{hijri.day}</strong>
+                      <span className="pt-v2-date-month">{hijri.month}</span>
+                      <span className="pt-v2-date-year" dir="ltr">{hijri.year}</span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
             <button
               type="button"
-              className={`pt-tpl-icon-btn${prefs.notifyEnabled ? ' active' : ''}`}
-              onClick={() => void toggleNotifications()}
-              aria-label={prefs.notifyEnabled ? 'إيقاف إشعارات الأذان' : 'تفعيل إشعارات الأذان'}
-              title="إشعارات الأذان"
+              className="pt-v2-mid-card pt-v2-qibla-card"
+              onClick={() => onNavigate?.('qibla')}
+              aria-label="فتح بوصلة اتجاه القبلة"
             >
-              {prefs.notifyEnabled ? <Bell size={17} /> : <BellOff size={17} />}
+              {/* Subtle Islamic geometric pattern backdrop */}
+              <svg className="pt-v2-qibla-bg" viewBox="0 0 180 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                <defs>
+                  <pattern id="ptQiblaGeo" width="36" height="36" patternUnits="userSpaceOnUse">
+                    <path
+                      d="M18 0L23 13L36 18L23 23L18 36L13 23L0 18L13 13Z"
+                      fill="none"
+                      stroke="#fde68a"
+                      strokeWidth="0.6"
+                      strokeOpacity="0.08"
+                    />
+                    <circle cx="18" cy="18" r="7" fill="none" stroke="#fde68a" strokeWidth="0.5" strokeOpacity="0.06" />
+                  </pattern>
+                </defs>
+                <rect width="180" height="180" fill="url(#ptQiblaGeo)" />
+              </svg>
+              <strong className="pt-v2-mid-title pt-v2-mid-title-line">اتجاه القبلة</strong>
+              <div className={`pt-v2-live-compass${qiblaAligned ? ' is-aligned' : ''}`}>
+                <div
+                  className={`pt-v2-compass-dial${liveHeading === null ? ' is-auto-sweep' : ''}`}
+                  style={liveHeading !== null ? { transform: `rotate(${dialRotation.toFixed(1)}deg)` } : undefined}
+                >
+                  <svg className="pt-v2-dial-svg" viewBox="0 0 140 140" aria-hidden="true">
+                    <defs>
+                      <linearGradient id="ptBezelOuter" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stopColor="#fef08a" />
+                        <stop offset="30%" stopColor="#ca8a04" />
+                        <stop offset="65%" stopColor="#fde68a" />
+                        <stop offset="100%" stopColor="#92400e" />
+                      </linearGradient>
+                      <radialGradient id="ptDialEmerald" cx="42%" cy="38%" r="62%">
+                        <stop offset="0%" stopColor="#1d6b52" stopOpacity="0.88" />
+                        <stop offset="58%" stopColor="#0a3b2c" stopOpacity="0.92" />
+                        <stop offset="100%" stopColor="#042118" stopOpacity="0.96" />
+                      </radialGradient>
+                      <linearGradient id="ptGlassSheen" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stopColor="#ffffff" stopOpacity="0.22" />
+                        <stop offset="45%" stopColor="#ffffff" stopOpacity="0.04" />
+                        <stop offset="50%" stopColor="#ffffff" stopOpacity="0" />
+                      </linearGradient>
+                      <linearGradient id="ptGoldLight" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stopColor="#fffbeb" />
+                        <stop offset="50%" stopColor="#fde047" />
+                        <stop offset="100%" stopColor="#d97706" />
+                      </linearGradient>
+                      <linearGradient id="ptGoldShade" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stopColor="#b45309" />
+                        <stop offset="100%" stopColor="#78350f" />
+                      </linearGradient>
+                    </defs>
+
+                    {/* Ornate Metallic Gold Double Bezel */}
+                    <circle cx="70" cy="70" r="65" fill="none" stroke="url(#ptBezelOuter)" strokeWidth="6" />
+                    <circle cx="70" cy="70" r="65" fill="none" stroke="#78350f" strokeWidth="2.5" strokeDasharray="1.8 2.2" strokeOpacity="0.55" />
+                    <circle cx="70" cy="70" r="61.5" fill="none" stroke="#fef9c3" strokeWidth="0.9" strokeOpacity="0.7" />
+                    <circle cx="70" cy="70" r="68" fill="none" stroke="#fef9c3" strokeWidth="0.7" strokeOpacity="0.55" />
+
+                    {/* Emerald Glass Face */}
+                    <circle cx="70" cy="70" r="60" fill="url(#ptDialEmerald)" />
+                    <circle cx="70" cy="70" r="59" fill="url(#ptGlassSheen)" />
+
+                    {/* 72 Fine Degree Ticks */}
+                    {Array.from({ length: 72 }).map((_, idx) => {
+                      const angle = idx * 5;
+                      const isMajor = angle % 90 === 0;
+                      const isMid = !isMajor && angle % 30 === 0;
+                      const r1 = isMajor ? 52 : isMid ? 54 : 56;
+                      return (
+                        <line
+                          key={angle}
+                          x1="70"
+                          y1={70 - r1}
+                          x2="70"
+                          y2="11"
+                          stroke={angle === 0 ? '#f87171' : '#fef3c7'}
+                          strokeWidth={isMajor ? 1.5 : isMid ? 1 : 0.55}
+                          strokeOpacity={isMajor ? 0.92 : isMid ? 0.65 : 0.38}
+                          transform={`rotate(${angle} 70 70)`}
+                        />
+                      );
+                    })}
+
+                    {/* 3D Faceted 8-Point Gold Compass Rose */}
+                    {[45, 135, 225, 315].map((a) => (
+                      <g key={a} transform={`rotate(${a} 70 70)`}>
+                        <polygon points="70,34 70,70 64,64" fill="url(#ptGoldLight)" opacity="0.82" />
+                        <polygon points="70,34 76,64 70,70" fill="url(#ptGoldShade)" opacity="0.82" />
+                      </g>
+                    ))}
+                    {[0, 90, 180, 270].map((a) => (
+                      <g key={a} transform={`rotate(${a} 70 70)`}>
+                        <polygon points="70,22 70,70 63,63" fill="url(#ptGoldLight)" />
+                        <polygon points="70,22 77,63 70,70" fill="url(#ptGoldShade)" />
+                      </g>
+                    ))}
+
+                    {/* Cardinal Letters */}
+                    <text x="70" y="25" textAnchor="middle" fill="#ef4444" fontSize="9.5" fontWeight="900">N</text>
+                    <text x="70" y="122" textAnchor="middle" fill="#fef3c7" fontSize="8.5" fontWeight="800">S</text>
+                    <text x="119" y="73" textAnchor="middle" fill="#fef3c7" fontSize="8.5" fontWeight="800">E</text>
+                    <text x="21" y="73" textAnchor="middle" fill="#fef3c7" fontSize="8.5" fontWeight="800">W</text>
+
+                    {/* Qibla Bearing Pointer */}
+                    <g transform={`rotate(${qiblaQuick.deg.toFixed(1)} 70 70)`}>
+                      <polygon points="70,13 65.5,24 70,21.5 74.5,24" fill="#fde047" stroke="#78350f" strokeWidth="0.6" />
+                    </g>
+
+                    {/* 3D Isometric Kaaba Centerpiece */}
+                    <g transform="translate(70, 70)">
+                      {/* Soft drop shadow */}
+                      <ellipse cx="0" cy="14" rx="14" ry="5" fill="#000" fillOpacity="0.45" />
+                      {/* Top roof */}
+                      <polygon points="0,-16 14,-9 0,-2 -14,-9" fill="#1f2937" stroke="#fde047" strokeWidth="1.2" />
+                      <polygon points="0,-13.5 9.5,-9 0,-4.5 -9.5,-9" fill="#eab308" fillOpacity="0.85" />
+                      {/* Left face */}
+                      <polygon points="-14,-9 0,-2 0,15 -14,8" fill="#111827" stroke="#b45309" strokeWidth="0.6" />
+                      {/* Right face */}
+                      <polygon points="0,-2 14,-9 14,8 0,15" fill="#1c1917" stroke="#b45309" strokeWidth="0.6" />
+                      {/* Golden Hizam band */}
+                      <polygon points="-14,-4.5 0,2.5 0,5.5 -14,-1.5" fill="url(#ptGoldLight)" />
+                      <polygon points="0,2.5 14,-4.5 14,-1.5 0,5.5" fill="#d97706" />
+                      {/* Golden Kaaba Door on right face */}
+                      <polygon points="5,4 9.5,1.8 9.5,10.2 5,12.5" fill="url(#ptGoldLight)" stroke="#78350f" strokeWidth="0.5" />
+                    </g>
+                  </svg>
+                </div>
+                <b className="pt-v2-dial-deg" dir="rtl">
+                  {qiblaQuick.dir} ◂ <span dir="ltr">{Math.round(qiblaQuick.deg)}°</span> {qiblaAligned ? '✓' : ''}
+                </b>
+              </div>
             </button>
           </div>
 
-          <button
-            type="button"
-            className={`pt-tpl-icon-btn${settingsOpen ? ' active' : ''}`}
-            onClick={() => setSettingsOpen((v) => !v)}
-            aria-label="إعدادات الموقع وطريقة الحساب"
-            title="الإعدادات"
-          >
-            <Settings size={17} />
-          </button>
-        </header>
+          {/* 4. Adhkar Bar */}
+          <div className="pt-v2-adhkar-card">
+            <img
+              src={prophetsDomeUrl}
+              alt=""
+              aria-hidden="true"
+              className="pt-v2-adhkar-dome"
+              decoding="async"
+            />
+            <button
+              type="button"
+              className="pt-v2-adhkar-nav"
+              onClick={() => setAyahIdx((i) => (i - 1 + DAILY_ADHKAR.length) % DAILY_ADHKAR.length)}
+              aria-label="الذكر السابق"
+            >
+              <ChevronRight size={16} />
+            </button>
+            <img src={mushafStandUrl} alt="" aria-hidden="true" className="pt-v2-mushaf" />
+            <div className="pt-v2-adhkar-body">
+              <strong>أذكار المسلم</strong>
+              <p>{DAILY_ADHKAR[ayahIdx]}</p>
+              <small dir="ltr">{ayahIdx + 1} / {DAILY_ADHKAR.length}</small>
+            </div>
+            <button
+              type="button"
+              className="pt-v2-adhkar-nav"
+              onClick={() => setAyahIdx((i) => (i + 1) % DAILY_ADHKAR.length)}
+              aria-label="الذكر التالي"
+            >
+              <ChevronLeft size={16} />
+            </button>
+          </div>
 
-        {/* Location text inside the drawn green pill */}
-        <button
-          type="button"
-          className="pt-tpl-loc-pill"
-          onClick={() => setSettingsOpen((v) => !v)}
+          {/* 5. Bottom 5 Real Action Buttons */}
+          <div className="pt-v2-bottom-dock" role="navigation" aria-label="اختصارات العبادات">
+            <button type="button" className="pt-v2-dock-btn" onClick={onBack}>
+              <Home size={18} />
+              <span>الرئيسية</span>
+            </button>
+            <button type="button" className="pt-v2-dock-btn" onClick={() => onNavigate?.('duas')}>
+              <Sparkles size={18} />
+              <span>الأذكار</span>
+            </button>
+            <button type="button" className="pt-v2-dock-btn" onClick={() => onNavigate?.('amal')}>
+              <CalendarDays size={18} />
+              <span>الأعمال</span>
+            </button>
+            <button type="button" className="pt-v2-dock-btn" onClick={() => onNavigate?.('quran')}>
+              <BookOpen size={18} />
+              <span>القرآن</span>
+            </button>
+            <button type="button" className="pt-v2-dock-btn" onClick={() => setSettingsOpen(true)}>
+              <Settings size={18} />
+              <span>الإعدادات</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Centered Blurred-Backdrop Settings Modal */}
+      {settingsOpen && (
+        <div
+          className="pt-v2-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="إعدادات أوقات الصلاة"
+          onClick={() => setSettingsOpen(false)}
         >
-          <span>{loc.label}</span>
-          <ChevronLeft size={13} />
-        </button>
+          <div className="pt-v2-modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="pt-v2-modal-head">
+              <div className="pt-v2-modal-title">
+                <Settings size={16} />
+                <strong>إعدادات أوقات الصلاة</strong>
+              </div>
+              <button
+                type="button"
+                className="pt-v2-modal-close"
+                onClick={() => setSettingsOpen(false)}
+                aria-label="إغلاق الإعدادات"
+              >
+                <X size={17} />
+              </button>
+            </div>
 
-        {alertBanner && (
-          <div className="pt-tpl-toast" role="status">
-            <Bell size={14} /> {alertBanner}
-          </div>
-        )}
-
-        {/* Settings Modal Overlay */}
-        {settingsOpen && (
-          <div className="pt-tpl-settings-backdrop" onClick={() => setSettingsOpen(false)}>
-            <div className="pt-glass-card pt-settings-box pt-tpl-settings-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="pt-v2-modal-body">
               <div className="pt-settings-row">
                 <span>المحافظة</span>
                 <div style={{ display: 'flex', gap: 6, flex: 1, justifyContent: 'flex-end' }}>
@@ -463,7 +767,7 @@ export function PrayerTimesScreen({
                 </div>
               </div>
 
-              <div className="pt-settings-row">
+              <div className="pt-settings-row pt-settings-row-stack">
                 <span>تنبيه قبل الأذان</span>
                 <div className="pt-mini-seg">
                   {([0, 5, 10, 15] as const).map((mins) => (
@@ -499,127 +803,22 @@ export function PrayerTimesScreen({
                   </button>
                 </div>
               </div>
-            </div>
-          </div>
-        )}
 
-        {/* 1. Next Prayer Cream Card Overlay ("الصلاة القادمة" is already drawn on right) */}
-        <div className="pt-tpl-next-card">
-          <div className="pt-tpl-next-right">
-            <strong>{state.upcoming.label}</strong>
-            <span className="pt-tpl-next-clock" dir="ltr">
-              {formatPrayerClock(state.upcoming.minutesFromMidnight, prefs.use24h)}
-            </span>
-          </div>
-          <div className="pt-tpl-next-left">
-            <div className="pt-tpl-next-dates">
-              <span>{formatGregorianDateArabic(now)}</span>
-              <small>{formatHijriDateArabic(now)}</small>
-            </div>
-            <div className="pt-tpl-hms-pill" dir="ltr">
-              {countdownHMS}
-            </div>
-            <div className="pt-tpl-hms-labels">
-              <span>ساعة</span>
-              <span>دقيقة</span>
-              <span>ثانية</span>
-            </div>
-          </div>
-        </div>
-
-        {/* 2. 5-Prayer Time Slots (Icons & names are already drawn in artwork) */}
-        <div className="pt-tpl-five-row" role="list" aria-label="جدول أوقات الصلاة">
-          {fiveSlots.map((p, idx) => {
-            const isCenter = idx === 2;
-            const isActive = p.id === state.upcoming.id;
-            return (
-              <div
-                key={p.id}
-                role="listitem"
-                className={`pt-tpl-five-slot${isCenter ? ' is-center' : ''}${isActive ? ' is-active' : ''}`}
-              >
-                <b dir="ltr">{formatPrayerClock(p.minutesFromMidnight, prefs.use24h)}</b>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* 3. Dual Middle Cards Overlay: Hijri/Gregorian (Right) + Live Qibla Compass (Left) */}
-        <div className="pt-tpl-mid-row">
-          <div className="pt-tpl-hijri-slot">
-            <strong className="pt-tpl-mid-head pt-tpl-hijri-head">التاريخ الهجري والميلادي</strong>
-            <div className="pt-tpl-hijri-cols">
-              <div className="pt-tpl-hijri-col">
-                <span>{formatGregorianDateArabic(now)}</span>
-                <small>الظهر <bdi dir="ltr">{formatPrayerClock(dhuhrEntry.minutesFromMidnight, prefs.use24h)}</bdi></small>
-              </div>
-              <div className="pt-tpl-hijri-col pt-tpl-hijri-col-left">
-                <span>{formatHijriDateArabic(now)}</span>
-                <small>منتصف الليل <bdi dir="ltr">{formatPrayerClock(daily.midnightMinutes, prefs.use24h)}</bdi></small>
+              <div className="pt-settings-row">
+                <span>المظهر</span>
+                <div className="pt-mini-seg">
+                  <button type="button" className={!isDark ? 'on' : ''} onClick={() => { if (isDark) toggleTheme(); }}>
+                    نهاري
+                  </button>
+                  <button type="button" className={isDark ? 'on' : ''} onClick={() => { if (!isDark) toggleTheme(); }}>
+                    ليلي
+                  </button>
+                </div>
               </div>
             </div>
           </div>
-
-          <button
-            type="button"
-            className="pt-tpl-qibla-slot"
-            onClick={() => onNavigate?.('qibla')}
-            aria-label="فتح بوصلة اتجاه القبلة"
-          >
-            <div className={`pt-tpl-live-compass${qiblaAligned ? ' is-aligned' : ''}`}>
-              <div className="pt-tpl-compass-dial" style={{ transform: `rotate(${dialRotation.toFixed(1)}deg)` }}>
-                <span className="pt-tpl-dial-n">N</span>
-                <span className="pt-tpl-dial-s">S</span>
-                <span className="pt-tpl-dial-e">E</span>
-                <span className="pt-tpl-dial-w">W</span>
-                <span
-                  className="pt-tpl-dial-arrow"
-                  style={{ transform: `rotate(${qiblaQuick.deg.toFixed(1)}deg)` }}
-                  aria-hidden="true"
-                />
-                <span className="pt-tpl-dial-kaaba" aria-hidden="true">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                    <rect x="4" y="4" width="16" height="16" rx="2.5" fill="#18181b" stroke="#f59e0b" strokeWidth="1.6" />
-                    <path d="M4.5 9.2h15" stroke="#fbbf24" strokeWidth="2.1" />
-                    <path d="M10.5 14v5.5M13.5 14v5.5" stroke="#fbbf24" strokeWidth="1.2" strokeLinecap="round" />
-                  </svg>
-                </span>
-              </div>
-              <b className="pt-tpl-dial-deg" dir="ltr">
-                {Math.round(qiblaQuick.deg)}° {qiblaAligned ? '✓' : ''}
-              </b>
-            </div>
-          </button>
         </div>
-
-        {/* 4. Adhkar Bar Overlay ("أذكار المسلم" & "< >" & "1 / 10" are drawn in artwork) */}
-        <div className="pt-tpl-adhkar-bar">
-          <button
-            type="button"
-            className="pt-tpl-adhkar-btn"
-            onClick={() => setAyahIdx((i) => (i + 1) % DAILY_ADHKAR.length)}
-            aria-label="الذكر التالي"
-          />
-          <div className="pt-tpl-adhkar-content">
-            <p>{DAILY_ADHKAR[ayahIdx]}</p>
-          </div>
-          <button
-            type="button"
-            className="pt-tpl-adhkar-btn"
-            onClick={() => setAyahIdx((i) => (i - 1 + DAILY_ADHKAR.length) % DAILY_ADHKAR.length)}
-            aria-label="الذكر السابق"
-          />
-        </div>
-
-        {/* 5. Bottom 5 Transparent Action Hitboxes (Icons & labels are drawn in artwork) */}
-        <div className="pt-tpl-bottom-dock" role="navigation" aria-label="اختصارات العبادات">
-          <button type="button" className="pt-tpl-dock-btn" onClick={() => setSettingsOpen(true)} aria-label="المزيد والإعدادات" />
-          <button type="button" className="pt-tpl-dock-btn" onClick={() => onNavigate?.('quran')} aria-label="المكتبة والقرآن" />
-          <button type="button" className="pt-tpl-dock-btn" onClick={() => onNavigate?.('amal')} aria-label="التقويم الشهري والأعمال" />
-          <button type="button" className="pt-tpl-dock-btn" onClick={() => onNavigate?.('duas')} aria-label="الأذكار والأدعية" />
-          <button type="button" className="pt-tpl-dock-btn" onClick={onBack} aria-label="الرئيسية" />
-        </div>
-      </div>
+      )}
     </section>
   );
 }

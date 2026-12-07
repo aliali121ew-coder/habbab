@@ -1312,24 +1312,38 @@
   .pt-three-cols { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
-/* ── Template-Image-Backed Prayer Times Stage (576x1024 full-page slot overlay) ── */
-.pt-tpl-screen { padding: 0; max-width: none; }
-.pt-tpl-stage {
-  position: relative; width: 100%; max-width: 460px; margin: 0 auto;
-  aspect-ratio: 576 / 1024; border-radius: 0; overflow: hidden;
-  background: linear-gradient(180deg, #063829 0%, #0a4d3a 55%, #063325 100%);
-  box-shadow: 0 24px 54px -20px rgb(6 40 30 / 55%);
-  container-type: inline-size;
+/* ── Pure CSS/SVG Prayer Times V2 (Shrine Header + Dynamic Islamic Cards) ── */
+.pt-v2-screen { padding: 0; max-width: none; }
+@media (max-width: 520px) {
+  .stage:has(.pt-v2-screen) .page { padding-inline: 0 !important; padding-top: 0 !important; }
+  .wsp:has(.pt-v2-screen) { padding-bottom: 0; }
+}
+.pt-v2-shell {
+  width: 100%; max-width: 480px; margin: 0 auto; overflow: hidden;
+  background: linear-gradient(180deg, #063d2d 0%, #063d2d 22%, #0d5a42 38%, #dff0e8 74%, rgb(239 247 243 / 0%) 100%);
+}
+:root[data-theme="dark"] .pt-v2-shell {
+  background: linear-gradient(180deg, #04241a 0%, #04241a 22%, #073829 48%, rgb(5 38 28 / 0%) 100%);
 }
 @media (min-width: 520px) {
-  .pt-tpl-stage { border-radius: 26px; margin: 8px auto 18px; }
+  .pt-v2-shell {
+    border-radius: 26px; margin: 8px auto 18px;
+    border: 1.5px solid rgb(217 182 100 / 35%);
+    box-shadow: 0 18px 42px -26px rgb(6 40 30 / 30%);
+  }
 }
-.pt-tpl-bg {
-  position: absolute; inset: 0; z-index: 0; display: block; width: 100%; height: 100%; object-fit: cover;
-  pointer-events: none; user-select: none;
+.pt-v2-hero { position: relative; width: 100%; aspect-ratio: 1024 / 571; overflow: hidden; }
+.pt-v2-hero-img {
+  width: 100%; height: 100%; object-fit: cover; display: block;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 62%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 62%, transparent 100%);
 }
-.pt-tpl-topbar {
-  position: absolute; top: 2%; inset-inline: 3.5%; z-index: 4;
+.pt-v2-hero-fade {
+  position: absolute; inset-inline: 0; bottom: 0; height: 32%; pointer-events: none;
+  background: linear-gradient(180deg, transparent 0%, rgb(6 61 45 / 45%) 55%, transparent 100%);
+}
+.pt-v2-topbar {
+  position: absolute; top: 10px; inset-inline: 12px; z-index: 3;
   display: flex; align-items: center; justify-content: space-between;
 }
 .pt-tpl-icon-btn {
@@ -1339,132 +1353,217 @@
   color: #fde68a; display: grid; place-items: center; cursor: pointer;
 }
 .pt-tpl-icon-btn.active { background: #14533c; border-color: #fde68a; color: #fff; }
+.pt-v2-body { position: relative; z-index: 2; display: grid; gap: 11px; margin-top: -14px; padding: 0 12px 20px; }
 
-.pt-tpl-loc-pill {
-  position: absolute; top: 22.1%; left: 50%; transform: translateX(-50%); z-index: 4;
-  display: inline-flex; align-items: center; gap: 5px;
-  padding: 2px 10px; border: 0; background: transparent;
-  color: #fef3c7; font-size: clamp(.68rem, 2.9cqw, .8rem); font-weight: 800; cursor: pointer;
-  white-space: nowrap;
+/* 1. Next Prayer Cream Card */
+.pt-v2-next-card {
+  position: relative; overflow: hidden;
+  display: grid; grid-template-columns: 1fr 1px 1fr; align-items: center; gap: 8px;
+  padding: 14px 12px; border-radius: 22px;
+  background: linear-gradient(145deg, #fffdf4 0%, #f5e6c4 100%);
+  border: 1.5px solid #d9b664;
+  box-shadow: 0 12px 28px -14px rgb(6 40 30 / 40%), inset 0 1px 0 #fff;
 }
-.pt-tpl-toast {
-  position: absolute; top: 14%; left: 50%; transform: translateX(-50%); z-index: 8;
-  display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 99px;
-  background: rgb(6 56 40 / 94%); border: 1px solid #fde68a; color: #fde68a;
-  font-size: .76rem; font-weight: 800; white-space: nowrap;
+.pt-v2-next-kaaba {
+  position: absolute; inset-inline-start: 6px; bottom: 0;
+  height: 94%; width: auto; max-width: 52%;
+  object-fit: contain; object-position: bottom center;
+  opacity: .24; pointer-events: none; z-index: 0;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
 }
-.pt-tpl-settings-backdrop {
-  position: absolute; inset: 0; z-index: 12; background: rgb(0 0 0 / 52%);
-  backdrop-filter: blur(4px); display: grid; place-items: center; padding: 14px;
-}
-.pt-tpl-settings-modal { width: 100%; max-height: 92%; overflow-y: auto; }
+.pt-v2-next-divider { position: relative; z-index: 1; width: 1px; height: 76%; background: rgb(180 140 60 / 35%); }
+.pt-v2-next-right { position: relative; z-index: 1; display: grid; justify-items: center; gap: 2px; color: #0b3b2c; }
+.pt-v2-next-right small { font-size: .74rem; font-weight: 800; opacity: .78; }
+.pt-v2-next-right strong { font-family: 'Amiri', serif; font-size: 1.9rem; line-height: 1.05; font-weight: 900; }
+.pt-v2-next-clock { font-size: .82rem; font-weight: 800; color: #0f5132; }
 
-/* 1. Next Prayer Cream Card ("الصلاة القادمة" is already drawn at top-right) */
-.pt-tpl-next-card {
-  position: absolute; top: 26.8%; inset-inline: 3.6%; height: 13.6%; z-index: 3;
-  display: grid; grid-template-columns: 1fr 1fr; align-items: center; padding: 2px 10px;
+.pt-v2-next-left { position: relative; z-index: 1; display: grid; justify-items: center; gap: 5px; }
+.pt-v2-next-dates { text-align: center; line-height: 1.2; color: #0b3b2c; }
+.pt-v2-next-dates span { display: block; font-size: .7rem; font-weight: 800; }
+.pt-v2-next-dates small { display: block; font-size: .64rem; font-weight: 700; opacity: .78; }
+.pt-v2-hms-pill {
+  width: 100%; max-width: 148px; padding: 6px 12px; border-radius: 99px; text-align: center;
+  background: linear-gradient(180deg, #0e5940 0%, #073929 100%);
+  border: 1px solid #d9b664; color: #fff;
+  font-size: 1.08rem; font-weight: 900; letter-spacing: .04em; font-variant-numeric: tabular-nums;
+  box-shadow: 0 6px 14px -6px rgb(6 40 30 / 60%);
 }
-.pt-tpl-next-right { display: grid; justify-items: center; align-content: end; gap: 2px; height: 100%; padding-bottom: 10px; color: #0b3b2c; }
-.pt-tpl-next-right strong { font-family: 'Amiri', serif; font-size: clamp(1.45rem, 6.8cqw, 1.95rem); line-height: 1; font-weight: 900; }
-.pt-tpl-next-clock { font-size: clamp(.7rem, 2.9cqw, .82rem); font-weight: 800; color: #0f5132; }
+.pt-v2-hms-labels { display: flex; gap: 16px; font-size: .62rem; font-weight: 800; color: #0b3b2c; opacity: .82; }
 
-.pt-tpl-next-left { display: grid; justify-items: center; align-content: start; gap: 0; height: 100%; padding-top: 6px; }
-.pt-tpl-next-dates { text-align: center; line-height: 1.15; color: #0b3b2c; }
-.pt-tpl-next-dates span { display: block; font-size: clamp(.6rem, 2.35cqw, .7rem); font-weight: 800; }
-.pt-tpl-next-dates small { display: block; font-size: clamp(.54rem, 2.05cqw, .64rem); font-weight: 700; opacity: .78; }
-.pt-tpl-hms-pill {
-  font-size: clamp(.9rem, 4.1cqw, 1.18rem); font-weight: 900; letter-spacing: .04em;
-  color: #fff; font-variant-numeric: tabular-nums; margin-top: 7px; line-height: 1.15;
+/* 2. Dynamic 5-Prayer Cards */
+.pt-v2-five-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.pt-v2-five-card {
+  position: relative; display: grid; justify-items: center; gap: 4px; padding: 10px 4px 9px;
+  border-radius: 16px; border: 1.5px solid #e2c886;
+  background: linear-gradient(180deg, #fffdf4 0%, #f5e6c4 100%);
+  color: #0b3b2c; text-align: center;
+  box-shadow: 0 8px 18px -12px rgb(6 40 30 / 35%), inset 0 1px 0 #fff;
+  transition: transform .2s ease;
 }
-.pt-tpl-hms-labels {
-  display: flex; gap: 14px; font-size: clamp(.52rem, 1.95cqw, .6rem); font-weight: 800; color: #0b3b2c; opacity: .82;
-  margin-top: 6px;
+.pt-v2-five-icon { color: #14533c; display: grid; place-items: center; }
+.pt-v2-five-name { font-size: .72rem; font-weight: 800; line-height: 1.1; }
+.pt-v2-five-card b { font-size: .74rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+.pt-v2-five-card.active {
+  background: linear-gradient(180deg, #0d523c 0%, #063426 100%);
+  border-color: #f5c451; color: #fff; transform: translateY(-2px);
+  box-shadow: 0 12px 22px -10px rgb(6 40 30 / 65%);
 }
-
-/* 2. 5-Prayer Row (times placed cleanly at bottom below drawn names & icons) */
-.pt-tpl-five-row {
-  position: absolute; top: 42.1%; inset-inline: 2%; height: 9.8%; z-index: 3;
-  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px;
-}
-.pt-tpl-five-slot {
-  display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
-  padding-bottom: 5px; color: #0b3b2c; text-align: center;
-}
-.pt-tpl-five-slot b { font-size: clamp(.62rem, 2.5cqw, .74rem); font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.1; }
-.pt-tpl-five-slot.is-center { color: #fef3c7; }
-.pt-tpl-five-slot.is-active {
-  border-radius: 14px; box-shadow: inset 0 0 0 2px #fbbf24;
+.pt-v2-five-card.active .pt-v2-five-icon { color: #fde68a; }
+.pt-v2-five-card.active b { color: #fde68a; }
+.pt-v2-active-dot {
+  position: absolute; bottom: -5px; width: 9px; height: 9px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fef3c7, #d97706);
+  border: 1px solid #fff; box-shadow: 0 2px 6px rgb(0 0 0 / 40%);
 }
 
-/* 3. Dual Middle Row */
-.pt-tpl-mid-row {
-  position: absolute; top: 53.9%; inset-inline: 2%; height: 18.6%; z-index: 3;
-  display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+/* 3. Dual Middle Cards */
+.pt-v2-mid-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pt-v2-mid-card {
+  position: relative; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  padding: 11px 10px; border-radius: 18px;
+  background: linear-gradient(160deg, #0d523d 0%, #063023 58%, #042218 100%);
+  border: 1.5px solid #d9b664; color: #fef3c7; text-align: center;
+  box-shadow: 0 12px 24px -14px rgb(6 40 30 / 55%), inset 0 1px 0 rgb(253 230 138 / 28%);
 }
-.pt-tpl-hijri-slot, .pt-tpl-qibla-slot {
-  position: relative; display: flex; flex-direction: column; align-items: center;
-  padding: 6px 6px; border: 0; background: transparent; color: #fef3c7; text-align: center;
+.pt-v2-qibla-card { cursor: pointer; gap: 6px; }
+.pt-v2-qibla-bg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+.pt-v2-mid-title {
+  position: relative; z-index: 1;
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  font-size: clamp(.63rem, 2.7vw, .74rem); font-weight: 800; color: #fde68a; white-space: nowrap;
 }
-.pt-tpl-qibla-slot { cursor: pointer; justify-content: flex-end; padding-top: 18%; }
-.pt-tpl-hijri-head {
-  font-size: clamp(.6rem, 2.35cqw, .72rem); font-weight: 800; color: #fde68a;
-  padding-inline-start: 16%; margin-bottom: 6px;
+.pt-v2-mid-title-line {
+  width: 100%; padding-bottom: 6px; border-bottom: 1px solid rgb(253 230 138 / 24%);
 }
-.pt-tpl-hijri-cols {
-  flex: 1; width: 100%; display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 4px;
+.pt-v2-hijri-cols {
+  position: relative; z-index: 1;
+  width: 100%; flex: 1; display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 4px; margin-top: 6px;
 }
-.pt-tpl-hijri-col { display: grid; gap: 4px; padding: 2px; }
-.pt-tpl-hijri-col-left { padding-top: 22%; }
-.pt-tpl-hijri-col span { font-size: clamp(.58rem, 2.2cqw, .68rem); font-weight: 800; line-height: 1.25; }
-.pt-tpl-hijri-col small { font-size: clamp(.52rem, 1.95cqw, .62rem); color: #fde68a; font-weight: 700; }
+.pt-v2-hijri-col { display: grid; justify-items: center; align-content: center; gap: 2px; }
+.pt-v2-hijri-left { border-inline-start: 1px solid rgb(253 230 138 / 24%); padding-inline-start: 4px; }
+.pt-v2-date-icon { color: #fde68a; opacity: .92; margin-bottom: 1px; }
+.pt-v2-date-kind { font-size: .62rem; color: #fde68a; font-weight: 800; opacity: .88; line-height: 1.1; }
+.pt-v2-date-day { font-size: 1.18rem; font-weight: 900; line-height: 1.1; color: #fff; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.pt-v2-date-month { font-size: .7rem; font-weight: 800; line-height: 1.2; color: #fef3c7; }
+.pt-v2-date-year { font-size: .62rem; font-weight: 700; line-height: 1.1; color: rgb(253 230 138 / 78%); font-variant-numeric: tabular-nums; }
 
-/* Live Real Qibla Compass inside Middle-Left Card */
-.pt-tpl-live-compass {
-  display: grid; justify-items: center; gap: 4px; width: 100%;
+/* Live Real Qibla Compass inside Middle-Left Card (Luxury Ornate Dial) */
+.pt-v2-live-compass {
+  position: relative; z-index: 1;
+  display: grid; justify-items: center; gap: 5px; width: 100%; margin-top: 2px;
 }
-.pt-tpl-compass-dial {
-  position: relative; width: clamp(78px, 24cqw, 106px); aspect-ratio: 1; border-radius: 50%;
-  background: radial-gradient(circle, #fefdf6 56%, #f3ebd3 100%);
-  border: 2.5px solid #e7c873;
-  box-shadow: 0 8px 20px -6px rgb(0 0 0 / 55%), inset 0 2px 6px rgb(0 0 0 / 12%);
-  display: grid; place-items: center; color: #0b3b2c;
+.pt-v2-compass-dial {
+  position: relative; width: 104px; height: 104px; border-radius: 50%;
+  display: grid; place-items: center;
+  filter: drop-shadow(0 8px 16px rgb(0 0 0 / 50%));
 }
-.pt-tpl-live-compass.is-aligned .pt-tpl-compass-dial {
-  border-color: #22c55e;
-  box-shadow: 0 0 0 4px rgb(34 197 94 / 30%), 0 8px 20px -6px rgb(0 0 0 / 55%);
+.pt-v2-dial-svg {
+  width: 100%; height: 100%; display: block;
 }
-.pt-tpl-dial-n { position: absolute; top: 4px; font-size: .58rem; font-weight: 900; color: #dc2626; }
-.pt-tpl-dial-s { position: absolute; bottom: 4px; font-size: .54rem; font-weight: 900; opacity: .7; }
-.pt-tpl-dial-e { position: absolute; right: 6px; font-size: .54rem; font-weight: 900; opacity: .7; }
-.pt-tpl-dial-w { position: absolute; left: 6px; font-size: .54rem; font-weight: 900; opacity: .7; }
-.pt-tpl-dial-arrow {
-  position: absolute; width: 4px; height: 68%; border-radius: 99px;
-  background: linear-gradient(180deg, #065f46 0%, #065f46 48%, transparent 48%);
+.pt-v2-compass-dial.is-auto-sweep {
+  animation: ptCompassSweep 6s ease-in-out infinite;
 }
-.pt-tpl-dial-kaaba { display: grid; place-items: center; z-index: 1; }
-.pt-tpl-dial-deg { font-size: clamp(.64rem, 2.5cqw, .76rem); font-weight: 900; color: #fef3c7; text-shadow: 0 1px 4px rgb(0 0 0 / 60%); }
+@keyframes ptCompassSweep {
+  0%, 100% { transform: rotate(-10deg); }
+  50% { transform: rotate(10deg); }
+}
+.pt-v2-live-compass.is-aligned .pt-v2-compass-dial {
+  filter: drop-shadow(0 0 10px rgb(34 197 94 / 65%));
+}
+.pt-v2-dial-deg {
+  font-size: .74rem; font-weight: 900; color: #fde68a; line-height: 1.1;
+  letter-spacing: .01em; text-shadow: 0 1px 4px rgb(0 0 0 / 45%);
+}
 
-/* 4. Adhkar Bar (text centered cleanly between "أذكار المسلم" and "1 / 10") */
-.pt-tpl-adhkar-bar {
-  position: absolute; top: 74.3%; inset-inline: 2.8%; height: 9.2%; z-index: 3;
-  display: grid; grid-template-columns: 38px 1fr 38px; align-items: center;
+/* 4. Adhkar Bar */
+.pt-v2-adhkar-card {
+  position: relative; overflow: hidden;
+  display: grid; grid-template-columns: 34px auto 1fr 34px; align-items: center; gap: 6px;
+  padding: 10px 10px; border-radius: 18px;
+  background: linear-gradient(145deg, #fffdf4 0%, #f5e6c4 100%);
+  border: 1.5px solid #d9b664; color: #0b3b2c;
 }
-.pt-tpl-adhkar-btn {
-  height: 100%; border: 0; background: transparent; cursor: pointer;
+.pt-v2-adhkar-dome {
+  position: absolute; inset-inline-end: 14px; bottom: 0;
+  height: 76%; width: auto; max-width: 34%;
+  object-fit: contain; object-position: bottom center;
+  opacity: .12; filter: grayscale(1); pointer-events: none; z-index: 0;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
 }
-.pt-tpl-adhkar-content {
-  padding-inline-start: 28%; padding-inline-end: 6%; text-align: center; color: #0b3b2c;
+.pt-v2-mushaf {
+  position: relative; z-index: 1; width: 58px; height: 58px; flex-shrink: 0; object-fit: contain;
+  filter: drop-shadow(0 4px 8px rgb(120 53 15 / 26%));
 }
-.pt-tpl-adhkar-content p { margin: 0; font-size: clamp(.6rem, 2.25cqw, .7rem); font-weight: 800; line-height: 1.3; }
+.pt-v2-adhkar-nav {
+  position: relative; z-index: 1;
+  width: 32px; height: 32px; border-radius: 50%; border: 1px solid #d9b664;
+  background: #f5d68a; color: #0b3b2c; display: grid; place-items: center; cursor: pointer;
+}
+.pt-v2-adhkar-body { position: relative; z-index: 1; text-align: center; min-width: 0; }
+.pt-v2-adhkar-body strong { display: block; font-size: .74rem; font-weight: 900; }
+.pt-v2-adhkar-body p { margin: 2px 0; font-size: .76rem; font-weight: 700; line-height: 1.4; }
+.pt-v2-adhkar-body small { font-size: .64rem; font-weight: 800; opacity: .75; }
 
-/* 5. Bottom 5 Transparent Action Hitboxes */
-.pt-tpl-bottom-dock {
-  position: absolute; top: 85.4%; inset-inline: 2%; height: 9.8%; z-index: 3;
-  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px;
+/* 5. Bottom 5 Action Buttons */
+.pt-v2-bottom-dock { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
+.pt-v2-dock-btn {
+  display: grid; justify-items: center; gap: 4px; padding: 10px 4px; border-radius: 16px;
+  background: linear-gradient(180deg, #0d523c 0%, #063426 100%);
+  border: 1.5px solid #d9b664; color: #fde68a; cursor: pointer;
+  font-size: .66rem; font-weight: 800;
+  box-shadow: 0 8px 18px -10px rgb(6 40 30 / 60%);
 }
-.pt-tpl-dock-btn {
-  border: 0; background: transparent; cursor: pointer;
+
+/* Centered Blurred-Backdrop Settings Modal */
+.pt-v2-modal-backdrop {
+  position: fixed; inset: 0; z-index: 80;
+  display: grid; place-items: center; padding: 16px;
+  background: rgb(4 28 20 / 56%);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  animation: ptModalFade .18s ease-out;
 }
+@keyframes ptModalFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.pt-v2-modal-card {
+  width: 100%; max-width: 400px; border-radius: 24px; padding: 16px;
+  background: linear-gradient(155deg, #fffdf4 0%, #f6ebd0 100%);
+  border: 1.5px solid #d9b664; color: #0b3b2c;
+  box-shadow: 0 28px 60px -16px rgb(4 24 18 / 65%), inset 0 1px 0 #fff;
+  animation: ptModalPop .2s cubic-bezier(.16, 1, .3, 1);
+}
+:root[data-theme="dark"] .pt-v2-modal-card {
+  background: linear-gradient(155deg, #0b3c2d 0%, #052218 100%);
+  border-color: rgb(217 182 100 / 55%); color: #fef3c7;
+  box-shadow: 0 28px 60px -16px rgb(0 0 0 / 75%), inset 0 1px 0 rgb(253 230 138 / 16%);
+}
+@keyframes ptModalPop {
+  from { opacity: 0; transform: scale(.94) translateY(8px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+.pt-v2-modal-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding-bottom: 10px; margin-bottom: 12px;
+  border-bottom: 1px solid rgb(180 140 60 / 28%);
+}
+.pt-v2-modal-title {
+  display: inline-flex; align-items: center; gap: 7px;
+  font-size: .9rem; font-weight: 900; color: inherit;
+}
+.pt-v2-modal-close {
+  width: 30px; height: 30px; border-radius: 50%;
+  border: 1px solid rgb(180 140 60 / 35%);
+  background: rgb(253 230 138 / 22%); color: inherit;
+  display: grid; place-items: center; cursor: pointer;
+}
+.pt-v2-modal-body { display: grid; gap: 11px; }
+.pt-v2-modal-body .pt-mini-seg button { white-space: nowrap; }
+.pt-settings-row-stack { flex-wrap: wrap; gap: 8px; }
 
 /* 5-Prayer Horizontal Strip */
 .pt-table-card {
