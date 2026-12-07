@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  ArrowRight, Bookmark, Check, Compass, Copy, LoaderCircle, LocateFixed, Pause, Play, RotateCcw, Search, Sparkles,
+  ArrowRight, Bookmark, Check, Compass, LoaderCircle, LocateFixed, Pause, Play, RotateCcw, Search, Sparkles,
 } from 'lucide-react';
 import { api } from '../../api';
 import { PROVINCE_LIST, distanceKm } from '../requests/locations';
@@ -489,7 +489,6 @@ function DocReaderView({
     } catch { return 'naskh'; }
   });
   const activeFont = READER_FONTS.find((f) => f.id === fontId) ?? READER_FONTS[0];
-  const [copied, setCopied] = useState(false);
   const [audioPlaying, setAudioPlaying] = useState(false);
   const [audioLoading, setAudioLoading] = useState(false);
   const [audioTime, setAudioTime] = useState(0);
@@ -699,13 +698,6 @@ function DocReaderView({
     });
   };
 
-  const copyAll = () => {
-    void navigator.clipboard?.writeText(`${doc.title}\n\n${doc.paragraphs.join('\n\n')}`).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    });
-  };
-
   // Placing finger on reading area immediately reveals the dock & pauses motion while held
   const onReaderPointerDown = () => {
     fingerDownRef.current = true;
@@ -873,9 +865,6 @@ function DocReaderView({
       <div className="wsp-zcat-bar">
         <button type="button" className="wsp-zback-btn" onClick={onBack}>
           <ArrowRight size={16} /> {backLabel}
-        </button>
-        <button type="button" className="wsp-ztool-btn" onClick={copyAll}>
-          {copied ? <Check size={15} /> : <Copy size={15} />} {copied ? 'تم' : 'نسخ'}
         </button>
       </div>
 
