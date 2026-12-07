@@ -29,15 +29,21 @@ function PrayerGlyph({ id, size = 20 }: { id: PrayerEntry['id']; size?: number }
   return <Sun size={size} />;
 }
 
-const DAILY_AYAHS = [
-  '﴿إِنَّ الصَّلَاةَ كَانَتْ عَلَى الْمُؤْمِنِينَ كِتَابًا مَّوْقُوتًا﴾',
-  '﴿أَقِمِ الصَّلَاةَ لِدُلُوكِ الشَّمْسِ إِلَىٰ غَسَقِ اللَّيْلِ وَقُرْآنَ الْفَجْرِ﴾',
-  '﴿حَافِظُوا عَلَى الصَّلَوَاتِ وَالصَّلَاةِ الْوُسْطَىٰ وَقُومُوا لِلَّهِ قَانِتِينَ﴾',
-  '﴿وَاسْتَعِينُوا بِالصَّبْرِ وَالصَّلَاةِ ۚ وَإِنَّهَا لَكَبِيرَةٌ إِلَّا عَلَى الْخَاشِعِينَ﴾',
+const DAILY_ADHKAR = [
+  'سبحان الله وبحمده، سبحان الله العظيم',
+  'لا إله إلا الله وحده لا شريك له، له الملك وله الحمد',
+  'أستغفر الله العظيم وأتوب إليه',
+  'اللهم صلّ على محمد وآل محمد',
+  'لا حول ولا قوة إلا بالله العلي العظيم',
+  'الحمد لله رب العالمين حمداً كثيراً طيباً مباركاً فيه',
+  'حسبي الله لا إله إلا هو عليه توكلت وهو رب العرش العظيم',
+  'يا حي يا قيوم برحمتك أستغيث',
+  'رضيت بالله رباً وبالإسلام ديناً وبمحمد نبياً',
   '﴿أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ﴾',
 ];
 
 import prayersCardUrl from '../../assets/worship/prayers.jpg';
+import prayerBgTemplateUrl from '../../assets/worship/prayer-bg-template.jpg';
 
 /**
  * Top Prayer Times Card placed ABOVE the Worship cards:
@@ -132,7 +138,7 @@ export function PrayerTimesScreen({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [gpsBusy, setGpsBusy] = useState(false);
   const [now, setNow] = useState(() => new Date());
-  const [ayahIdx, setAyahIdx] = useState(() => new Date().getDate() % DAILY_AYAHS.length);
+  const [ayahIdx, setAyahIdx] = useState(() => new Date().getDate() % DAILY_ADHKAR.length);
   const [alertBanner, setAlertBanner] = useState('');
   const [isDark, setIsDark] = useState(() =>
     typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark',
@@ -250,269 +256,285 @@ export function PrayerTimesScreen({
   const arcLeft = C * Math.max(0.24, Math.min(0.84, 1 - Math.min(0.82, afterRem / 600)));
 
   return (
-    <section className="pt-screen" dir="rtl" aria-label="أوقات الصلاة">
-      {/* Glassify-style Top Bar */}
-      <header className="pt-screen-bar">
-        <button
-          type="button"
-          className="pt-round-btn"
-          onClick={onBack}
-          aria-label="العودة إلى العبادات"
-        >
-          <ArrowRight size={19} />
-        </button>
+    <section className="pt-screen pt-tpl-screen" dir="rtl" aria-label="أوقات الصلاة">
+      <div className="pt-tpl-stage">
+        <img src={prayerBgTemplateUrl} alt="" aria-hidden="true" className="pt-tpl-bg" />
 
-        <div className="pt-screen-title">
-          <strong>أوقات الصلاة</strong>
-          <small>{loc.label} · {prefs.method === 'jafari' ? 'التوقيت الجعفري' : 'التوقيت العام'}</small>
-        </div>
+        {/* Top Bar Overlay */}
+        <header className="pt-tpl-topbar">
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button
+              type="button"
+              className="pt-tpl-icon-btn"
+              onClick={onBack}
+              aria-label="العودة إلى العبادات"
+              title="رجوع"
+            >
+              <ArrowRight size={17} />
+            </button>
+            <button
+              type="button"
+              className={`pt-tpl-icon-btn${prefs.notifyEnabled ? ' active' : ''}`}
+              onClick={() => void toggleNotifications()}
+              aria-label={prefs.notifyEnabled ? 'إيقاف إشعارات الأذان' : 'تفعيل إشعارات الأذان'}
+              title="إشعارات الأذان"
+            >
+              {prefs.notifyEnabled ? <Bell size={17} /> : <BellOff size={17} />}
+            </button>
+          </div>
 
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <div className="pt-tpl-title">
+            <strong>مواقيت الصلاة</strong>
+            <small>وقرب إلى الله</small>
+          </div>
+
           <button
             type="button"
-            className={`pt-round-btn${prefs.notifyEnabled ? ' active' : ''}`}
-            onClick={() => void toggleNotifications()}
-            aria-label={prefs.notifyEnabled ? 'إيقاف إشعارات الأذان' : 'تفعيل إشعارات الأذان'}
-            title="إشعارات الأذان الذكية"
-          >
-            {prefs.notifyEnabled ? <Bell size={18} /> : <BellOff size={18} />}
-          </button>
-          <button
-            type="button"
-            className={`pt-round-btn${settingsOpen ? ' active' : ''}`}
+            className={`pt-tpl-icon-btn${settingsOpen ? ' active' : ''}`}
             onClick={() => setSettingsOpen((v) => !v)}
             aria-label="إعدادات الموقع وطريقة الحساب"
+            title="الإعدادات"
           >
-            <Settings size={18} />
+            <Settings size={17} />
+          </button>
+        </header>
+
+        {/* Location Pill below Mosque */}
+        <button
+          type="button"
+          className="pt-tpl-loc-pill"
+          onClick={() => setSettingsOpen((v) => !v)}
+        >
+          <MapPin size={13} />
+          <span>{loc.label}</span>
+          <ChevronLeft size={13} />
+        </button>
+
+        {alertBanner && (
+          <div className="pt-tpl-toast" role="status">
+            <Bell size={14} /> {alertBanner}
+          </div>
+        )}
+
+        {/* Settings Modal Overlay */}
+        {settingsOpen && (
+          <div className="pt-tpl-settings-backdrop" onClick={() => setSettingsOpen(false)}>
+            <div className="pt-glass-card pt-settings-box pt-tpl-settings-modal" onClick={(e) => e.stopPropagation()}>
+              <div className="pt-settings-row">
+                <span>المحافظة</span>
+                <div style={{ display: 'flex', gap: 6, flex: 1, justifyContent: 'flex-end' }}>
+                  <select
+                    value={prefs.customLat != null ? '__gps__' : prefs.province}
+                    onChange={(e) => {
+                      if (e.target.value !== '__gps__') {
+                        updatePrefs({ province: e.target.value, customLat: null, customLng: null, customLabel: null });
+                      }
+                    }}
+                    aria-label="اختيار المحافظة"
+                  >
+                    {prefs.customLat != null && <option value="__gps__">موقعي الدقيق (GPS)</option>}
+                    {PROVINCE_LIST.map((p) => (
+                      <option key={p.name} value={p.name}>{p.name}</option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="pt-gps-btn"
+                    onClick={detectGps}
+                    disabled={gpsBusy}
+                  >
+                    <LocateFixed size={14} /> {gpsBusy ? '…' : 'GPS'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="pt-settings-row">
+                <span>الحساب</span>
+                <div className="pt-mini-seg">
+                  {([
+                    { id: 'jafari', label: 'جعفري' },
+                    { id: 'mwl', label: 'عام' },
+                  ] as { id: CalcMethod; label: string }[]).map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      className={prefs.method === m.id ? 'on' : ''}
+                      onClick={() => updatePrefs({ method: m.id })}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="pt-settings-row">
+                <span>صيغة الوقت</span>
+                <div className="pt-mini-seg">
+                  <button type="button" className={!prefs.use24h ? 'on' : ''} onClick={() => updatePrefs({ use24h: false })}>12 ساعة</button>
+                  <button type="button" className={prefs.use24h ? 'on' : ''} onClick={() => updatePrefs({ use24h: true })}>24 ساعة</button>
+                </div>
+              </div>
+
+              <div className="pt-settings-row">
+                <span>تنبيه قبل الأذان</span>
+                <div className="pt-mini-seg">
+                  {([0, 5, 10, 15] as const).map((mins) => (
+                    <button
+                      key={mins}
+                      type="button"
+                      className={(prefs.preAlertMinutes ?? 10) === mins ? 'on' : ''}
+                      onClick={() => updatePrefs({ preAlertMinutes: mins })}
+                    >
+                      {mins === 0 ? 'عند الأذان' : `${mins} د`}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="pt-settings-row">
+                <span>صوت التنبيه</span>
+                <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                  <div className="pt-mini-seg">
+                    <button type="button" className={prefs.adhanSound !== false ? 'on' : ''} onClick={() => updatePrefs({ adhanSound: true })}>مفعّل</button>
+                    <button type="button" className={prefs.adhanSound === false ? 'on' : ''} onClick={() => updatePrefs({ adhanSound: false })}>صامت</button>
+                  </div>
+                  <button
+                    type="button"
+                    className="pt-gps-btn"
+                    onClick={() => {
+                      playAdhanChime();
+                      setAlertBanner('تمت تجربة صوت تنبيه الأذان');
+                      window.setTimeout(() => setAlertBanner(''), 2500);
+                    }}
+                  >
+                    <Volume2 size={14} /> تجربة
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 1. Next Prayer Cream Card Overlay */}
+        <div className="pt-tpl-next-card">
+          <div className="pt-tpl-next-right">
+            <small>الصلاة القادمة</small>
+            <strong>{state.upcoming.label}</strong>
+            <span className="pt-tpl-next-clock" dir="ltr">
+              {formatPrayerClock(state.upcoming.minutesFromMidnight, prefs.use24h)}
+            </span>
+          </div>
+          <div className="pt-tpl-next-left">
+            <div className="pt-tpl-next-dates">
+              <span>{formatGregorianDateArabic(now)}</span>
+              <small>{formatHijriDateArabic(now)}</small>
+            </div>
+            <div className="pt-tpl-hms-pill" dir="ltr">
+              {countdownHMS}
+            </div>
+            <div className="pt-tpl-hms-labels">
+              <span>ساعة</span>
+              <span>دقيقة</span>
+              <span>ثانية</span>
+            </div>
+          </div>
+        </div>
+
+        {/* 2. 5-Prayer Tiles Overlay (over the 5 template boxes) */}
+        <div className="pt-tpl-five-row" role="list" aria-label="جدول الصلوات الخمس">
+          {fivePrayers.map((p, idx) => {
+            const isCenter = idx === 2;
+            const isActive = p.id === nextMain.id;
+            return (
+              <div
+                key={p.id}
+                role="listitem"
+                className={`pt-tpl-five-slot${isCenter ? ' is-center' : ''}${isActive ? ' is-active' : ''}`}
+              >
+                <span>{p.label}</span>
+                <b dir="ltr">{formatPrayerClock(p.minutesFromMidnight, prefs.use24h)}</b>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* 3. Dual Middle Cards Overlay: Hijri/Gregorian (Right) + Qibla Compass (Left) */}
+        <div className="pt-tpl-mid-row">
+          <div className="pt-tpl-hijri-slot">
+            <strong className="pt-tpl-mid-head">التاريخ الهجري والميلادي</strong>
+            <div className="pt-tpl-hijri-cols">
+              <div className="pt-tpl-hijri-col">
+                <span>{formatGregorianDateArabic(now)}</span>
+                <small>الشروق <bdi dir="ltr">{formatPrayerClock(sunriseEntry.minutesFromMidnight, prefs.use24h)}</bdi></small>
+              </div>
+              <div className="pt-tpl-hijri-col">
+                <span>{formatHijriDateArabic(now)}</span>
+                <small>منتصف الليل <bdi dir="ltr">{formatPrayerClock(daily.midnightMinutes, prefs.use24h)}</bdi></small>
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="pt-tpl-qibla-slot"
+            onClick={() => onNavigate?.('qibla')}
+            aria-label="فتح بوصلة اتجاه القبلة"
+          >
+            <strong className="pt-tpl-mid-head">اتجاه القبلة</strong>
+            <div className="pt-tpl-dial-overlay">
+              <span className="pt-tpl-dial-n">N</span>
+              <span className="pt-tpl-dial-e">E</span>
+              <span className="pt-tpl-dial-w">W</span>
+              <span
+                className="pt-tpl-dial-arrow"
+                style={{ transform: `rotate(${qiblaQuick.deg.toFixed(1)}deg)` }}
+                aria-hidden="true"
+              />
+              <span className="pt-tpl-dial-kaaba" aria-hidden="true">🕋</span>
+              <b className="pt-tpl-dial-deg" dir="ltr">{Math.round(qiblaQuick.deg)}°</b>
+            </div>
           </button>
         </div>
-      </header>
 
-      {alertBanner && (
-        <div className="pt-alert-toast" role="status">
-          <Bell size={15} /> {alertBanner}
+        {/* 4. Adhkar Bar Overlay */}
+        <div className="pt-tpl-adhkar-bar">
+          <button
+            type="button"
+            className="pt-tpl-adhkar-btn"
+            onClick={() => setAyahIdx((i) => (i + 1) % DAILY_ADHKAR.length)}
+            aria-label="الذكر التالي"
+          />
+          <div className="pt-tpl-adhkar-content">
+            <strong>أذكار المسلم</strong>
+            <p>{DAILY_ADHKAR[ayahIdx]}</p>
+            <small dir="ltr">{ayahIdx + 1} / {DAILY_ADHKAR.length}</small>
+          </div>
+          <button
+            type="button"
+            className="pt-tpl-adhkar-btn"
+            onClick={() => setAyahIdx((i) => (i - 1 + DAILY_ADHKAR.length) % DAILY_ADHKAR.length)}
+            aria-label="الذكر السابق"
+          />
         </div>
-      )}
 
-      {/* Expandable Location & Calculation Settings Drawer */}
-      {settingsOpen && (
-        <div className="pt-glass-card pt-settings-box">
-          <div className="pt-settings-row">
-            <span>المحافظة</span>
-            <div style={{ display: 'flex', gap: 6, flex: 1, justifyContent: 'flex-end' }}>
-              <select
-                value={prefs.customLat != null ? '__gps__' : prefs.province}
-                onChange={(e) => {
-                  if (e.target.value !== '__gps__') {
-                    updatePrefs({ province: e.target.value, customLat: null, customLng: null, customLabel: null });
-                  }
-                }}
-                aria-label="اختيار المحافظة"
-              >
-                {prefs.customLat != null && <option value="__gps__">موقعي الدقيق (GPS)</option>}
-                {PROVINCE_LIST.map((p) => (
-                  <option key={p.name} value={p.name}>{p.name}</option>
-                ))}
-              </select>
-              <button
-                type="button"
-                className="pt-gps-btn"
-                onClick={detectGps}
-                disabled={gpsBusy}
-              >
-                <LocateFixed size={14} /> {gpsBusy ? '…' : 'GPS'}
-              </button>
-            </div>
-          </div>
-
-          <div className="pt-settings-row">
-            <span>الحساب</span>
-            <div className="pt-mini-seg">
-              {([
-                { id: 'jafari', label: 'جعفري' },
-                { id: 'mwl', label: 'عام' },
-              ] as { id: CalcMethod; label: string }[]).map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  className={prefs.method === m.id ? 'on' : ''}
-                  onClick={() => updatePrefs({ method: m.id })}
-                >
-                  {m.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="pt-settings-row">
-            <span>صيغة الوقت</span>
-            <div className="pt-mini-seg">
-              <button type="button" className={!prefs.use24h ? 'on' : ''} onClick={() => updatePrefs({ use24h: false })}>12 ساعة</button>
-              <button type="button" className={prefs.use24h ? 'on' : ''} onClick={() => updatePrefs({ use24h: true })}>24 ساعة</button>
-            </div>
-          </div>
-
-          <div className="pt-settings-row">
-            <span>تنبيه قبل الأذان</span>
-            <div className="pt-mini-seg">
-              {([0, 5, 10, 15] as const).map((mins) => (
-                <button
-                  key={mins}
-                  type="button"
-                  className={(prefs.preAlertMinutes ?? 10) === mins ? 'on' : ''}
-                  onClick={() => updatePrefs({ preAlertMinutes: mins })}
-                >
-                  {mins === 0 ? 'عند الأذان' : `${mins} د`}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="pt-settings-row">
-            <span>صوت التنبيه</span>
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-              <div className="pt-mini-seg">
-                <button type="button" className={prefs.adhanSound !== false ? 'on' : ''} onClick={() => updatePrefs({ adhanSound: true })}>مفعّل</button>
-                <button type="button" className={prefs.adhanSound === false ? 'on' : ''} onClick={() => updatePrefs({ adhanSound: false })}>صامت</button>
-              </div>
-              <button
-                type="button"
-                className="pt-gps-btn"
-                onClick={() => {
-                  playAdhanChime();
-                  setAlertBanner('تمت تجربة صوت تنبيه الأذان');
-                  window.setTimeout(() => setAlertBanner(''), 2500);
-                }}
-              >
-                <Volume2 size={14} /> تجربة
-              </button>
-            </div>
-          </div>
+        {/* 5. Bottom 5 Action Buttons Overlay */}
+        <div className="pt-tpl-bottom-dock" role="navigation" aria-label="اختصارات العبادات">
+          <button type="button" className="pt-tpl-dock-btn" onClick={onBack}>
+            <span>الأقسام</span>
+          </button>
+          <button type="button" className="pt-tpl-dock-btn" onClick={() => onNavigate?.('quran')}>
+            <span>القرآن</span>
+          </button>
+          <button type="button" className="pt-tpl-dock-btn" onClick={() => onNavigate?.('amal')}>
+            <span>الأعمال</span>
+          </button>
+          <button type="button" className="pt-tpl-dock-btn" onClick={() => onNavigate?.('duas')}>
+            <span>الأذكار</span>
+          </button>
+          <button type="button" className="pt-tpl-dock-btn" onClick={toggleTheme}>
+            <span>{isDark ? 'النهاري' : 'الليلي'}</span>
+          </button>
         </div>
-      )}
-
-      {/* 0. Mosque & Crescent Islamic Arch Banner */}
-      <div className="pt-hero-banner">
-        <img src={prayersCardUrl} alt="" aria-hidden="true" className="pt-hero-img" />
-        <div className="pt-hero-scrim" />
-        <div className="pt-hero-top">
-          <span className="pt-hero-loc"><MapPin size={13} /> {loc.label}</span>
-          <span className="pt-hero-hijri">{formatHijriDateArabic(now)}</span>
-        </div>
-        <div className="pt-hero-bottom">
-          <div>
-            <small className="pt-hero-label">الصلاة القادمة</small>
-            <strong className="pt-hero-callig">{state.upcoming.calligraphy}</strong>
-          </div>
-          <div className="pt-hero-countdown" dir="ltr">
-            <strong>{countdownHMS}</strong>
-            <small dir="rtl">{formatRemainingArabic(state.remainingMinutes)}</small>
-          </div>
-        </div>
-        <div className="pt-progress-track" aria-hidden="true">
-          <div className="pt-progress-fill" style={{ width: `${Math.round(state.progress * 100)}%` }} />
-        </div>
-      </div>
-
-      {/* 1. 5-Prayer Interactive Tiles */}
-      <div className="pt-glass-card pt-tiles-card" role="list" aria-label="جدول الصلوات الخمس">
-        {fivePrayers.map((p) => {
-          const isActive = p.id === nextMain.id;
-          return (
-            <div key={p.id} role="listitem" className={`pt-prayer-tile${isActive ? ' active' : ''}`}>
-              <span className="pt-tile-glyph"><PrayerGlyph id={p.id} size={18} /></span>
-              <span className="pt-tile-name">{p.label}</span>
-              <b dir="ltr">{formatPrayerClock(p.minutesFromMidnight, prefs.use24h)}</b>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* 2. Imsak · Sunrise · Islamic Midnight Strip */}
-      <div className="pt-glass-card pt-banner-outer pt-three-cols">
-        <div className="pt-banner-pill">
-          <span>الإمساك</span>
-          <strong dir="ltr">{formatPrayerClock(daily.imsakMinutes, prefs.use24h)}</strong>
-        </div>
-        <div className="pt-banner-pill">
-          <span>الشروق</span>
-          <strong dir="ltr">{formatPrayerClock(sunriseEntry.minutesFromMidnight, prefs.use24h)}</strong>
-        </div>
-        <div className="pt-banner-pill">
-          <span>منتصف الليل</span>
-          <strong dir="ltr">{formatPrayerClock(daily.midnightMinutes, prefs.use24h)}</strong>
-        </div>
-      </div>
-
-      {/* 3. Side-by-Side Feature Cards: Mini Qibla Compass & Hijri/Gregorian Calendar */}
-      <div className="pt-feature-grid">
-        <button
-          type="button"
-          className="pt-glass-card pt-feature-card pt-qibla-mini-card"
-          onClick={() => onNavigate?.('qibla')}
-        >
-          <div className="pt-mini-compass" aria-hidden="true">
-            <span className="pt-mini-dial" />
-            <span className="pt-mini-needle" style={{ transform: `rotate(${qiblaQuick.deg.toFixed(1)}deg)` }} />
-            <span className="pt-mini-dot" />
-          </div>
-          <div className="pt-feature-meta">
-            <strong>اتجاه القبلة</strong>
-            <small><bdi>{Math.round(qiblaQuick.deg)}°</bdi> · {qiblaQuick.dir}</small>
-          </div>
-        </button>
-
-        <div className="pt-glass-card pt-feature-card pt-calendar-card">
-          <span className="pt-cal-badge" aria-hidden="true">
-            <CalendarDays size={20} />
-          </span>
-          <div className="pt-feature-meta">
-            <strong>{formatHijriDateArabic(now)}</strong>
-            <small>{formatGregorianDateArabic(now)}</small>
-            {now.getDay() === 5 && <em className="pt-friday-tag">جمعة مباركة</em>}
-          </div>
-        </div>
-      </div>
-
-      {/* 4. Daily Ayah Rotating Strip */}
-      <div className="pt-glass-card pt-ayah-bar">
-        <button
-          type="button"
-          className="pt-ayah-nav"
-          onClick={() => setAyahIdx((i) => (i - 1 + DAILY_AYAHS.length) % DAILY_AYAHS.length)}
-          aria-label="الآية السابقة"
-        >
-          <ChevronRight size={16} />
-        </button>
-        <p className="pt-ayah-text">{DAILY_AYAHS[ayahIdx]}</p>
-        <button
-          type="button"
-          className="pt-ayah-nav"
-          onClick={() => setAyahIdx((i) => (i + 1) % DAILY_AYAHS.length)}
-          aria-label="الآية التالية"
-        >
-          <ChevronLeft size={16} />
-        </button>
-      </div>
-
-      {/* 5. Bottom Quick Worship Dock */}
-      <div className="pt-quick-dock" role="navigation" aria-label="اختصارات العبادات">
-        <button type="button" className="pt-dock-pill" onClick={() => onNavigate?.('quran')}>
-          <BookOpen size={18} />
-          <span>القرآن</span>
-        </button>
-        <button type="button" className="pt-dock-pill" onClick={() => onNavigate?.('duas')}>
-          <Sparkles size={18} />
-          <span>الأدعية</span>
-        </button>
-        <button type="button" className="pt-dock-pill" onClick={() => onNavigate?.('istikhara')}>
-          <Compass size={18} />
-          <span>الاستخارة</span>
-        </button>
-        <button type="button" className="pt-dock-pill" onClick={toggleTheme}>
-          {isDark ? <Sun size={18} /> : <Moon size={18} />}
-          <span>{isDark ? 'النهاري' : 'الليلي'}</span>
-        </button>
       </div>
     </section>
   );
