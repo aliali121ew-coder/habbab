@@ -195,13 +195,44 @@ const AUDIO_STREAMS: Record<string, { primary: string; fallback?: string }> = {
   },
   'sabah-kazimi': { primary: 'https://shiavoice.com/stream-ueumf' },
   warith: { primary: 'https://shiavoice.com/stream-iMtpL' },
+  'warith-shubbar': { primary: 'https://imamali.net/files/20/12/21/qogt2n.mp3' },
+  'warith-qanbar': { primary: 'https://imamali.net/files/20/05/15/qe2ke8.mp3' },
   'warith-bazzuni': { primary: 'https://shiavoice.com/stream-1qV79d' },
   'zyarat-zahra-famous': { primary: 'https://shiavoice.com/stream-MLMTPR' },
+  'zyarat-zahra-shubbar': { primary: 'https://imamali.net/files/21/06/20/qxzyum.mp3' },
+  'zyarat-zahra-kazim': { primary: 'https://imamali.net/files/21/06/20/r18j4o.mp3' },
   'zyarat-zaynab': { primary: 'https://shiavoice.com/stream-5s3ZyK' },
+  'zyarat-zaynab-shubbar': { primary: 'https://imamali.net/files/21/06/25/qxa5m4.mp3' },
+  'zyarat-zaynab-yusuf': { primary: 'https://imamali.net/files/21/06/25/r5lb7k.mp3' },
   'zyarat-umm-banin': { primary: 'https://shiavoice.com/stream-GiuKZ1' },
+  'zyarat-umm-banin-shubbar': { primary: 'https://imamali.net/files/21/06/25/qxa4ex.mp3' },
+  'zyarat-umm-banin-hilal': { primary: 'https://imamali.net/files/21/06/25/qzoyx6.mp3' },
   abbas: { primary: 'https://shiavoice.com/stream-4gOpk' },
+  'abbas-shubbar': { primary: 'https://imamali.net/files/21/06/25/qvm7z9.mp3' },
+
+  // زيارات المعصومين والعامة (الشيخ شبّر معلة والعتبة العلوية المقدسة)
+  'zyarat-nabi-buad': { primary: 'https://imamali.net/files/21/06/20/r4pmoh.mp3' },
+  'amin-allah-shubbar': { primary: 'https://imamali.net/files/20/05/15/qhlh5p.mp3' },
+  'zyarat-arbaeen-shubbar': { primary: 'https://imamali.net/files/21/09/03/r1rxoh.mp3' },
+  'zyarat-arbaeen-qanbar': { primary: 'https://imamali.net/files/21/09/03/r26yxj.mp3' },
+  'zyarat-sajjad': { primary: 'https://imamali.net/files/21/06/21/qvmzqp.mp3' },
+  'zyarat-baqir': { primary: 'https://imamali.net/files/21/06/21/qvlvff.mp3' },
+  'zyarat-sadiq': { primary: 'https://imamali.net/files/21/06/21/qxyvpk.mp3' },
+  'zyarat-kadhim-shubbar': { primary: 'https://imamali.net/files/21/06/21/qwgfbe.mp3' },
+  'zyarat-kadhim-khayyat': { primary: 'https://imamali.net/files/21/06/21/qwhhtv.mp3' },
+  'zyarat-kadhim-kazim': { primary: 'https://imamali.net/files/21/06/21/r16edo.mp3' },
+  'zyarat-ridha-mutlaqa': { primary: 'https://imamali.net/files/21/06/21/r2bwqn.mp3' },
+  'zyarat-jawad': { primary: 'https://imamali.net/files/21/06/21/qw1mrl.mp3' },
+  'zyarat-hadi': { primary: 'https://imamali.net/files/21/06/21/qw2v81.mp3' },
+  'zyarat-askari': { primary: 'https://imamali.net/files/21/06/22/r3z8ev.mp3' },
+  'zyarat-baqi-shubbar': { primary: 'https://imamali.net/files/21/06/25/r25oyz.mp3' },
+  'zyarat-baqi-halwaji': { primary: 'https://imamali.net/files/21/06/25/qzv2z5.mp3' },
+  'zyarat-jamiah-kabirah-shubbar': { primary: 'https://imamali.net/files/20/12/20/qt7psg.mp3' },
+  'zyarat-jamiah-kabirah-hakim': { primary: 'https://imamali.net/files/20/07/23/qndjst.mp3' },
 
   // زيارات الإمام المهدي (عج)
+  'mahdi-al-yasin-shubbar': { primary: 'https://imamali.net/files/20/05/15/qhuiff.mp3' },
+  'mahdi-al-yasin-juburi': { primary: 'https://imamali.net/files/21/06/22/r1zkdy.mp3' },
   'mahdi-al-yasin': { primary: 'https://shiavoice.com/stream-5fzrw' },
   'al-yasin': { primary: 'https://shiavoice.com/stream-5fzrw' },
   'mahdi-friday': { primary: 'https://shiavoice.com/stream-zwvzm' },
@@ -332,6 +363,7 @@ worship.get('/audio/:key', async (c) => {
 
   const reqHeaders = new Headers();
   reqHeaders.set('user-agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36');
+  reqHeaders.set('accept', '*/*');
   const range = c.req.header('range');
   if (range) reqHeaders.set('range', range);
 

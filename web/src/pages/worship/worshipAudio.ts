@@ -64,28 +64,62 @@ export const WORSHIP_AUDIO: Record<string, WorshipAudioTrack | WorshipAudioTrack
   ],
   warith: [
     {
+      reciter: 'الشيخ شبّر معلة',
+      url: '/api/worship/audio/warith-shubbar',
+    },
+    {
       reciter: 'القارئ الحاج علي الكعبي',
       url: '/api/worship/audio/warith',
+    },
+    {
+      reciter: 'عبد الحي آل قنبر',
+      url: '/api/worship/audio/warith-qanbar',
     },
     {
       reciter: 'حيدر محسن البزوني',
       url: '/api/worship/audio/warith-bazzuni',
     },
   ],
-  abbas: {
-    reciter: 'القارئ الحاج علي الكعبي',
-    url: '/api/worship/audio/abbas',
-  },
+  abbas: [
+    {
+      reciter: 'الشيخ شبّر معلة',
+      url: '/api/worship/audio/abbas-shubbar',
+    },
+    {
+      reciter: 'القارئ الحاج علي الكعبي',
+      url: '/api/worship/audio/abbas',
+    },
+  ],
 
   // ── زيارات الإمام المهدي (عج) ──
-  'mahdi-al-yasin': {
-    reciter: 'الحاج ميثم كاظم',
-    url: '/api/worship/audio/mahdi-al-yasin',
-  },
-  'al-yasin': {
-    reciter: 'الحاج ميثم كاظم',
-    url: '/api/worship/audio/al-yasin',
-  },
+  'mahdi-al-yasin': [
+    {
+      reciter: 'الشيخ شبّر معلة',
+      url: '/api/worship/audio/mahdi-al-yasin-shubbar',
+    },
+    {
+      reciter: 'الحاج ميثم كاظم',
+      url: '/api/worship/audio/mahdi-al-yasin',
+    },
+    {
+      reciter: 'قاسم الجبوري',
+      url: '/api/worship/audio/mahdi-al-yasin-juburi',
+    },
+  ],
+  'al-yasin': [
+    {
+      reciter: 'الشيخ شبّر معلة',
+      url: '/api/worship/audio/mahdi-al-yasin-shubbar',
+    },
+    {
+      reciter: 'الحاج ميثم كاظم',
+      url: '/api/worship/audio/al-yasin',
+    },
+    {
+      reciter: 'قاسم الجبوري',
+      url: '/api/worship/audio/mahdi-al-yasin-juburi',
+    },
+  ],
   'mahdi-friday': {
     reciter: 'الشيخ موسى الأسدي',
     url: '/api/worship/audio/mahdi-friday',
@@ -241,9 +275,49 @@ export const WORSHIP_AUDIO: Record<string, WorshipAudioTrack | WorshipAudioTrack
   'zyarat-wed': { reciter: 'تلاوة صوتية', url: '/api/worship/audio/zyarat-wed' },
   'zyarat-thu': { reciter: 'تلاوة صوتية', url: '/api/worship/audio/zyarat-thu' },
   'zyarat-fri': { reciter: 'تلاوة صوتية', url: '/api/worship/audio/zyarat-fri' },
-  'zyarat-zahra-famous': { reciter: 'حيدر محسن البزوني', url: '/api/worship/audio/zyarat-zahra-famous' },
-  'zyarat-zaynab': { reciter: 'حيدر محسن البزوني', url: '/api/worship/audio/zyarat-zaynab' },
-  'zyarat-umm-banin': { reciter: 'حيدر محسن البزوني', url: '/api/worship/audio/zyarat-umm-banin' },
+  'zyarat-zahra-famous': [
+    { reciter: 'الشيخ شبّر معلة', url: '/api/worship/audio/zyarat-zahra-shubbar' },
+    { reciter: 'حيدر محسن البزوني', url: '/api/worship/audio/zyarat-zahra-famous' },
+    { reciter: 'ميثم كاظم', url: '/api/worship/audio/zyarat-zahra-kazim' },
+  ],
+  'zyarat-zaynab': [
+    { reciter: 'الشيخ شبّر معلة', url: '/api/worship/audio/zyarat-zaynab-shubbar' },
+    { reciter: 'حيدر محسن البزوني', url: '/api/worship/audio/zyarat-zaynab' },
+    { reciter: 'علي يوسف', url: '/api/worship/audio/zyarat-zaynab-yusuf' },
+  ],
+  'zyarat-umm-banin': [
+    { reciter: 'الشيخ شبّر معلة', url: '/api/worship/audio/zyarat-umm-banin-shubbar' },
+    { reciter: 'حيدر محسن البزوني', url: '/api/worship/audio/zyarat-umm-banin' },
+    { reciter: 'علي هلال', url: '/api/worship/audio/zyarat-umm-banin-hilal' },
+  ],
+
+  // ── زيارات المعصومين والعامة (الشيخ شبّر معلة) ──
+  'zyarat-nabi-buad': { reciter: 'الشيخ شبّر معلة', url: '/api/worship/audio/zyarat-nabi-buad' },
+  'amin-allah': { reciter: 'الشيخ شبّر معلة', url: '/api/worship/audio/amin-allah-shubbar' },
+  'zyarat-arbaeen': [
+    { reciter: 'الشيخ شبّر معلة', url: '/api/worship/audio/zyarat-arbaeen-shubbar' },
+    { reciter: 'الشيخ عبد الحي آل قمبر', url: '/api/worship/audio/zyarat-arbaeen-qanbar' },
+  ],
+  'zyarat-sajjad': { reciter: 'الشيخ شبّر معلة', url: '/api/worship/audio/zyarat-sajjad' },
+  'zyarat-baqir': { reciter: 'الشيخ شبّر معلة', url: '/api/worship/audio/zyarat-baqir' },
+  'zyarat-sadiq': { reciter: 'الشيخ شبّر معلة', url: '/api/worship/audio/zyarat-sadiq' },
+  'zyarat-kadhim': [
+    { reciter: 'الشيخ شبّر معلة', url: '/api/worship/audio/zyarat-kadhim-shubbar' },
+    { reciter: 'ميرزا محمّد الخيّاط', url: '/api/worship/audio/zyarat-kadhim-khayyat' },
+    { reciter: 'ميثم كاظم', url: '/api/worship/audio/zyarat-kadhim-kazim' },
+  ],
+  'zyarat-ridha-mutlaqa': { reciter: 'الشيخ شبّر معلة', url: '/api/worship/audio/zyarat-ridha-mutlaqa' },
+  'zyarat-jawad': { reciter: 'الشيخ شبّر معلة', url: '/api/worship/audio/zyarat-jawad' },
+  'zyarat-hadi': { reciter: 'الشيخ شبّر معلة', url: '/api/worship/audio/zyarat-hadi' },
+  'zyarat-askari': { reciter: 'الشيخ شبّر معلة', url: '/api/worship/audio/zyarat-askari' },
+  'zyarat-baqi': [
+    { reciter: 'الشيخ شبّر معلة', url: '/api/worship/audio/zyarat-baqi-shubbar' },
+    { reciter: 'أباذر الحلواجي', url: '/api/worship/audio/zyarat-baqi-halwaji' },
+  ],
+  'zyarat-jamiah-kabirah': [
+    { reciter: 'الشيخ شبّر معلة', url: '/api/worship/audio/zyarat-jamiah-kabirah-shubbar' },
+    { reciter: 'حسين الحكيم', url: '/api/worship/audio/zyarat-jamiah-kabirah-hakim' },
+  ],
 
   // ── أدعية المعصومين الإضافية (صوت الشيعة) ──
   'masum-zahra-shifa': [
