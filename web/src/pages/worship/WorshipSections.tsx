@@ -552,14 +552,8 @@ function DocReaderView({
       a.removeAttribute('src');
       a.load();
     }
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
     return () => {
       clearHideTimer();
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
     };
   }, [doc.id]);
 
@@ -635,58 +629,6 @@ function DocReaderView({
     }
   }, [autoScroll]);
 
-  // Fallback TTS only when a document has no MP3 track
-  useEffect(() => {
-    if (track || !audioPlaying) {
-      setSpokenIdx(null);
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
-      return;
-    }
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-      setAudioPlaying(false);
-      return;
-    }
-
-    let cancelled = false;
-    const synth = window.speechSynthesis;
-    synth.cancel();
-
-    const speakFrom = (index: number) => {
-      if (cancelled || index >= doc.paragraphs.length) {
-        if (!cancelled) {
-          setAudioPlaying(false);
-          setSpokenIdx(null);
-        }
-        return;
-      }
-      const raw = doc.paragraphs[index];
-      const text = raw.replace(/[﴿﴾()\[\]]/g, '').trim();
-      if (!text) {
-        speakFrom(index + 1);
-        return;
-      }
-      setSpokenIdx(index);
-      const utt = new SpeechSynthesisUtterance(text);
-      utt.lang = 'ar-SA';
-      utt.rate = 0.92;
-      utt.onend = () => {
-        if (!cancelled) speakFrom(index + 1);
-      };
-      utt.onerror = () => {
-        if (!cancelled) setAudioPlaying(false);
-      };
-      synth.speak(utt);
-    };
-
-    speakFrom(0);
-    return () => {
-      cancelled = true;
-      synth.cancel();
-    };
-  }, [audioPlaying, doc, track]);
-
   // Smooth auto-scroll down at selected speed (pauses while user holds finger on screen)
   useEffect(() => {
     if (!autoScroll) return;
@@ -719,7 +661,8 @@ function DocReaderView({
 
   const togglePlayAudio = () => {
     if (!track) {
-      setAudioPlaying((v) => !v);
+      setAudioPlaying(false);
+      setDockPanel((p) => (p === 'audio' ? null : 'audio'));
       return;
     }
     const a = audioRef.current;
@@ -1003,6 +946,14 @@ function DocReaderView({
         onTouchStart={onDockPointerDown}
         onTouchEnd={onDockPointerUp}
       >
+        {dockPanel === 'audio' && !track && (
+          <div className="wsp-dock-popover" role="status" aria-live="polite">
+            <div className="wsp-dock-pop-head" style={{ justifyContent: 'center', marginBottom: 0 }}>
+              <span>الصوت غير متاح حالياً لهذا الدعاء أو الزيارة</span>
+            </div>
+          </div>
+        )}
+
         {dockPanel === 'audio' && track && (
           <div className="wsp-dock-popover" role="region" aria-label="مشغل القراءة الصوتية">
             <div className="wsp-dock-pop-head">
