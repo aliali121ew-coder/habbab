@@ -13,6 +13,7 @@ import { ASHURA_ZIYARAT } from './ashuraZiyarat';
 import { DAYS_ZIYARAT } from './daysZiyarat';
 import { MASUMIN_ZIYARAT_DOCS, MASUMIN_ZIYARAT_GROUPS, type MasumZiyaratGroup } from './masuminZiyarat';
 import { GENERAL_ZIYARAT, GENERAL_ZIYARAT_EXTRA } from './generalZiyarat';
+import { SAHIFA_DUAS } from './sahifaDuas';
 import { DAILY_DUAS } from './dailyDuas';
 import { FAMOUS_DUAS_EXTRA } from './famousDuas';
 import { MASUM_CATEGORIES, MASUMIN_GROUPS, type MasumCategoryMeta, type MasumGroup } from './masuminDuas';
@@ -302,7 +303,7 @@ const DUAS_CARDS: ZiyaratCategoryCard[] = [
   { id: 'taqibat', title: 'تعقيبات الصلوات', subtitle: 'أذكار بعد الفرائض', tone: 'emerald', icon: PrayerMatIcon },
   { id: 'munajat', title: 'المناجاة', subtitle: 'المناجاة الخمس عشرة', tone: 'teal', icon: MahdiStarIcon },
   { id: 'masumin', title: 'أدعية المعصومين', subtitle: 'أدعية الأئمة (ع)', tone: 'crimson', icon: ShrineDomeIcon },
-  { id: 'needs', title: 'الحوائج والأحراز', subtitle: 'تفريج الهمّ والحفظ', tone: 'blue', icon: RaisedHandsIcon },
+  { id: 'sahifa', title: 'الصحيفة السجادية', subtitle: 'أدعية الإمام السجاد (ع)', tone: 'blue', icon: ScrollBookIcon },
 ];
 
 const DUA_CATEGORY_DOCS: Partial<Record<string, WorshipDoc[]>> = {
@@ -310,7 +311,7 @@ const DUA_CATEGORY_DOCS: Partial<Record<string, WorshipDoc[]>> = {
   days: DAILY_DUAS,
   taqibat: TAQIBAT_DOCS,
   munajat: MUNAJAT_15,
-  needs: DUAS.filter((d) => d.id === 'hajah'),
+  sahifa: SAHIFA_DUAS,
 };
 
 function normalizeSearchAr(s: string): string {
@@ -1239,7 +1240,7 @@ export function ReaderSection({ kind }: { kind: 'duas' | 'ziyarat' }) {
 
   const allDuaDocs = useMemo(() => {
     const map = new Map<string, WorshipDoc>();
-    for (const d of [...DUAS, ...DAILY_DUAS, ...TAQIBAT_DOCS, ...MUNAJAT_15, ...FAMOUS_DUAS_EXTRA, ...MASUMIN_EXTRA_DUAS]) {
+    for (const d of [...DUAS, ...DAILY_DUAS, ...TAQIBAT_DOCS, ...MUNAJAT_15, ...SAHIFA_DUAS, ...FAMOUS_DUAS_EXTRA, ...MASUMIN_EXTRA_DUAS]) {
       if (!map.has(d.id)) map.set(d.id, d);
     }
     return [...map.values()];
