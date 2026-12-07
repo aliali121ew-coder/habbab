@@ -242,6 +242,8 @@ export const WORSHIP_AUDIO: Record<string, WorshipAudioTrack | WorshipAudioTrack
   'zyarat-thu': { reciter: 'تلاوة صوتية', url: '/api/worship/audio/zyarat-thu' },
   'zyarat-fri': { reciter: 'تلاوة صوتية', url: '/api/worship/audio/zyarat-fri' },
   'zyarat-zahra-famous': { reciter: 'حيدر محسن البزوني', url: '/api/worship/audio/zyarat-zahra-famous' },
+  'zyarat-zaynab': { reciter: 'حيدر محسن البزوني', url: '/api/worship/audio/zyarat-zaynab' },
+  'zyarat-umm-banin': { reciter: 'حيدر محسن البزوني', url: '/api/worship/audio/zyarat-umm-banin' },
 
   // ── أدعية المعصومين الإضافية (صوت الشيعة) ──
   'masum-zahra-shifa': [

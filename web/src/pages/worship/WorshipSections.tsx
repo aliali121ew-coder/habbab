@@ -12,6 +12,7 @@ import { MAHDI_ZIYARAT } from './mahdiZiyarat';
 import { ASHURA_ZIYARAT } from './ashuraZiyarat';
 import { DAYS_ZIYARAT } from './daysZiyarat';
 import { MASUMIN_ZIYARAT_DOCS, MASUMIN_ZIYARAT_GROUPS, type MasumZiyaratGroup } from './masuminZiyarat';
+import { GENERAL_ZIYARAT, GENERAL_ZIYARAT_EXTRA } from './generalZiyarat';
 import { DAILY_DUAS } from './dailyDuas';
 import { FAMOUS_DUAS_EXTRA } from './famousDuas';
 import { MASUM_CATEGORIES, MASUMIN_GROUPS, type MasumCategoryMeta, type MasumGroup } from './masuminDuas';
@@ -250,6 +251,7 @@ const ZIYARAT_CATEGORY_DOCS: Partial<Record<string, WorshipDoc[]>> = {
   ashura: ASHURA_ZIYARAT,
   days: DAYS_ZIYARAT,
   mahdi: MAHDI_ZIYARAT,
+  general: GENERAL_ZIYARAT,
 };
 
 function OpenBookDuaIcon({ size = 26 }: { size?: number }) {
@@ -1229,7 +1231,7 @@ export function ReaderSection({ kind }: { kind: 'duas' | 'ziyarat' }) {
 
   const allZiyaratDocs = useMemo(() => {
     const map = new Map<string, WorshipDoc>();
-    for (const d of [...MASUMIN_ZIYARAT_DOCS, ...ASHURA_ZIYARAT, ...DAYS_ZIYARAT, ...MAHDI_ZIYARAT, ...ZIYARAT]) {
+    for (const d of [...MASUMIN_ZIYARAT_DOCS, ...GENERAL_ZIYARAT_EXTRA, ...ASHURA_ZIYARAT, ...DAYS_ZIYARAT, ...MAHDI_ZIYARAT, ...ZIYARAT]) {
       if (!map.has(d.id)) map.set(d.id, d);
     }
     return [...map.values()];
