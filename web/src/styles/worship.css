@@ -863,16 +863,6 @@
 }
 .wsp-qibla-stat small { font-size: .74rem; font-weight: 700; color: var(--ink-3); }
 .wsp-qibla-stat strong { font-size: .86rem; font-weight: 800; color: var(--ink); }
-.wsp-qibla-cal-box {
-  display: grid; gap: 8px; padding: 12px 14px; border-radius: 14px; text-align: start;
-  border: 1px solid color-mix(in srgb, var(--bar-active) 22%, var(--line));
-  background: color-mix(in srgb, var(--bar-active) 6%, var(--surface-2));
-  font-size: .82rem; color: var(--ink-2);
-}
-.wsp-qibla-cal-box p { margin: 0; line-height: 1.6; }
-.wsp-qibla-cal-toggle {
-  display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--ink); cursor: pointer;
-}
 .wsp-qibla-warn {
   padding: 6px 14px; border-radius: 12px; font-size: .78rem; font-weight: 700;
   background: color-mix(in srgb, #f59e0b 14%, var(--surface));

@@ -1986,10 +1986,12 @@ export function QiblaSection() {
     return { lat: babil.lat, lng: babil.lng, label: 'بابل' };
   });
   const [heading, setHeading] = useState<number | null>(null);
-  const [sensorOn, setSensorOn] = useState(false);
+  const [sensorOn, setSensorOn] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) return false;
+    const DevOri = DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> };
+    return typeof DevOri?.requestPermission !== 'function';
+  });
   const [sensorQuality, setSensorQuality] = useState<'none' | 'absolute' | 'relative'>('none');
-  const [useDeclination, setUseDeclination] = useState(true);
-  const [showCalibrate, setShowCalibrate] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
 
@@ -1999,7 +2001,7 @@ export function QiblaSection() {
   const hasAbsoluteRef = useRef<boolean>(false);
 
   const qibla = calcQiblaBearing(coords.lat, coords.lng);
-  const declination = useDeclination ? estimateDeclinationDeg(coords.lat, coords.lng) : 0;
+  const declination = estimateDeclinationDeg(coords.lat, coords.lng);
   const distKm = Math.round(distanceKm(coords.lat, coords.lng, KAABA.lat, KAABA.lng));
   const diff = heading !== null ? ((qibla - heading + 540) % 360) - 180 : null;
   const aligned = diff !== null && Math.abs(diff) <= 3.5;
@@ -2153,33 +2155,8 @@ export function QiblaSection() {
           <button type="button" className="wsp-btn primary" onClick={() => void enableCompass()}>
             <Compass size={15} /> {sensorOn ? 'إيقاف البوصلة' : 'تشغيل البوصلة الحية'}
           </button>
-          <button
-            type="button"
-            className="wsp-btn"
-            onClick={() => setShowCalibrate((v) => !v)}
-            aria-expanded={showCalibrate}
-          >
-            معايرة ∞
-          </button>
         </div>
       </div>
-
-      {showCalibrate && (
-        <div className="wsp-qibla-cal-box">
-          <strong>معايرة ودقة البوصلة:</strong>
-          <p>
-            لأعلى دقة، أبعد الهاتف عن الأجسام المعدنية والمغناطيسية وحرّكه في الهواء بشكل علامة اللانهاية (∞) 3 مرات.
-          </p>
-          <label className="wsp-qibla-cal-toggle">
-            <input
-              type="checkbox"
-              checked={useDeclination}
-              onChange={(e) => setUseDeclination(e.target.checked)}
-            />
-            <span>تصحيح الانحراف المغناطيسي تلقائياً ({estimateDeclinationDeg(coords.lat, coords.lng).toFixed(1)}° شرقاً)</span>
-          </label>
-        </div>
-      )}
 
       <div className="wsp-qibla">
         {aligned ? (
