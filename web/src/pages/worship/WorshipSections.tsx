@@ -12,7 +12,7 @@ import { MAHDI_ZIYARAT } from './mahdiZiyarat';
 import { ASHURA_ZIYARAT } from './ashuraZiyarat';
 import { DAYS_ZIYARAT } from './daysZiyarat';
 import { MASUMIN_ZIYARAT_DOCS, MASUMIN_ZIYARAT_GROUPS, type MasumZiyaratGroup } from './masuminZiyarat';
-import { GENERAL_ZIYARAT, GENERAL_ZIYARAT_EXTRA } from './generalZiyarat';
+import { GENERAL_ZIYARAT, GENERAL_ZIYARAT_EXTRA, GRAVES_ZIYARAT } from './generalZiyarat';
 import { SAHIFA_DUAS } from './sahifaDuas';
 import { DAILY_DUAS } from './dailyDuas';
 import { FAMOUS_DUAS_EXTRA } from './famousDuas';
@@ -252,6 +252,7 @@ const ZIYARAT_CATEGORY_DOCS: Partial<Record<string, WorshipDoc[]>> = {
   ashura: ASHURA_ZIYARAT,
   days: DAYS_ZIYARAT,
   mahdi: MAHDI_ZIYARAT,
+  graves: GRAVES_ZIYARAT,
   general: GENERAL_ZIYARAT,
 };
 
