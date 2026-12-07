@@ -62,10 +62,16 @@ export const WORSHIP_AUDIO: Record<string, WorshipAudioTrack | WorshipAudioTrack
       url: '/api/worship/audio/sabah-kazimi',
     },
   ],
-  warith: {
-    reciter: 'القارئ الحاج علي الكعبي',
-    url: '/api/worship/audio/warith',
-  },
+  warith: [
+    {
+      reciter: 'القارئ الحاج علي الكعبي',
+      url: '/api/worship/audio/warith',
+    },
+    {
+      reciter: 'حيدر محسن البزوني',
+      url: '/api/worship/audio/warith-bazzuni',
+    },
+  ],
   abbas: {
     reciter: 'القارئ الحاج علي الكعبي',
     url: '/api/worship/audio/abbas',
@@ -235,6 +241,7 @@ export const WORSHIP_AUDIO: Record<string, WorshipAudioTrack | WorshipAudioTrack
   'zyarat-wed': { reciter: 'تلاوة صوتية', url: '/api/worship/audio/zyarat-wed' },
   'zyarat-thu': { reciter: 'تلاوة صوتية', url: '/api/worship/audio/zyarat-thu' },
   'zyarat-fri': { reciter: 'تلاوة صوتية', url: '/api/worship/audio/zyarat-fri' },
+  'zyarat-zahra-famous': { reciter: 'حيدر محسن البزوني', url: '/api/worship/audio/zyarat-zahra-famous' },
 
   // ── أدعية المعصومين الإضافية (صوت الشيعة) ──
   'masum-zahra-shifa': [

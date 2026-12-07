@@ -195,6 +195,8 @@ const AUDIO_STREAMS: Record<string, { primary: string; fallback?: string }> = {
   },
   'sabah-kazimi': { primary: 'https://shiavoice.com/stream-ueumf' },
   warith: { primary: 'https://shiavoice.com/stream-iMtpL' },
+  'warith-bazzuni': { primary: 'https://shiavoice.com/stream-1qV79d' },
+  'zyarat-zahra-famous': { primary: 'https://shiavoice.com/stream-MLMTPR' },
   abbas: { primary: 'https://shiavoice.com/stream-4gOpk' },
 
   // زيارات الإمام المهدي (عج)

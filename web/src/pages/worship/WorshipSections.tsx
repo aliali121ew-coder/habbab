@@ -11,6 +11,7 @@ import {
 import { MAHDI_ZIYARAT } from './mahdiZiyarat';
 import { ASHURA_ZIYARAT } from './ashuraZiyarat';
 import { DAYS_ZIYARAT } from './daysZiyarat';
+import { MASUMIN_ZIYARAT_DOCS, MASUMIN_ZIYARAT_GROUPS, type MasumZiyaratGroup } from './masuminZiyarat';
 import { DAILY_DUAS } from './dailyDuas';
 import { FAMOUS_DUAS_EXTRA } from './famousDuas';
 import { MASUM_CATEGORIES, MASUMIN_GROUPS, type MasumCategoryMeta, type MasumGroup } from './masuminDuas';
@@ -1219,6 +1220,7 @@ function DocReaderView({
 export function ReaderSection({ kind }: { kind: 'duas' | 'ziyarat' }) {
   const [selected, setSelected] = useState<WorshipDoc | null>(null);
   const [pickedZiyaratCard, setPickedZiyaratCard] = useState<ZiyaratCategoryCard | null>(null);
+  const [pickedZiyaratMasum, setPickedZiyaratMasum] = useState<MasumZiyaratGroup | null>(null);
   const [pickedDuaCard, setPickedDuaCard] = useState<ZiyaratCategoryCard | null>(null);
   const [pickedMasum, setPickedMasum] = useState<MasumGroup | null>(null);
   const [pickedMasumCat, setPickedMasumCat] = useState<MasumCategoryMeta | null>(null);
@@ -1227,7 +1229,7 @@ export function ReaderSection({ kind }: { kind: 'duas' | 'ziyarat' }) {
 
   const allZiyaratDocs = useMemo(() => {
     const map = new Map<string, WorshipDoc>();
-    for (const d of [...ASHURA_ZIYARAT, ...DAYS_ZIYARAT, ...MAHDI_ZIYARAT, ...ZIYARAT]) {
+    for (const d of [...MASUMIN_ZIYARAT_DOCS, ...ASHURA_ZIYARAT, ...DAYS_ZIYARAT, ...MAHDI_ZIYARAT, ...ZIYARAT]) {
       if (!map.has(d.id)) map.set(d.id, d);
     }
     return [...map.values()];
@@ -1243,6 +1245,120 @@ export function ReaderSection({ kind }: { kind: 'duas' | 'ziyarat' }) {
 
   const renderContent = () => {
   if (kind === 'ziyarat') {
+    if (selected && (!pickedZiyaratCard || pickedZiyaratCard.id === 'imams')) {
+      return (
+        <DocReaderView
+          doc={selected}
+          backLabel={pickedZiyaratMasum ? pickedZiyaratMasum.name : 'جميع الزيارات'}
+          onBack={() => setSelected(null)}
+        />
+      );
+    }
+
+    if (pickedZiyaratCard?.id === 'imams') {
+      if (pickedZiyaratMasum) {
+        const qNorm = normalizeSearchAr(zQuery.trim());
+        const filtered = qNorm
+          ? pickedZiyaratMasum.docs.filter((d) => normalizeSearchAr(`${d.title} ${d.tag}`).includes(qNorm))
+          : pickedZiyaratMasum.docs;
+
+        return (
+          <section className="wsp-zcat-wrap" aria-label={pickedZiyaratMasum.name}>
+            <div className="wsp-zcat-bar">
+              <button
+                type="button"
+                className="wsp-zback-btn"
+                onClick={() => {
+                  setPickedZiyaratMasum(null);
+                  setZQuery('');
+                }}
+              >
+                <ArrowRight size={16} /> زيارة الأئمة
+              </button>
+            </div>
+
+            <label className="wsp-search wsp-zsearch">
+              <Search size={17} aria-hidden />
+              <input
+                type="search"
+                value={zQuery}
+                onChange={(e) => setZQuery(e.target.value)}
+                placeholder={`ابحث في زيارات ${pickedZiyaratMasum.name}…`}
+              />
+            </label>
+
+            <div className="wsp-zdoc-list">
+              {filtered.map((doc, idx) => (
+                <button
+                  key={doc.id}
+                  type="button"
+                  className="wsp-zdoc-card"
+                  onClick={() => setSelected(doc)}
+                >
+                  <span className="wsp-zdoc-num" aria-hidden="true">{idx + 1}</span>
+                  <div className="wsp-zdoc-info">
+                    <strong>{doc.title}</strong>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </section>
+        );
+      }
+
+      const qNorm = normalizeSearchAr(zQuery.trim());
+      const filteredMasumin = qNorm
+        ? MASUMIN_ZIYARAT_GROUPS.filter((m) => normalizeSearchAr(m.name).includes(qNorm))
+        : MASUMIN_ZIYARAT_GROUPS;
+
+      return (
+        <section className="wsp-zcat-wrap" aria-label="زيارة الأئمة المعصومين">
+          <div className="wsp-zcat-bar">
+            <button
+              type="button"
+              className="wsp-zback-btn"
+              onClick={() => {
+                setPickedZiyaratCard(null);
+                setPickedZiyaratMasum(null);
+                setZQuery('');
+              }}
+            >
+              <ArrowRight size={16} /> جميع الزيارات
+            </button>
+          </div>
+
+          <label className="wsp-search wsp-zsearch">
+            <Search size={17} aria-hidden />
+            <input
+              type="search"
+              value={zQuery}
+              onChange={(e) => setZQuery(e.target.value)}
+              placeholder="ابحث عن المعصوم (ع)…"
+            />
+          </label>
+
+          <div className="wsp-zdoc-list">
+            {filteredMasumin.map((m, idx) => (
+              <button
+                key={m.id}
+                type="button"
+                className="wsp-zdoc-card"
+                onClick={() => {
+                  setZQuery('');
+                  setPickedZiyaratMasum(m);
+                }}
+              >
+                <span className="wsp-zdoc-num" aria-hidden="true">{idx + 1}</span>
+                <div className="wsp-zdoc-info">
+                  <strong>{m.name}</strong>
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+      );
+    }
+
     if (pickedZiyaratCard) {
       const categoryDocs = ZIYARAT_CATEGORY_DOCS[pickedZiyaratCard.id];
 
@@ -1735,10 +1851,13 @@ export function ReaderSection({ kind }: { kind: 'duas' | 'ziyarat' }) {
   return (
     <>
       {kind === 'ziyarat' && pickedZiyaratCard && (
-        <WorshipBack level={2} onBack={() => { setPickedZiyaratCard(null); setSelected(null); }} />
+        <WorshipBack level={2} onBack={() => { setPickedZiyaratCard(null); setPickedZiyaratMasum(null); setSelected(null); }} />
       )}
-      {kind === 'ziyarat' && pickedZiyaratCard && selected && ZIYARAT_CATEGORY_DOCS[pickedZiyaratCard.id]?.length !== 1 && (
-        <WorshipBack level={3} onBack={() => setSelected(null)} />
+      {kind === 'ziyarat' && pickedZiyaratMasum && (
+        <WorshipBack level={3} onBack={() => { setPickedZiyaratMasum(null); setSelected(null); }} />
+      )}
+      {kind === 'ziyarat' && selected && ZIYARAT_CATEGORY_DOCS[pickedZiyaratCard?.id ?? '']?.length !== 1 && (
+        <WorshipBack level={pickedZiyaratMasum ? 4 : pickedZiyaratCard ? 3 : 2} onBack={() => setSelected(null)} />
       )}
       {kind === 'duas' && pickedDuaCard && (
         <WorshipBack level={2} onBack={() => { setPickedDuaCard(null); setPickedMasum(null); setPickedMasumCat(null); setSelected(null); }} />
