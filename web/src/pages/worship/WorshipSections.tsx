@@ -5,7 +5,7 @@ import {
 import { api } from '../../api';
 import { PROVINCE_LIST, distanceKm } from '../requests/locations';
 import {
-  DAILY_AMAL, DUAS, ISTIKHARA_VERSES, OFFLINE_SURAHS, SURAHS,
+  DAILY_AMAL, DUAS, ISTIKHARA_VERSES, OFFLINE_SURAHS, SURAHS, ZIYARAT,
   type IstikharaResult, type SurahMeta, type WorshipDoc,
 } from './worshipData';
 import { MAHDI_ZIYARAT } from './mahdiZiyarat';
@@ -14,6 +14,7 @@ import { DAYS_ZIYARAT } from './daysZiyarat';
 import { DAILY_DUAS } from './dailyDuas';
 import { FAMOUS_DUAS_EXTRA } from './famousDuas';
 import { MASUM_CATEGORIES, MASUMIN_GROUPS, type MasumCategoryMeta, type MasumGroup } from './masuminDuas';
+import { MASUMIN_EXTRA_DUAS } from './masuminExtraDuas';
 import { MUNAJAT_15 } from './munajat15';
 import { TAQIBAT_DOCS } from './taqibat';
 import { getWorshipTracks } from './worshipAudio';
@@ -1224,6 +1225,22 @@ export function ReaderSection({ kind }: { kind: 'duas' | 'ziyarat' }) {
   const [zQuery, setZQuery] = useState('');
   const [dQuery, setDQuery] = useState('');
 
+  const allZiyaratDocs = useMemo(() => {
+    const map = new Map<string, WorshipDoc>();
+    for (const d of [...ASHURA_ZIYARAT, ...DAYS_ZIYARAT, ...MAHDI_ZIYARAT, ...ZIYARAT]) {
+      if (!map.has(d.id)) map.set(d.id, d);
+    }
+    return [...map.values()];
+  }, []);
+
+  const allDuaDocs = useMemo(() => {
+    const map = new Map<string, WorshipDoc>();
+    for (const d of [...DUAS, ...DAILY_DUAS, ...TAQIBAT_DOCS, ...MUNAJAT_15, ...FAMOUS_DUAS_EXTRA, ...MASUMIN_EXTRA_DUAS]) {
+      if (!map.has(d.id)) map.set(d.id, d);
+    }
+    return [...map.values()];
+  }, []);
+
   const renderContent = () => {
   if (kind === 'ziyarat') {
     if (pickedZiyaratCard) {
@@ -1325,33 +1342,74 @@ export function ReaderSection({ kind }: { kind: 'duas' | 'ziyarat' }) {
       );
     }
 
+    const nq = normalizeSearchAr(zQuery.trim());
+    const searchHits = nq
+      ? allZiyaratDocs.filter((d) => normalizeSearchAr(`${d.title} ${d.tag}`).includes(nq))
+      : [];
+
     return (
-      <section className="wsp-zgrid" aria-label="أقسام الزيارات">
-        {ZIYARAT_CARDS.map((card, idx) => {
-          const Icon = card.icon;
-          return (
-            <button
-              key={card.id}
-              type="button"
-              className={`wsp-zcard ztone-${card.tone}`}
-              style={{ ['--zi' as string]: idx }}
-              onClick={() => {
-                const docs = ZIYARAT_CATEGORY_DOCS[card.id];
-                setZQuery('');
-                setPickedZiyaratCard(card);
-                setSelected(docs?.length === 1 ? docs[0] : null);
-              }}
-            >
-              <span className="wsp-zcard-ornament" aria-hidden="true" />
-              <span className={`wsp-zcard-badge ztone-${card.tone}`} aria-hidden="true">
-                <Icon size={26} />
-              </span>
-              <strong className="wsp-zcard-title">{card.title}</strong>
-              <small className="wsp-zcard-sub">{card.subtitle}</small>
-            </button>
-          );
-        })}
-      </section>
+      <div className="wsp-zcat-wrap">
+        <label className="wsp-search wsp-zsearch">
+          <Search size={17} aria-hidden />
+          <input
+            type="search"
+            value={zQuery}
+            onChange={(e) => setZQuery(e.target.value)}
+            placeholder="ابحث في جميع الزيارات…"
+          />
+        </label>
+
+        {nq ? (
+          <div className="wsp-zdoc-list">
+            {searchHits.map((doc, idx) => (
+              <button
+                key={doc.id}
+                type="button"
+                className="wsp-zdoc-card"
+                onClick={() => setSelected(doc)}
+              >
+                <span className="wsp-zdoc-num" aria-hidden="true">{idx + 1}</span>
+                <div className="wsp-zdoc-info">
+                  <strong>{doc.title}</strong>
+                  <small>{doc.tag}</small>
+                </div>
+              </button>
+            ))}
+            {searchHits.length === 0 && (
+              <p style={{ margin: 0, padding: 18, textAlign: 'center', color: 'var(--ink-3)', fontWeight: 700 }}>
+                لا توجد نتائج مطابقة للبحث
+              </p>
+            )}
+          </div>
+        ) : (
+          <section className="wsp-zgrid" aria-label="أقسام الزيارات">
+            {ZIYARAT_CARDS.map((card, idx) => {
+              const Icon = card.icon;
+              return (
+                <button
+                  key={card.id}
+                  type="button"
+                  className={`wsp-zcard ztone-${card.tone}`}
+                  style={{ ['--zi' as string]: idx }}
+                  onClick={() => {
+                    const docs = ZIYARAT_CATEGORY_DOCS[card.id];
+                    setZQuery('');
+                    setPickedZiyaratCard(card);
+                    setSelected(docs?.length === 1 ? docs[0] : null);
+                  }}
+                >
+                  <span className="wsp-zcard-ornament" aria-hidden="true" />
+                  <span className={`wsp-zcard-badge ztone-${card.tone}`} aria-hidden="true">
+                    <Icon size={26} />
+                  </span>
+                  <strong className="wsp-zcard-title">{card.title}</strong>
+                  <small className="wsp-zcard-sub">{card.subtitle}</small>
+                </button>
+              );
+            })}
+          </section>
+        )}
+      </div>
     );
   }
 
@@ -1605,31 +1663,72 @@ export function ReaderSection({ kind }: { kind: 'duas' | 'ziyarat' }) {
     );
   }
 
+  const nq = normalizeSearchAr(dQuery.trim());
+  const searchHits = nq
+    ? allDuaDocs.filter((d) => normalizeSearchAr(`${d.title} ${d.tag}`).includes(nq))
+    : [];
+
   return (
-    <section className="wsp-zgrid" aria-label="أقسام الأدعية">
-      {DUAS_CARDS.map((card, idx) => {
-        const Icon = card.icon;
-        return (
-          <button
-            key={card.id}
-            type="button"
-            className={`wsp-zcard ztone-${card.tone}`}
-            style={{ ['--zi' as string]: idx }}
-            onClick={() => {
-              setDQuery('');
-              setPickedDuaCard(card);
-              setSelected(null);
-            }}
-          >
-            <span className="wsp-zcard-ornament" aria-hidden="true" />
-            <span className={`wsp-zcard-badge ztone-${card.tone}`} aria-hidden="true">
-              <Icon size={26} />
-            </span>
-            <strong className="wsp-zcard-title">{card.title}</strong>
-          </button>
-        );
-      })}
-    </section>
+    <div className="wsp-zcat-wrap">
+      <label className="wsp-search wsp-zsearch">
+        <Search size={17} aria-hidden />
+        <input
+          type="search"
+          value={dQuery}
+          onChange={(e) => setDQuery(e.target.value)}
+          placeholder="ابحث في جميع الأدعية…"
+        />
+      </label>
+
+      {nq ? (
+        <div className="wsp-zdoc-list">
+          {searchHits.map((doc, idx) => (
+            <button
+              key={doc.id}
+              type="button"
+              className="wsp-zdoc-card"
+              onClick={() => setSelected(doc)}
+            >
+              <span className="wsp-zdoc-num" aria-hidden="true">{idx + 1}</span>
+              <div className="wsp-zdoc-info">
+                <strong>{doc.title}</strong>
+                <small>{doc.tag}</small>
+              </div>
+            </button>
+          ))}
+          {searchHits.length === 0 && (
+            <p style={{ margin: 0, padding: 18, textAlign: 'center', color: 'var(--ink-3)', fontWeight: 700 }}>
+              لا توجد نتائج مطابقة للبحث
+            </p>
+          )}
+        </div>
+      ) : (
+        <section className="wsp-zgrid" aria-label="أقسام الأدعية">
+          {DUAS_CARDS.map((card, idx) => {
+            const Icon = card.icon;
+            return (
+              <button
+                key={card.id}
+                type="button"
+                className={`wsp-zcard ztone-${card.tone}`}
+                style={{ ['--zi' as string]: idx }}
+                onClick={() => {
+                  setDQuery('');
+                  setPickedDuaCard(card);
+                  setSelected(null);
+                }}
+              >
+                <span className="wsp-zcard-ornament" aria-hidden="true" />
+                <span className={`wsp-zcard-badge ztone-${card.tone}`} aria-hidden="true">
+                  <Icon size={26} />
+                </span>
+                <strong className="wsp-zcard-title">{card.title}</strong>
+              </button>
+            );
+          })}
+        </section>
+      )}
+    </div>
   );
   };
 

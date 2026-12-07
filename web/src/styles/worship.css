@@ -387,11 +387,14 @@
 .wsp-zcard-title {
   position: relative;
   z-index: 1;
-  font-size: clamp(.85rem, 3.85vw, 1.04rem);
+  font-size: clamp(.78rem, 3.5vw, 1.02rem);
   font-weight: 800;
   line-height: 1.35;
   color: inherit;
+  max-width: 100%;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .wsp-zcard-sub {
@@ -828,10 +831,12 @@
   .wsp { gap: 14px; }
   .wsp-tabs { gap: 5px; }
   .wsp-tabs button { flex: 1 1 auto; justify-content: center; height: 36px; padding: 0 8px; font-size: .75rem; gap: 4px; border-radius: 11px; }
-  .wsp-hero { padding: 16px 18px; border-radius: 20px; }
-  .wsp-hero-icon { width: 52px; height: 52px; border-radius: 15px; }
-  .wsp-hero h1 { font-size: 1.3rem; }
-  .wsp-hero p { font-size: .82rem; }
+  .wsp-hero { flex-wrap: nowrap; gap: 10px; padding: 14px 14px; border-radius: 20px; }
+  .wsp-hero-main { flex: 1 1 0; min-width: 0; gap: 10px; }
+  .wsp-hero-icon { width: 48px; height: 48px; border-radius: 14px; }
+  .wsp-hero h1 { font-size: 1.2rem; }
+  .wsp-hero p { font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wsp-back { flex-shrink: 0; white-space: nowrap; height: 36px; padding: 0 12px; font-size: .8rem; }
   .wsp-tile { min-height: 185px; border-radius: 22px; }
   .wsp-tile-icon { width: 70px; height: 70px; border-radius: 20px; }
   .wsp-tile strong { font-size: 1.05rem; }
