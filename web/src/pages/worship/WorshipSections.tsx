@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  ArrowRight, Bookmark, Check, Compass, LoaderCircle, LocateFixed, Pause, Play, RotateCcw, Search, Sparkles,
+  ArrowRight, Bookmark, Check, LoaderCircle, LocateFixed, Pause, Play, RotateCcw, Search, Sparkles,
 } from 'lucide-react';
 import { api } from '../../api';
 import { PROVINCE_LIST, distanceKm } from '../requests/locations';
@@ -2073,24 +2073,21 @@ export function QiblaSection() {
     };
   }, [sensorOn, declination]);
 
-  async function enableCompass() {
-    if (sensorOn) {
-      setSensorOn(false);
-      return;
-    }
-    setNote('');
+  useEffect(() => {
+    if (sensorOn || typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) return undefined;
     const DevOri = DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> };
-    if (typeof DevOri?.requestPermission === 'function') {
-      try {
-        const res = await DevOri.requestPermission();
-        if (res !== 'granted') { setNote('يرجى السماح بالوصول إلى مستشعر البوصلة في الهاتف'); return; }
-      } catch {
-        setNote('تعذّر تشغيل مستشعر البوصلة على هذا الجهاز');
-        return;
-      }
+    if (typeof DevOri?.requestPermission !== 'function') {
+      setSensorOn(true);
+      return undefined;
     }
-    setSensorOn(true);
-  }
+    const onFirstTap = () => {
+      void DevOri.requestPermission?.()
+        .then((res) => { if (res === 'granted') setSensorOn(true); })
+        .catch(() => undefined);
+    };
+    window.addEventListener('pointerdown', onFirstTap, { once: true });
+    return () => window.removeEventListener('pointerdown', onFirstTap);
+  }, [sensorOn]);
 
   function detectGps() {
     if (!navigator.geolocation) { setNote('الموقع غير مدعوم على هذا الجهاز'); return; }
@@ -2135,9 +2132,9 @@ export function QiblaSection() {
 
   return (
     <section className="wsp-panel" aria-label="بوصلة اتجاه القبلة">
-      <div className="wsp-toolbar">
+      <div className="wsp-qibla-toolbar">
         <select
-          className="wsp-btn"
+          className="wsp-btn wsp-qibla-select"
           value={PROVINCE_LIST.some((p) => p.name === coords.label) ? coords.label : ''}
           onChange={(e) => {
             const found = PROVINCE_LIST.find((p) => p.name === e.target.value);
@@ -2148,14 +2145,9 @@ export function QiblaSection() {
           {!PROVINCE_LIST.some((p) => p.name === coords.label) && <option value="">{coords.label}</option>}
           {PROVINCE_LIST.map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}
         </select>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" className="wsp-btn" onClick={detectGps} disabled={busy}>
-            {busy ? <LoaderCircle size={15} className="rq-spin" /> : <LocateFixed size={15} />} تحديد موقعي
-          </button>
-          <button type="button" className="wsp-btn primary" onClick={() => void enableCompass()}>
-            <Compass size={15} /> {sensorOn ? 'إيقاف البوصلة' : 'تشغيل البوصلة الحية'}
-          </button>
-        </div>
+        <button type="button" className="wsp-btn wsp-qibla-locate" onClick={detectGps} disabled={busy}>
+          {busy ? <LoaderCircle size={15} className="rq-spin" /> : <LocateFixed size={15} />} تحديد موقعي
+        </button>
       </div>
 
       <div className="wsp-qibla">

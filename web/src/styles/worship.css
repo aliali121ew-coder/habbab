@@ -762,6 +762,20 @@
 .wsp-deeds li button.done .wsp-check { border-color: #16a34a; background: #16a34a; }
 
 /* ── Qibla compass ── */
+.wsp-qibla-toolbar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+}
+.wsp-qibla-select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.wsp-qibla-locate {
+  flex: none;
+  white-space: nowrap;
+}
 .wsp-qibla { display: grid; justify-items: center; gap: 20px; text-align: center; padding: 14px 0 6px; }
 .wsp-compass-wrap {
   position: relative; width: min(76vw, 290px); aspect-ratio: 1; display: grid; place-items: center;
