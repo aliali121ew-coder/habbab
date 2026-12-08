@@ -3,6 +3,10 @@ import {
   ArrowRight, Bookmark, BookOpen, Check, LoaderCircle, LocateFixed, Pause, Play, RotateCcw, Search,
 } from 'lucide-react';
 import istikharaTasbihUrl from '../../assets/worship/istikhara-tasbih.jpg';
+import amalHero1Url from '../../assets/worship/amal-hero-1.jpg';
+import amalHero2Url from '../../assets/worship/amal-hero-2.jpg';
+import amalHero3Url from '../../assets/worship/amal-hero-3.jpg';
+import { formatHijriDateArabic } from './prayerTimes';
 import { api } from '../../api';
 import { PROVINCE_LIST, distanceKm } from '../requests/locations';
 import {
@@ -1831,24 +1835,106 @@ export function ReaderSection({ kind }: { kind: 'duas' | 'ziyarat' }) {
 
 /* ══════════════════════════ 4 · أعمال الأيام والمسبحة ══════════════════════════ */
 
+const ISLAMIC_OCCASIONS: readonly { m: number; d: number; hijri: string; title: string; note: string }[] = [
+  { m: 1, d: 1, hijri: '١ محرم', title: 'رأس السنة الهجرية وبداية شهر محرم الحرام', note: 'يُستحب استذكار مصاب أهل البيت (ع) وتجديد العهد مع الله.' },
+  { m: 1, d: 10, hijri: '١٠ محرم', title: 'يوم عاشوراء — ذكرى استشهاد الإمام الحسين (ع)', note: 'يُستحب قراءة زيارة عاشوراء وإقامة العزاء ومواساة أهل البيت (ع).' },
+  { m: 2, d: 20, hijri: '٢٠ صفر', title: 'أربعين الإمام الحسين عليه السلام', note: 'يُستحب قراءة زيارة الأربعين والإكثار من الدعاء والصدقة.' },
+  { m: 3, d: 17, hijri: '١٧ ربيع الأول', title: 'ولادة النبي الأكرم محمد (ص) والإمام الصادق (ع)', note: 'يوم سرور وبركة يُستحب فيه الصيام والصلوات وصلة الرحم.' },
+  { m: 6, d: 14, hijri: '١٤ جمادى الآخرة', title: 'ذكرى شهادة السيدة فاطمة الزهراء (عليها السلام)', note: 'يُستحب في هذا اليوم قراءة زيارة الزهراء (ع) وإقامة العزاء.' },
+  { m: 7, d: 1, hijri: '١ رجب', title: 'أول شهر رجب الأصبّ — ولادة الإمام الباقر (ع)', note: 'شهر الاستغفار والدعاء، يُستحب الصيام وزيارة الإمام الحسين (ع).' },
+  { m: 7, d: 13, hijri: '١٣ رجب', title: 'ولادة أمير المؤمنين الإمام علي (ع)', note: 'بدء الأيام البيض، يُستحب الصيام والغسل وقراءة دعاء أم داود.' },
+  { m: 8, d: 15, hijri: '١٥ شعبان', title: 'ولادة الإمام المهدي المنتظر (عجل الله فرجه)', note: 'ليلة عظيمة الشأن يُستحب فيها إحياء الليل ودعاء كميل وزيارة الحسين (ع).' },
+  { m: 9, d: 1, hijri: '١ رمضان', title: 'غرة شهر رمضان المبارك', note: 'شهر الله، يُستحب تلاوة القرآن ودعاء الافتتاح وأبو حمزة الثمالي.' },
+  { m: 9, d: 23, hijri: '٢٣ رمضان', title: 'ليلة القدر الكبرى', note: 'خير من ألف شهر، يُستحب الغسل وإحياء الليل بدعاء الجوشن الكبير.' },
+  { m: 10, d: 1, hijri: '١ شوال', title: 'عيد الفطر المبارك', note: 'يُستحب الغسل وصلاة العيد وإخراج زكاة الفطرة.' },
+  { m: 12, d: 18, hijri: '١٨ ذو الحجة', title: 'عيد الغدير الأغر', note: 'أعظم الأعياد، يُستحب الصيام والغسل وزيارة أمير المؤمنين (ع).' },
+];
+
+function getTodayHijriParts(): { m: number; d: number; label: string } {
+  const now = new Date();
+  const label = formatHijriDateArabic(now);
+  try {
+    const parts = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', {
+      day: 'numeric',
+      month: 'numeric',
+    }).formatToParts(now);
+    const m = Number(parts.find((p) => p.type === 'month')?.value ?? 0);
+    const d = Number(parts.find((p) => p.type === 'day')?.value ?? 0);
+    return { m, d, label };
+  } catch {
+    return { m: 0, d: 0, label };
+  }
+}
+
 export function AmalSection() {
   const todayIdx = new Date().getDay();
   const [dayIdx, setDayIdx] = useState(todayIdx);
+  const [heroSlide, setHeroSlide] = useState<0 | 1 | 2>(0);
+  const [showAllOccasions, setShowAllOccasions] = useState(false);
   const [dhikrCount, setDhikrCount] = useState(0);
   const [tasbihStage, setTasbihStage] = useState<0 | 1 | 2>(0); // 34, 33, 33
   const [tasbihCount, setTasbihCount] = useState(0);
   const [doneDeeds, setDoneDeeds] = useState<Record<string, boolean>>({});
   const [speakingAmal, setSpeakingAmal] = useState(false);
+  const interactiveRef = useRef<HTMLDivElement | null>(null);
 
   const day = DAILY_AMAL.find((d) => d.dayIndex === dayIdx) ?? DAILY_AMAL[0];
   const tasbihLabels = ['الله أكبر (34)', 'الحمد لله (33)', 'سبحان الله (33)'] as const;
   const tasbihMax = [34, 33, 33] as const;
+
+  const hijriToday = useMemo(() => getTodayHijriParts(), []);
+  const todayOccasion = useMemo(() => {
+    const exact = ISLAMIC_OCCASIONS.find((o) => o.m === hijriToday.m && o.d === hijriToday.d);
+    if (exact) return exact;
+    return {
+      m: hijriToday.m,
+      d: hijriToday.d,
+      hijri: hijriToday.label || `يوم ${day.name}`,
+      title: `أعمال ومستحبات يوم ${day.name}`,
+      note: `يُستحب في هذا اليوم ${day.ziyarahOf} وذكر «${day.dhikr}» مئة مرة.`,
+    };
+  }, [hijriToday, day]);
+
+  const heroSlides = useMemo(() => [
+    {
+      img: amalHero1Url,
+      badge: 'الأعمال اليومية',
+      title: `أعمال يوم ${day.name}`,
+      sub: 'تعقيبات الصلوات · دعاء اليوم · تسبيح الزهراء',
+      cta: 'ابدأ الأعمال الآن',
+    },
+    {
+      img: amalHero2Url,
+      badge: 'أوراد الذكر والتسبيح',
+      title: 'تسبيحة الزهراء وذكر اليوم',
+      sub: `${day.dhikr} · ١٠٠ مرة · ٣٤ · ٣٣ · ٣٣`,
+      cta: 'افتح المسبحة',
+    },
+    {
+      img: amalHero3Url,
+      badge: 'الزيارات المباركة',
+      title: day.ziyarahOf,
+      sub: 'زيارة المعصوم · صلوات · صدقة ودعاء',
+      cta: 'اعرض المستحبات',
+    },
+  ], [day]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setHeroSlide((s) => ((s + 1) % 3) as 0 | 1 | 2);
+    }, 5200);
+    return () => window.clearInterval(id);
+  }, []);
 
   useEffect(() => () => {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
   }, []);
+
+  function scrollToInteractive() {
+    interactiveRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 
   function toggleSpeakAmal() {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
@@ -1878,75 +1964,211 @@ export function AmalSection() {
     }
   }
 
+  const activeSlide = heroSlides[heroSlide];
+  const tasbihTotalDone = (tasbihStage === 0 ? tasbihCount : tasbihStage === 1 ? 34 + tasbihCount : 67 + tasbihCount);
+  const dhikrPct = Math.min(100, Math.round((dhikrCount / 100) * 100));
+
   return (
-    <section className="wsp-panel" aria-label="أعمال الأيام">
-      <div className="wsp-days" role="tablist" aria-label="أيام الأسبوع">
-        {DAILY_AMAL.map((d) => (
-          <button
-            key={d.dayIndex}
-            type="button"
-            role="tab"
-            aria-selected={dayIdx === d.dayIndex}
-            className={dayIdx === d.dayIndex ? 'on' : ''}
-            onClick={() => { setDayIdx(d.dayIndex); setDhikrCount(0); }}
-          >
-            {d.name}{d.dayIndex === todayIdx ? ' (اليوم)' : ''}
-          </button>
-        ))}
+    <section className="wsp-panel wsp-amal-shell" aria-label="أعمال الأيام">
+      {/* القسم ١: Hero من ثلاث صور يومية */}
+      <div className="wsp-amal-carousel">
+        <div
+          className="wsp-amal-hero-card"
+          onClick={() => setHeroSlide((s) => ((s + 1) % 3) as 0 | 1 | 2)}
+        >
+          <img
+            src={activeSlide.img}
+            alt={activeSlide.title}
+            className="wsp-amal-hero-img"
+          />
+          <div className="wsp-amal-hero-overlay" />
+          <div className="wsp-amal-hero-content">
+            <span className="wsp-amal-hero-badge">{activeSlide.badge}</span>
+            <h3>{activeSlide.title}</h3>
+            <p>{activeSlide.sub}</p>
+            <div className="wsp-amal-hero-foot">
+              <button
+                type="button"
+                className="wsp-amal-hero-cta"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  scrollToInteractive();
+                }}
+              >
+                <span>{activeSlide.cta}</span>
+                <span aria-hidden="true">←</span>
+              </button>
+              <span className="wsp-amal-hero-count">{heroSlide + 1} / 3</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="wsp-amal-dots" role="tablist" aria-label="شرائح الأعمال">
+          {[0, 1, 2].map((idx) => (
+            <button
+              key={idx}
+              type="button"
+              role="tab"
+              aria-selected={heroSlide === idx}
+              aria-label={`الشريحة ${idx + 1}`}
+              className={heroSlide === idx ? 'on' : ''}
+              onClick={() => setHeroSlide(idx as 0 | 1 | 2)}
+            />
+          ))}
+          <span className="wsp-amal-dots-num">{heroSlide + 1} / 3</span>
+        </div>
       </div>
 
-      <div className="wsp-amal-grid">
-        <div className="wsp-dhikr-box">
-          <small style={{ color: 'var(--ink-3)', fontWeight: 700 }}>ذكر يوم {day.name} (100 مرة)</small>
-          <p className="wsp-dhikr-phrase">{day.dhikr}</p>
-          <button type="button" className="wsp-counter-btn" onClick={() => setDhikrCount((c) => c + 1)}>
-            <b><bdi>{dhikrCount}</bdi></b>
-            <small>{dhikrCount >= 100 ? 'اكتمل ✓' : 'اضغط للتسبيح'}</small>
+      {/* القسم ٢: أعمال اليوم + ماذا حدث اليوم؟ • المناسبات */}
+      <div className="wsp-amal-today-card">
+        <div className="wsp-amal-today-head">
+          <h3>أعمال اليوم</h3>
+          <span className="wsp-amal-day-pill">يوم {day.name}</span>
+        </div>
+
+        <div className="wsp-amal-quick-grid">
+          <button type="button" className="wsp-amal-quick-item" onClick={scrollToInteractive}>
+            <span className="wsp-amal-quick-ico"><BookOpen size={18} /></span>
+            <span className="wsp-amal-quick-txt">
+              <strong>ذكر يوم {day.name}</strong>
+              <small>{day.dhikr}</small>
+            </span>
           </button>
-          <div style={{ display: 'flex', gap: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
-            <button type="button" className="wsp-btn" onClick={() => setDhikrCount(0)}>
-              <RotateCcw size={14} /> تصفير
-            </button>
+
+          <button type="button" className="wsp-amal-quick-item" onClick={scrollToInteractive}>
+            <span className="wsp-amal-quick-ico"><TasbihIcon size={18} /></span>
+            <span className="wsp-amal-quick-txt">
+              <strong>الذكر المئوي</strong>
+              <span className="wsp-amal-mini-bar"><i style={{ width: `${dhikrPct}%` }} /></span>
+            </span>
+            {dhikrCount >= 100 && <span className="wsp-amal-quick-done">✓</span>}
+          </button>
+
+          <button type="button" className="wsp-amal-quick-item" onClick={scrollToInteractive}>
+            <span className="wsp-amal-quick-ico"><TasbihIcon size={18} /></span>
+            <span className="wsp-amal-quick-txt">
+              <strong>تسبيح الزهراء (ع)</strong>
+              <small>{toArabicDigits(tasbihTotalDone)} / ١٠٠</small>
+            </span>
+          </button>
+
+          <button type="button" className="wsp-amal-quick-item" onClick={scrollToInteractive}>
+            <span className="wsp-amal-quick-ico">🕌</span>
+            <span className="wsp-amal-quick-txt">
+              <strong>{day.ziyarahOf}</strong>
+            </span>
+          </button>
+        </div>
+
+        <button type="button" className="wsp-amal-start-btn" onClick={scrollToInteractive}>
+          <span aria-hidden="true">←</span>
+          <span>ابدأ أعمال اليوم</span>
+        </button>
+      </div>
+
+      <div className="wsp-amal-events-wrap">
+        <div className="wsp-amal-events-head">
+          <h4>ماذا حدث اليوم؟ <span>• المناسبات</span></h4>
+          <button type="button" onClick={() => setShowAllOccasions((v) => !v)}>
+            {showAllOccasions ? 'إخفاء' : 'عرض الكل'}
+          </button>
+        </div>
+
+        {!showAllOccasions ? (
+          <div className="wsp-amal-event-card">
+            <span className="wsp-amal-event-lantern" aria-hidden="true">🏮</span>
+            <div className="wsp-amal-event-body">
+              <strong>{todayOccasion.hijri}</strong>
+              <b>{todayOccasion.title}</b>
+              <small>{todayOccasion.note}</small>
+            </div>
+          </div>
+        ) : (
+          <div className="wsp-amal-events-list">
+            {ISLAMIC_OCCASIONS.map((occ) => (
+              <div key={`${occ.m}-${occ.d}`} className="wsp-amal-event-card">
+                <span className="wsp-amal-event-lantern" aria-hidden="true">🏮</span>
+                <div className="wsp-amal-event-body">
+                  <strong>{occ.hijri}</strong>
+                  <b>{occ.title}</b>
+                  <small>{occ.note}</small>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* القسم التفاعلي الكامل: أيام الأسبوع + المسبحة + المستحبات */}
+      <div ref={interactiveRef} className="wsp-amal-interactive">
+        <div className="wsp-days" role="tablist" aria-label="أيام الأسبوع">
+          {DAILY_AMAL.map((d) => (
             <button
+              key={d.dayIndex}
               type="button"
-              className={`wsp-btn${speakingAmal ? ' primary' : ''}`}
-              onClick={toggleSpeakAmal}
+              role="tab"
+              aria-selected={dayIdx === d.dayIndex}
+              className={dayIdx === d.dayIndex ? 'on' : ''}
+              onClick={() => { setDayIdx(d.dayIndex); setDhikrCount(0); }}
             >
-              {speakingAmal ? <Pause size={14} /> : <Play size={14} />}
-              {speakingAmal ? 'إيقاف الصوت' : 'استماع للذكر'}
+              {d.name}{d.dayIndex === todayIdx ? ' (اليوم)' : ''}
+            </button>
+          ))}
+        </div>
+
+        <div className="wsp-amal-grid">
+          <div className="wsp-dhikr-box">
+            <small style={{ color: 'var(--ink-3)', fontWeight: 700 }}>ذكر يوم {day.name} (100 مرة)</small>
+            <p className="wsp-dhikr-phrase">{day.dhikr}</p>
+            <button type="button" className="wsp-counter-btn" onClick={() => setDhikrCount((c) => c + 1)}>
+              <b><bdi>{dhikrCount}</bdi></b>
+              <small>{dhikrCount >= 100 ? 'اكتمل ✓' : 'اضغط للتسبيح'}</small>
+            </button>
+            <div style={{ display: 'flex', gap: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
+              <button type="button" className="wsp-btn" onClick={() => setDhikrCount(0)}>
+                <RotateCcw size={14} /> تصفير
+              </button>
+              <button
+                type="button"
+                className={`wsp-btn${speakingAmal ? ' primary' : ''}`}
+                onClick={toggleSpeakAmal}
+              >
+                {speakingAmal ? <Pause size={14} /> : <Play size={14} />}
+                {speakingAmal ? 'إيقاف الصوت' : 'استماع للذكر'}
+              </button>
+            </div>
+          </div>
+
+          <div className="wsp-dhikr-box">
+            <small style={{ color: 'var(--ink-3)', fontWeight: 700 }}>تسبيحة السيدة الزهراء (ع)</small>
+            <p className="wsp-dhikr-phrase">{tasbihLabels[tasbihStage]}</p>
+            <button type="button" className="wsp-counter-btn" onClick={tapTasbih}>
+              <b><bdi>{tasbihCount}</bdi></b>
+              <small>من {tasbihMax[tasbihStage]}</small>
+            </button>
+            <button type="button" className="wsp-btn" onClick={() => { setTasbihStage(0); setTasbihCount(0); }}>
+              <RotateCcw size={14} /> إعادة التسبيحة
             </button>
           </div>
         </div>
 
-        <div className="wsp-dhikr-box">
-          <small style={{ color: 'var(--ink-3)', fontWeight: 700 }}>تسبيحة السيدة الزهراء (ع)</small>
-          <p className="wsp-dhikr-phrase">{tasbihLabels[tasbihStage]}</p>
-          <button type="button" className="wsp-counter-btn" onClick={tapTasbih}>
-            <b><bdi>{tasbihCount}</bdi></b>
-            <small>من {tasbihMax[tasbihStage]}</small>
-          </button>
-          <button type="button" className="wsp-btn" onClick={() => { setTasbihStage(0); setTasbihCount(0); }}>
-            <RotateCcw size={14} /> إعادة التسبيحة
-          </button>
+        <div>
+          <h3 style={{ margin: '4px 0 10px', fontSize: '1rem' }}>مستحبات يوم {day.name} · {day.ziyarahOf}</h3>
+          <ul className="wsp-deeds">
+            {day.deeds.map((item, idx) => {
+              const key = `${day.dayIndex}-${idx}`;
+              const isDone = Boolean(doneDeeds[key]);
+              return (
+                <li key={key}>
+                  <button type="button" className={isDone ? 'done' : ''} onClick={() => setDoneDeeds((p) => ({ ...p, [key]: !isDone }))}>
+                    <span className="wsp-check">{isDone && <Check size={14} />}</span>
+                    <span>{item}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
         </div>
-      </div>
-
-      <div>
-        <h3 style={{ margin: '4px 0 10px', fontSize: '1rem' }}>مستحبات يوم {day.name} · {day.ziyarahOf}</h3>
-        <ul className="wsp-deeds">
-          {day.deeds.map((item, idx) => {
-            const key = `${day.dayIndex}-${idx}`;
-            const isDone = Boolean(doneDeeds[key]);
-            return (
-              <li key={key}>
-                <button type="button" className={isDone ? 'done' : ''} onClick={() => setDoneDeeds((p) => ({ ...p, [key]: !isDone }))}>
-                  <span className="wsp-check">{isDone && <Check size={14} />}</span>
-                  <span>{item}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
       </div>
     </section>
   );
