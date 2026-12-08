@@ -99,7 +99,15 @@ export function PrayerTopBannerCard({ onOpen }: { onOpen: () => void }) {
         className="wsp-pcard wsp-pcard-prayers pt-phone-hero-card"
         style={{ ['--i' as string]: 0 }}
         aria-label={`أوقات الصلاة — ${state.upcoming.label} ${nextTimeStr}`}
-        onClick={onOpen}
+        onClick={() => {
+          const DevOri = (typeof window !== 'undefined' && 'DeviceOrientationEvent' in window)
+            ? (DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> })
+            : null;
+          if (typeof DevOri?.requestPermission === 'function') {
+            void DevOri.requestPermission().catch(() => {});
+          }
+          onOpen();
+        }}
       >
         <img src={prayersCardUrl} alt="" aria-hidden="true" loading="eager" decoding="async" />
         <span className="wsp-pcard-content">
@@ -167,11 +175,6 @@ export function PrayerTimesScreen({
     typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark',
   );
   const [liveHeading, setLiveHeading] = useState<number | null>(null);
-  const [sensorOn, setSensorOn] = useState<boolean>(() => {
-    if (typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) return false;
-    const DevOri = DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> };
-    return typeof DevOri?.requestPermission !== 'function';
-  });
   const lastAlertKeyRef = useRef('');
   const smoothVecRef = useRef<{ x: number; y: number } | null>(null);
   const unwrappedRotRef = useRef<number>(0);
@@ -235,9 +238,9 @@ export function PrayerTimesScreen({
   const qiblaDiff = liveHeading !== null ? ((qiblaQuick.deg - liveHeading + 540) % 360) - 180 : null;
   const qiblaAligned = qiblaDiff !== null && Math.abs(qiblaDiff) <= 4;
 
-  // Real live Qibla compass sensor (100% real movement, zero fake sweep)
+  // Real live Qibla compass sensor (always active on mount, auto-requests iOS permission without requiring card tap)
   useEffect(() => {
-    if (!sensorOn || typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) return undefined;
+    if (typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) return undefined;
 
     const pushHeading = (rawMagnetic: number) => {
       const screenAngle = window.screen?.orientation?.angle ?? 0;
@@ -273,27 +276,29 @@ export function PrayerTimesScreen({
 
     window.addEventListener('deviceorientationabsolute' as keyof WindowEventMap, onAbs as EventListener, true);
     window.addEventListener('deviceorientation', onOrient, true);
+
+    const DevOri = DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> };
+    let unlockCleanup: (() => void) | undefined;
+    if (typeof DevOri?.requestPermission === 'function') {
+      const unlockSensor = () => {
+        void DevOri.requestPermission?.().catch(() => {});
+        window.removeEventListener('touchend', unlockSensor, true);
+        window.removeEventListener('click', unlockSensor, true);
+      };
+      window.addEventListener('touchend', unlockSensor, { capture: true, passive: true });
+      window.addEventListener('click', unlockSensor, true);
+      unlockCleanup = () => {
+        window.removeEventListener('touchend', unlockSensor, true);
+        window.removeEventListener('click', unlockSensor, true);
+      };
+    }
+
     return () => {
       window.removeEventListener('deviceorientationabsolute' as keyof WindowEventMap, onAbs as EventListener, true);
       window.removeEventListener('deviceorientation', onOrient, true);
+      unlockCleanup?.();
     };
-  }, [sensorOn, declination]);
-
-  const handleQiblaCardClick = async () => {
-    if (!sensorOn && typeof window !== 'undefined' && 'DeviceOrientationEvent' in window) {
-      const DevOri = DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> };
-      if (typeof DevOri?.requestPermission === 'function') {
-        try {
-          const res = await DevOri.requestPermission();
-          if (res === 'granted') {
-            setSensorOn(true);
-            return;
-          }
-        } catch { /* fall through to full Qibla page */ }
-      }
-    }
-    onNavigate?.('qibla');
-  };
+  }, [declination]);
 
   useEffect(() => {
     if (qiblaAligned && !lastAlignedRef.current) {
@@ -510,7 +515,7 @@ export function PrayerTimesScreen({
             <button
               type="button"
               className="pt-v2-mid-card pt-v2-qibla-card"
-              onClick={() => void handleQiblaCardClick()}
+              onClick={() => onNavigate?.('qibla')}
               aria-label="فتح بوصلة اتجاه القبلة"
             >
               {/* Subtle Islamic geometric pattern backdrop */}
