@@ -5,6 +5,8 @@ import './styles/quran-tokens.css';
 import { QuranProvider, useQuran, type QuranTab } from './store/quranStore';
 import { QuranIndex, type OpenTarget } from './screens/QuranIndex';
 import { QuranSearch } from './screens/QuranSearch';
+import { QuranBookmarks } from './screens/QuranBookmarks';
+import { QuranSettings } from './screens/QuranSettings';
 import { MushafReader } from './screens/MushafReader';
 import { QButton, QIconButton } from './components/ui/Primitives';
 import { WorshipBack } from '../useWorshipBack';
@@ -189,18 +191,8 @@ function QuranWorkspace({ onBackToWorship }: { onBackToWorship: () => void }) {
             >
               {activeTab === 'index' && <QuranIndex onOpen={(target) => setReadingTarget(target)} />}
               {activeTab === 'search' && <QuranSearch onOpen={(target) => setReadingTarget(target)} />}
-              {activeTab === 'bookmarks' && (
-                <div className="q-card" style={{ padding: 28, textAlign: 'center', color: 'var(--q-ink-2)' }}>
-                  <strong style={{ display: 'block', marginBottom: 6 }}>الفواصل الملونة ومتتبع الختمة</strong>
-                  <small style={{ color: 'var(--q-ink-3)' }}>سيُبنى بالكامل في المرحلة 7 مع الفواصل الملونة وورد اليوم وسلسلة الأيام.</small>
-                </div>
-              )}
-              {activeTab === 'settings' && (
-                <div className="q-card" style={{ padding: 28, textAlign: 'center', color: 'var(--q-ink-2)' }}>
-                  <strong style={{ display: 'block', marginBottom: 6 }}>إعدادات المصحف والتحميلات</strong>
-                  <small style={{ color: 'var(--q-ink-3)' }}>سيُبنى بالكامل في المرحلة 8 مع معاينة الخطوط وإدارة التحميلات والنسخ الاحتياطي.</small>
-                </div>
-              )}
+              {activeTab === 'bookmarks' && <QuranBookmarks onOpen={(target) => setReadingTarget(target)} />}
+              {activeTab === 'settings' && <QuranSettings />}
             </motion.div>
           </AnimatePresence>
         </>

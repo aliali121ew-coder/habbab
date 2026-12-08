@@ -125,3 +125,17 @@ export async function idbCount(store: QuranStoreName): Promise<number> {
     return 0;
   }
 }
+
+export async function idbClear(store: QuranStoreName): Promise<void> {
+  try {
+    const db = await openDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(store, 'readwrite');
+      tx.objectStore(store).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch {
+    // ignore
+  }
+}
