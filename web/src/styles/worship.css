@@ -1023,6 +1023,65 @@
   background: color-mix(in srgb, #e8c77a 14%, var(--surface));
 }
 
+.wsp-isti-choices { display: grid; gap: 10px; }
+.wsp-isti-choices-title { font-size: .9rem; font-weight: 800; color: var(--ink); }
+.wsp-isti-choice {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 14px;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  text-align: start;
+  font: inherit;
+  cursor: pointer;
+  box-shadow: 0 4px 14px -8px rgb(0 0 0 / 12%);
+  transition: transform 140ms ease, border-color 160ms ease;
+}
+.wsp-isti-choice:hover { border-color: #b8963e; }
+.wsp-isti-choice:active { transform: scale(0.985); }
+.wsp-isti-choice-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 15px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.wsp-isti-choice-icon.quran {
+  background: linear-gradient(135deg, #1f6b4a, #165942);
+  color: #f5dc9e;
+  border: 1px solid #b8963e;
+}
+.wsp-isti-choice-icon.tasbih {
+  background: linear-gradient(135deg, #c79b3b, #9a7222);
+  color: #ffffff;
+  border: 1px solid #e8c77a;
+}
+.wsp-isti-choice-body { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.wsp-isti-choice-body strong { font-size: .96rem; font-weight: 800; color: var(--ink); }
+.wsp-isti-choice-body small { font-size: .76rem; color: var(--ink-3); line-height: 1.45; }
+.wsp-isti-choice-arrow { font-size: 1.35rem; font-weight: 800; color: #b8963e; flex: none; }
+
+.wsp-isti-backbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.wsp-isti-mode-pill {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, #165942 12%, var(--surface));
+  color: #165942;
+  font-size: .75rem;
+  font-weight: 800;
+}
+:root[data-theme="dark"] .wsp-isti-mode-pill { color: #f5dc9e; background: color-mix(in srgb, #e8c77a 14%, var(--surface)); }
+
 .wsp-isti-adab {
   display: grid;
   gap: 8px;

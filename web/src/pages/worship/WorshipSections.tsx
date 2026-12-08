@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  ArrowRight, Bookmark, BookOpen, Check, History, LoaderCircle, LocateFixed, Pause, Play, RotateCcw, Search, Sparkles, Trash2,
+  ArrowRight, Bookmark, BookOpen, Check, LoaderCircle, LocateFixed, Pause, Play, RotateCcw, Search, Sparkles,
 } from 'lucide-react';
 import istikharaTasbihUrl from '../../assets/worship/istikhara-tasbih.jpg';
 import { api } from '../../api';
@@ -2294,14 +2294,12 @@ function loadIstikharaHistory(): IstikharaHistoryEntry[] {
 }
 
 export function IstikharaSection() {
-  const [mode, setMode] = useState<'quran' | 'tasbih'>('quran');
+  const [view, setView] = useState<'home' | 'quran' | 'tasbih'>('home');
   const [niyyah, setNiyyah] = useState<string>('أمر عام');
   const [salawat, setSalawat] = useState<number>(0);
   const [waiting, setWaiting] = useState<'quran' | 'tasbih' | null>(null);
   const [qResult, setQResult] = useState<IstikharaResult | null>(null);
   const [beads, setBeads] = useState<number | null>(null);
-  const [showHistory, setShowHistory] = useState(false);
-  const [history, setHistory] = useState<IstikharaHistoryEntry[]>(loadIstikharaHistory);
   const timerRef = useRef<number | null>(null);
 
   useEffect(() => () => {
@@ -2314,16 +2312,9 @@ export function IstikharaSection() {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       createdAt: Date.now(),
     };
-    setHistory((prev) => {
-      const next = [full, ...prev].slice(0, 20);
-      try { localStorage.setItem(ISTIKHARA_HISTORY_KEY, JSON.stringify(next)); } catch { /* quota */ }
-      return next;
-    });
-  }
-
-  function clearHistory() {
-    setHistory([]);
-    try { localStorage.removeItem(ISTIKHARA_HISTORY_KEY); } catch { /* ignore */ }
+    const prev = loadIstikharaHistory();
+    const next = [full, ...prev].slice(0, 20);
+    try { localStorage.setItem(ISTIKHARA_HISTORY_KEY, JSON.stringify(next)); } catch { /* quota */ }
   }
 
   function drawQuran() {
@@ -2368,187 +2359,181 @@ export function IstikharaSection() {
 
   const odd = beads !== null ? beads % 2 === 1 : null;
 
+  const openMethod = (next: 'quran' | 'tasbih') => {
+    if (waiting) return;
+    setSalawat(0);
+    setQResult(null);
+    setBeads(null);
+    setView(next);
+  };
+
+  const goHome = () => {
+    if (timerRef.current) window.clearTimeout(timerRef.current);
+    setWaiting(null);
+    setView('home');
+  };
+
   return (
     <section className="wsp-panel wsp-isti-shell" aria-label="الاستخارة بالقرآن والسبحة">
-      {/* Emerald & Gold Hero */}
-      <div className="wsp-isti-hero">
-        <div className="wsp-isti-hero-top">
-          <span className="wsp-isti-hero-badge">✦ استخارة أهل البيت عليهم السلام</span>
-          <button
-            type="button"
-            className={`wsp-isti-hist-btn${showHistory ? ' on' : ''}`}
-            onClick={() => setShowHistory((v) => !v)}
-          >
-            <History size={14} />
-            <span>السجل ({toArabicDigits(history.length)})</span>
-          </button>
-        </div>
-        <h3>فوّض أمرك إلى الله تعالى</h3>
-        <p>عند التحيّر في أمر، استحضر النيّة وصلِّ على محمد وآل محمد، ثم اختر استخارة القرآن الكريم أو السبحة.</p>
-      </div>
-
-      {/* Collapsible History */}
-      {showHistory && (
-        <div className="wsp-isti-history">
-          <div className="wsp-isti-history-head">
-            <strong>سجل الاستخارات السابقة</strong>
-            {history.length > 0 && (
-              <button type="button" className="wsp-btn" onClick={clearHistory}>
-                <Trash2 size={13} /> مسح السجل
-              </button>
-            )}
+      {view === 'home' ? (
+        <>
+          {/* Emerald & Gold Hero */}
+          <div className="wsp-isti-hero">
+            <div className="wsp-isti-hero-top">
+              <span className="wsp-isti-hero-badge">✦ استخارة أهل البيت عليهم السلام</span>
+            </div>
+            <h3>فوّض أمرك إلى الله تعالى</h3>
           </div>
-          {history.length === 0 ? (
-            <small style={{ color: 'var(--ink-3)' }}>لا توجد استخارات محفوظة بعد.</small>
-          ) : (
-            <div className="wsp-isti-history-list">
-              {history.slice(0, 8).map((item) => (
-                <div key={item.id} className="wsp-isti-history-item">
-                  <div>
-                    <strong>{item.summary} · {item.niyyah}</strong>
-                    <small>{item.verdictLabel}</small>
-                  </div>
-                  <span>{item.mode === 'quran' ? 'قرآن' : 'سبحة'}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
 
-      {/* Niyyah Chips */}
-      <div className="wsp-isti-niyyah">
-        <span>حدّد نيّتك:</span>
-        <div className="wsp-isti-chips">
-          {NIYYAH_OPTIONS.map((opt) => (
-            <button
-              key={opt}
-              type="button"
-              className={`wsp-isti-chip${niyyah === opt ? ' on' : ''}`}
-              onClick={() => setNiyyah(opt)}
-            >
-              {opt}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Mode Tabs */}
-      <div className="wsp-tabs" role="tablist">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'quran'}
-          className={mode === 'quran' ? 'on' : ''}
-          onClick={() => { if (!waiting) setMode('quran'); }}
-        >
-          <BookOpen size={15} /> استخارة بالقرآن الكريم
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'tasbih'}
-          className={mode === 'tasbih' ? 'on' : ''}
-          onClick={() => { if (!waiting) setMode('tasbih'); }}
-        >
-          <Sparkles size={15} /> استخارة السبحة
-        </button>
-      </div>
-
-      {/* Interactive Salawat + Adab Bar */}
-      {!waiting && (
-        <div className="wsp-isti-adab">
-          <div className="wsp-isti-adab-steps">
-            <span>١. استحضر النيّة</span>
-            <span>٢. اقرأ الفاتحة أو الإخلاص</span>
-            <span>٣. صلِّ على محمد وآل محمد ٣ مرات</span>
-          </div>
-          <button
-            type="button"
-            className={`wsp-isti-salawat${salawat >= 3 ? ' done' : ''}`}
-            onClick={() => setSalawat((c) => (c >= 3 ? 0 : c + 1))}
-          >
-            <span className="wsp-isti-salawat-txt">اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَآلِ مُحَمَّدٍ</span>
-            <span className="wsp-isti-salawat-beads">
-              {[0, 1, 2].map((i) => (
-                <i key={i} className={salawat > i ? 'on' : ''} />
-              ))}
-              <b>{salawat >= 3 ? 'أتممت الصلوات ✓' : `اضغط للصلاة · ${toArabicDigits(salawat)} / ٣`}</b>
-            </span>
-          </button>
-        </div>
-      )}
-
-      {/* Main Card */}
-      {mode === 'quran' ? (
-        <div className="wsp-isti-card">
-          {waiting === 'quran' ? (
-            <div className="wsp-mushaf-wait" aria-live="polite">
-              <div className="wsp-mushaf-book" aria-hidden="true">
-                <div className="wsp-mushaf-cover" />
-                <div className="wsp-mushaf-half right">
-                  <span /><span /><span /><span />
-                </div>
-                <div className="wsp-mushaf-half left">
-                  <span /><span /><span /><span />
-                </div>
-                <div className="wsp-mushaf-leaf l1" />
-                <div className="wsp-mushaf-leaf l2" />
-                <div className="wsp-mushaf-leaf l3" />
-                <div className="wsp-mushaf-spine" />
-              </div>
-              <strong>نستخير الله تعالى…</strong>
-              <small>جارٍ تقليب أوراق المصحف الشريف واستخراج الآية</small>
-            </div>
-          ) : qResult ? (
-            <div className="wsp-isti-result-paper">
-              <span className={`wsp-isti-badge ${qResult.verdict}`}>{qResult.verdictLabel}</span>
-              <p className="wsp-isti-verse">﴿ {qResult.verse} ﴾</p>
-              <small className="wsp-isti-ref">{qResult.surah} — الآية {toArabicDigits(qResult.ayahNo)} · النيّة: {niyyah}</small>
-              <p className="wsp-isti-guidance">{qResult.guidance}</p>
-            </div>
-          ) : (
-            <p className="wsp-isti-prompt">استحضر النيّة وتوكّل على الله ثم اضغط «نستخير الله» لفتح المصحف الشريف.</p>
-          )}
-
-          {waiting !== 'quran' && (
-            <button type="button" className="wsp-isti-go-btn" onClick={drawQuran}>
-              <BookOpen size={17} /> {qResult ? 'استخارة جديدة بالقرآن' : 'نستخير الله — افتح المصحف'}
-            </button>
-          )}
-        </div>
-      ) : (
-        <div className="wsp-isti-card">
-          {waiting === 'tasbih' ? (
-            <div className="wsp-tasbih-wait" aria-live="polite">
-              <div className="wsp-tasbih-photo-frame">
-                <img src={istikharaTasbihUrl} alt="نستخير الله" />
-              </div>
-              <strong>نستخير الله تعالى…</strong>
-              <small>جارٍ قبض خرزات السبحة المباركة وعدّها اثنين اثنين</small>
-            </div>
-          ) : beads !== null ? (
-            <div className="wsp-isti-result-paper">
-              <span className={`wsp-isti-badge ${odd ? 'excellent' : 'avoid'}`}>
-                {odd ? 'بقي فرد (واحدة) — افعل، استخارة جيدة بإذن الله' : 'بقي زوج (اثنتان) — اترك، لا تفعل'}
+          {/* Method Choice Cards */}
+          <div className="wsp-isti-choices">
+            <strong className="wsp-isti-choices-title">اختر نوع الاستخارة</strong>
+            <button type="button" className="wsp-isti-choice" onClick={() => openMethod('quran')}>
+              <span className="wsp-isti-choice-icon quran"><BookOpen size={24} /></span>
+              <span className="wsp-isti-choice-body">
+                <strong>استخارة بالقرآن</strong>
+                <small>فتح المصحف واستخراج آية مع تقييمها وشرحها</small>
               </span>
-              <div className="wsp-beads" aria-label={`عدد الخرزات ${beads}`}>
-                {Array.from({ length: beads }, (_, i) => (
-                  <span key={i} className={`wsp-bead${i >= beads - (odd ? 1 : 2) ? ' rem' : ''}`} />
-                ))}
+              <span className="wsp-isti-choice-arrow" aria-hidden="true">‹</span>
+            </button>
+
+            <button type="button" className="wsp-isti-choice" onClick={() => openMethod('tasbih')}>
+              <span className="wsp-isti-choice-icon tasbih"><Sparkles size={24} /></span>
+              <span className="wsp-isti-choice-body">
+                <strong>استخارة السبحة</strong>
+                <small>على طريقة الإمام المهدي (عج) — قبض الخرز والعدّ</small>
+              </span>
+              <span className="wsp-isti-choice-arrow" aria-hidden="true">‹</span>
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <WorshipBack level={2} onBack={goHome} />
+          <div className="wsp-isti-backbar">
+            <button type="button" className="wsp-btn" onClick={goHome}>
+              <ArrowRight size={15} />
+              <span>اختيار نوع الاستخارة</span>
+            </button>
+            <span className="wsp-isti-mode-pill">
+              {view === 'quran' ? 'استخارة بالقرآن الكريم' : 'استخارة السبحة'} · {niyyah}
+            </span>
+          </div>
+
+          {/* Niyyah + Interactive Salawat + Adab Bar */}
+          {!waiting && (
+            <>
+              <div className="wsp-isti-niyyah">
+                <span>حدّد نيّتك:</span>
+                <div className="wsp-isti-chips">
+                  {NIYYAH_OPTIONS.map((opt) => (
+                    <button
+                      key={opt}
+                      type="button"
+                      className={`wsp-isti-chip${niyyah === opt ? ' on' : ''}`}
+                      onClick={() => setNiyyah(opt)}
+                    >
+                      {opt}
+                    </button>
+                  ))}
+                </div>
               </div>
-              <small className="wsp-isti-ref">عدد الخرزات الممسوكة: {toArabicDigits(beads)} · النيّة: {niyyah}</small>
+
+              <div className="wsp-isti-adab">
+              <div className="wsp-isti-adab-steps">
+                <span>١. استحضر النيّة</span>
+                <span>٢. اقرأ الفاتحة أو الإخلاص</span>
+                <span>٣. صلِّ على محمد وآل محمد ٣ مرات</span>
+              </div>
+              <button
+                type="button"
+                className={`wsp-isti-salawat${salawat >= 3 ? ' done' : ''}`}
+                onClick={() => setSalawat((c) => (c >= 3 ? 0 : c + 1))}
+              >
+                <span className="wsp-isti-salawat-txt">اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَآلِ مُحَمَّدٍ</span>
+                <span className="wsp-isti-salawat-beads">
+                  {[0, 1, 2].map((i) => (
+                    <i key={i} className={salawat > i ? 'on' : ''} />
+                  ))}
+                  <b>{salawat >= 3 ? 'أتممت الصلوات ✓' : `اضغط للصلاة · ${toArabicDigits(salawat)} / ٣`}</b>
+                </span>
+              </button>
             </div>
-          ) : (
-            <p className="wsp-isti-prompt">عقدتَ النيّة؟ اضغط «نستخير الله» لقبض السبحة وعدّ الخرزات.</p>
+            </>
           )}
 
-          {waiting !== 'tasbih' && (
-            <button type="button" className="wsp-isti-go-btn" onClick={drawBeads}>
-              <Sparkles size={17} /> {beads !== null ? 'استخارة جديدة بالسبحة' : 'نستخير الله'}
-            </button>
+          {/* Dedicated Page Content */}
+          {view === 'quran' ? (
+            <div className="wsp-isti-card">
+              {waiting === 'quran' ? (
+                <div className="wsp-mushaf-wait" aria-live="polite">
+                  <div className="wsp-mushaf-book" aria-hidden="true">
+                    <div className="wsp-mushaf-cover" />
+                    <div className="wsp-mushaf-half right">
+                      <span /><span /><span /><span />
+                    </div>
+                    <div className="wsp-mushaf-half left">
+                      <span /><span /><span /><span />
+                    </div>
+                    <div className="wsp-mushaf-leaf l1" />
+                    <div className="wsp-mushaf-leaf l2" />
+                    <div className="wsp-mushaf-leaf l3" />
+                    <div className="wsp-mushaf-spine" />
+                  </div>
+                  <strong>نستخير الله تعالى…</strong>
+                  <small>جارٍ تقليب أوراق المصحف الشريف واستخراج الآية</small>
+                </div>
+              ) : qResult ? (
+                <div className="wsp-isti-result-paper">
+                  <span className={`wsp-isti-badge ${qResult.verdict}`}>{qResult.verdictLabel}</span>
+                  <p className="wsp-isti-verse">﴿ {qResult.verse} ﴾</p>
+                  <small className="wsp-isti-ref">{qResult.surah} — الآية {toArabicDigits(qResult.ayahNo)} · النيّة: {niyyah}</small>
+                  <p className="wsp-isti-guidance">{qResult.guidance}</p>
+                </div>
+              ) : (
+                <p className="wsp-isti-prompt">استحضر النيّة وتوكّل على الله ثم اضغط «نستخير الله» لفتح المصحف الشريف.</p>
+              )}
+
+              {waiting !== 'quran' && (
+                <button type="button" className="wsp-isti-go-btn" onClick={drawQuran}>
+                  <BookOpen size={17} /> {qResult ? 'استخارة جديدة بالقرآن' : 'نستخير الله — افتح المصحف'}
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="wsp-isti-card">
+              {waiting === 'tasbih' ? (
+                <div className="wsp-tasbih-wait" aria-live="polite">
+                  <div className="wsp-tasbih-photo-frame">
+                    <img src={istikharaTasbihUrl} alt="نستخير الله" />
+                  </div>
+                  <strong>نستخير الله تعالى…</strong>
+                  <small>جارٍ قبض خرزات السبحة المباركة وعدّها اثنين اثنين</small>
+                </div>
+              ) : beads !== null ? (
+                <div className="wsp-isti-result-paper">
+                  <span className={`wsp-isti-badge ${odd ? 'excellent' : 'avoid'}`}>
+                    {odd ? 'بقي فرد (واحدة) — افعل، استخارة جيدة بإذن الله' : 'بقي زوج (اثنتان) — اترك، لا تفعل'}
+                  </span>
+                  <div className="wsp-beads" aria-label={`عدد الخرزات ${beads}`}>
+                    {Array.from({ length: beads }, (_, i) => (
+                      <span key={i} className={`wsp-bead${i >= beads - (odd ? 1 : 2) ? ' rem' : ''}`} />
+                    ))}
+                  </div>
+                  <small className="wsp-isti-ref">عدد الخرزات الممسوكة: {toArabicDigits(beads)} · النيّة: {niyyah}</small>
+                </div>
+              ) : (
+                <p className="wsp-isti-prompt">عقدتَ النيّة؟ اضغط «نستخير الله» لقبض السبحة وعدّ الخرزات.</p>
+              )}
+
+              {waiting !== 'tasbih' && (
+                <button type="button" className="wsp-isti-go-btn" onClick={drawBeads}>
+                  <Sparkles size={17} /> {beads !== null ? 'استخارة جديدة بالسبحة' : 'نستخير الله'}
+                </button>
+              )}
+            </div>
           )}
-        </div>
+        </>
       )}
     </section>
   );
