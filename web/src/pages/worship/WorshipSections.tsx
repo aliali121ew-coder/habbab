@@ -2099,16 +2099,7 @@ export function AmalSection({ onOpenZiyaratDays }: { onOpenZiyaratDays?: (dayInd
             </div>
           </div>
 
-          {/* 3. مختار الدعاء */}
-          <div className="wsp-amal-block">
-            <div className="wsp-amal-block-head">
-              <h3>مختار الدعاء</h3>
-              <small>دعاء يوم {day.name}</small>
-            </div>
-            <p className="wsp-amal-surah-text">{day.duaExcerpt}</p>
-          </div>
-
-          {/* 4. تسبيح الزهراء (ع) */}
+          {/* 3. تسبيح الزهراء (ع) */}
           <div className="wsp-tasbih-card">
             <div className="wsp-tasbih-head">
               <h3>تسبيحة السيدة الزهراء (ع)</h3>
