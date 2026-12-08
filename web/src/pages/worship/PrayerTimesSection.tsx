@@ -167,6 +167,11 @@ export function PrayerTimesScreen({
     typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark',
   );
   const [liveHeading, setLiveHeading] = useState<number | null>(null);
+  const [sensorOn, setSensorOn] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) return false;
+    const DevOri = DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> };
+    return typeof DevOri?.requestPermission !== 'function';
+  });
   const lastAlertKeyRef = useRef('');
   const smoothVecRef = useRef<{ x: number; y: number } | null>(null);
   const unwrappedRotRef = useRef<number>(0);
@@ -230,17 +235,15 @@ export function PrayerTimesScreen({
   const qiblaDiff = liveHeading !== null ? ((qiblaQuick.deg - liveHeading + 540) % 360) - 180 : null;
   const qiblaAligned = qiblaDiff !== null && Math.abs(qiblaDiff) <= 4;
 
-  // Auto-start real live Qibla compass sensor
+  // Real live Qibla compass sensor (100% real movement, zero fake sweep)
   useEffect(() => {
-    if (typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) return undefined;
-    const DevOri = DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> };
-    if (typeof DevOri?.requestPermission === 'function') return undefined;
+    if (!sensorOn || typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) return undefined;
 
     const pushHeading = (rawMagnetic: number) => {
       const screenAngle = window.screen?.orientation?.angle ?? 0;
       const trueDeg = (rawMagnetic + screenAngle + declination + 720) % 360;
       const rad = (trueDeg * Math.PI) / 180;
-      const alpha = 0.22;
+      const alpha = 0.25;
       const prev = smoothVecRef.current;
       const nextVec = prev
         ? { x: prev.x * (1 - alpha) + Math.cos(rad) * alpha, y: prev.y * (1 - alpha) + Math.sin(rad) * alpha }
@@ -274,7 +277,23 @@ export function PrayerTimesScreen({
       window.removeEventListener('deviceorientationabsolute' as keyof WindowEventMap, onAbs as EventListener, true);
       window.removeEventListener('deviceorientation', onOrient, true);
     };
-  }, [declination]);
+  }, [sensorOn, declination]);
+
+  const handleQiblaCardClick = async () => {
+    if (!sensorOn && typeof window !== 'undefined' && 'DeviceOrientationEvent' in window) {
+      const DevOri = DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> };
+      if (typeof DevOri?.requestPermission === 'function') {
+        try {
+          const res = await DevOri.requestPermission();
+          if (res === 'granted') {
+            setSensorOn(true);
+            return;
+          }
+        } catch { /* fall through to full Qibla page */ }
+      }
+    }
+    onNavigate?.('qibla');
+  };
 
   useEffect(() => {
     if (qiblaAligned && !lastAlignedRef.current) {
@@ -491,7 +510,7 @@ export function PrayerTimesScreen({
             <button
               type="button"
               className="pt-v2-mid-card pt-v2-qibla-card"
-              onClick={() => onNavigate?.('qibla')}
+              onClick={() => void handleQiblaCardClick()}
               aria-label="فتح بوصلة اتجاه القبلة"
             >
               {/* Subtle Islamic geometric pattern backdrop */}
@@ -513,8 +532,8 @@ export function PrayerTimesScreen({
               <strong className="pt-v2-mid-title pt-v2-mid-title-line">اتجاه القبلة</strong>
               <div className={`pt-v2-live-compass${qiblaAligned ? ' is-aligned' : ''}`}>
                 <div
-                  className={`pt-v2-compass-dial${liveHeading === null ? ' is-auto-sweep' : ''}`}
-                  style={liveHeading !== null ? { transform: `rotate(${dialRotation.toFixed(1)}deg)` } : undefined}
+                  className="pt-v2-compass-dial"
+                  style={{ transform: `rotate(${dialRotation.toFixed(1)}deg)` }}
                 >
                   <svg className="pt-v2-dial-svg" viewBox="0 0 140 140" aria-hidden="true">
                     <defs>
@@ -579,45 +598,44 @@ export function PrayerTimesScreen({
                     {/* 3D Faceted 8-Point Gold Compass Rose */}
                     {[45, 135, 225, 315].map((a) => (
                       <g key={a} transform={`rotate(${a} 70 70)`}>
-                        <polygon points="70,34 70,70 64,64" fill="url(#ptGoldLight)" opacity="0.82" />
-                        <polygon points="70,34 76,64 70,70" fill="url(#ptGoldShade)" opacity="0.82" />
+                        <polygon points="70,38 70,70 65,65" fill="url(#ptGoldLight)" opacity="0.72" />
+                        <polygon points="70,38 75,65 70,70" fill="url(#ptGoldShade)" opacity="0.72" />
                       </g>
                     ))}
                     {[0, 90, 180, 270].map((a) => (
                       <g key={a} transform={`rotate(${a} 70 70)`}>
-                        <polygon points="70,22 70,70 63,63" fill="url(#ptGoldLight)" />
-                        <polygon points="70,22 77,63 70,70" fill="url(#ptGoldShade)" />
+                        <polygon points="70,29 70,70 64.5,64.5" fill="url(#ptGoldLight)" opacity="0.88" />
+                        <polygon points="70,29 75.5,64.5 70,70" fill="url(#ptGoldShade)" opacity="0.88" />
                       </g>
                     ))}
 
                     {/* Cardinal Letters */}
-                    <text x="70" y="25" textAnchor="middle" fill="#ef4444" fontSize="9.5" fontWeight="900">N</text>
-                    <text x="70" y="122" textAnchor="middle" fill="#fef3c7" fontSize="8.5" fontWeight="800">S</text>
-                    <text x="119" y="73" textAnchor="middle" fill="#fef3c7" fontSize="8.5" fontWeight="800">E</text>
-                    <text x="21" y="73" textAnchor="middle" fill="#fef3c7" fontSize="8.5" fontWeight="800">W</text>
+                    <text x="70" y="23" textAnchor="middle" fill="#ef4444" fontSize="9" fontWeight="900">N</text>
+                    <text x="70" y="123" textAnchor="middle" fill="#fef3c7" fontSize="8" fontWeight="800">S</text>
+                    <text x="120" y="73" textAnchor="middle" fill="#fef3c7" fontSize="8" fontWeight="800">E</text>
+                    <text x="20" y="73" textAnchor="middle" fill="#fef3c7" fontSize="8" fontWeight="800">W</text>
 
-                    {/* Qibla Bearing Pointer */}
+                    {/* Qibla Arrow + 3D Kaaba at the tip of the arrow */}
                     <g transform={`rotate(${qiblaQuick.deg.toFixed(1)} 70 70)`}>
-                      <polygon points="70,13 65.5,24 70,21.5 74.5,24" fill="#fde047" stroke="#78350f" strokeWidth="0.6" />
+                      {/* Glowing Qibla shaft from center to tip */}
+                      <line x1="70" y1="70" x2="70" y2="38" stroke="#fde047" strokeWidth="2.8" strokeLinecap="round" />
+                      <polygon points="70,31 65.5,41 70,38.5 74.5,41" fill="#fde047" stroke="#78350f" strokeWidth="0.6" />
+                      {/* 3D Isometric Kaaba placed at the end of the arrow, kept upright */}
+                      <g transform={`translate(70, 23) rotate(${(-(dialRotation + qiblaQuick.deg)).toFixed(1)}) scale(0.68)`}>
+                        <ellipse cx="0" cy="14" rx="13" ry="4.5" fill="#000" fillOpacity="0.45" />
+                        <polygon points="0,-16 14,-9 0,-2 -14,-9" fill="#1f2937" stroke="#fde047" strokeWidth="1.3" />
+                        <polygon points="0,-13.5 9.5,-9 0,-4.5 -9.5,-9" fill="#eab308" fillOpacity="0.9" />
+                        <polygon points="-14,-9 0,-2 0,15 -14,8" fill="#111827" stroke="#b45309" strokeWidth="0.7" />
+                        <polygon points="0,-2 14,-9 14,8 0,15" fill="#1c1917" stroke="#b45309" strokeWidth="0.7" />
+                        <polygon points="-14,-4.5 0,2.5 0,5.5 -14,-1.5" fill="url(#ptGoldLight)" />
+                        <polygon points="0,2.5 14,-4.5 14,-1.5 0,5.5" fill="#d97706" />
+                        <polygon points="5,4 9.5,1.8 9.5,10.2 5,12.5" fill="url(#ptGoldLight)" stroke="#78350f" strokeWidth="0.5" />
+                      </g>
                     </g>
 
-                    {/* 3D Isometric Kaaba Centerpiece */}
-                    <g transform="translate(70, 70)">
-                      {/* Soft drop shadow */}
-                      <ellipse cx="0" cy="14" rx="14" ry="5" fill="#000" fillOpacity="0.45" />
-                      {/* Top roof */}
-                      <polygon points="0,-16 14,-9 0,-2 -14,-9" fill="#1f2937" stroke="#fde047" strokeWidth="1.2" />
-                      <polygon points="0,-13.5 9.5,-9 0,-4.5 -9.5,-9" fill="#eab308" fillOpacity="0.85" />
-                      {/* Left face */}
-                      <polygon points="-14,-9 0,-2 0,15 -14,8" fill="#111827" stroke="#b45309" strokeWidth="0.6" />
-                      {/* Right face */}
-                      <polygon points="0,-2 14,-9 14,8 0,15" fill="#1c1917" stroke="#b45309" strokeWidth="0.6" />
-                      {/* Golden Hizam band */}
-                      <polygon points="-14,-4.5 0,2.5 0,5.5 -14,-1.5" fill="url(#ptGoldLight)" />
-                      <polygon points="0,2.5 14,-4.5 14,-1.5 0,5.5" fill="#d97706" />
-                      {/* Golden Kaaba Door on right face */}
-                      <polygon points="5,4 9.5,1.8 9.5,10.2 5,12.5" fill="url(#ptGoldLight)" stroke="#78350f" strokeWidth="0.5" />
-                    </g>
+                    {/* Clean Golden Center Pivot Hub (Kaaba separated from center) */}
+                    <circle cx="70" cy="70" r="6" fill="url(#ptGoldShade)" stroke="#fef08a" strokeWidth="1.2" />
+                    <circle cx="70" cy="70" r="2.6" fill="#fffbeb" />
                   </svg>
                 </div>
                 <b className="pt-v2-dial-deg" dir="rtl">
