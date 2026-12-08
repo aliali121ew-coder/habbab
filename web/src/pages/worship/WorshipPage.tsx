@@ -40,6 +40,7 @@ const TILES: Tile[] = [
 export function WorshipPage() {
   const [section, setSection] = useState<SectionSlug | null>(null);
   const [ziyaratInitialId, setZiyaratInitialId] = useState<string | undefined>(undefined);
+  const [ziyaratInitialDay, setZiyaratInitialDay] = useState<number | undefined>(undefined);
   const current = section ? TILES.find((t) => t.slug === section) ?? null : null;
 
   if (section === 'quran') {
@@ -72,7 +73,7 @@ export function WorshipPage() {
               </div>
             </div>
             {current && (
-              <button type="button" className="wsp-back" onClick={() => { setZiyaratInitialId(undefined); setSection(null); }}>
+              <button type="button" className="wsp-back" onClick={() => { setZiyaratInitialId(undefined); setZiyaratInitialDay(undefined); setSection(null); }}>
                 <ArrowRight size={17} /> جميع الأقسام
               </button>
             )}
@@ -85,7 +86,7 @@ export function WorshipPage() {
 
               <div className="wsp-grid">
                 {TILES.map(({ slug, title, hint, tone, icon: Icon }) => (
-                  <button key={slug} type="button" className={`wsp-tile tone-${tone}`} onClick={() => { setZiyaratInitialId(undefined); setSection(slug); }}>
+                  <button key={slug} type="button" className={`wsp-tile tone-${tone}`} onClick={() => { setZiyaratInitialId(undefined); setZiyaratInitialDay(undefined); setSection(slug); }}>
                     <span className="wsp-tile-icon"><Icon size={34} /></span>
                     <strong>{title}</strong>
                     <small>{hint}</small>
@@ -102,7 +103,7 @@ export function WorshipPage() {
                     className={`wsp-pcard wsp-pcard-${slug}`}
                     style={{ ['--i' as string]: idx }}
                     aria-label={`${title} — ${hint}`}
-                    onClick={() => { setZiyaratInitialId(undefined); setSection(slug); }}
+                    onClick={() => { setZiyaratInitialId(undefined); setZiyaratInitialDay(undefined); setSection(slug); }}
                   >
                     <img src={cardImg} alt="" aria-hidden="true" loading={idx < 3 ? 'eager' : 'lazy'} decoding="async" />
                     <span className="wsp-pcard-content">
@@ -117,11 +118,19 @@ export function WorshipPage() {
           ) : (
             <>
               {section === 'duas' && <ReaderSection kind="duas" />}
-              {section === 'ziyarat' && <ReaderSection key={ziyaratInitialId ?? 'all'} kind="ziyarat" initialZiyaratId={ziyaratInitialId} />}
+              {section === 'ziyarat' && (
+                <ReaderSection
+                  key={`${ziyaratInitialId ?? 'all'}-${ziyaratInitialDay ?? 'none'}`}
+                  kind="ziyarat"
+                  initialZiyaratId={ziyaratInitialId}
+                  initialZiyaratDay={ziyaratInitialDay}
+                />
+              )}
               {section === 'amal' && (
                 <AmalSection
-                  onOpenZiyaratDays={() => {
+                  onOpenZiyaratDays={(dayIndex) => {
                     setZiyaratInitialId('days');
+                    setZiyaratInitialDay(dayIndex);
                     setSection('ziyarat');
                   }}
                 />

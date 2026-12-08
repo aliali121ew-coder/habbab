@@ -728,6 +728,9 @@
 }
 .wsp-days button.on { border-color: #d97706; background: color-mix(in srgb, #f59e0b 14%, var(--surface)); color: #b45309; }
 :root[data-theme="dark"] .wsp-days button.on { color: #fcd34d; background: color-mix(in srgb, #f59e0b 22%, transparent); }
+@media (max-width: 767.98px) {
+  .wsp-days { display: none; }
+}
 
 /* ── Redesigned Amal (Hero Carousel + Today Grid + Occasions) ── */
 .wsp-amal-shell { display: grid; gap: 16px; }
@@ -1145,6 +1148,153 @@
   display: grid; justify-items: center; text-align: center; gap: 12px; padding: 22px; border-radius: 20px;
   border: 1px solid color-mix(in srgb, #2f7a5c 26%, var(--line));
   background: color-mix(in srgb, #2f7a5c 5%, var(--surface));
+}
+.wsp-amal-quick-static { cursor: default; }
+.wsp-tasbih-card {
+  display: grid;
+  gap: 14px;
+  justify-items: center;
+  padding: 18px 16px;
+  border-radius: 20px;
+  border: 1px solid color-mix(in srgb, #14533e 22%, var(--line));
+  background: linear-gradient(180deg, color-mix(in srgb, #14533e 6%, var(--surface)), var(--surface));
+}
+:root[data-theme="dark"] .wsp-tasbih-card {
+  border-color: rgba(212, 175, 55, 0.24);
+  background: linear-gradient(180deg, rgba(20, 83, 62, 0.28), rgba(15, 23, 42, 0.55));
+}
+.wsp-tasbih-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wsp-tasbih-head h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+.wsp-tasbih-total {
+  font-size: .78rem;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, #d97706 14%, transparent);
+  color: #9a5b0c;
+}
+:root[data-theme="dark"] .wsp-tasbih-total {
+  background: rgba(212, 175, 55, 0.16);
+  color: #f3c875;
+}
+.wsp-tasbih-stages {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.wsp-tasbih-pill {
+  font-size: .74rem;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-3);
+  transition: all .18s ease;
+}
+.wsp-tasbih-pill.active {
+  border-color: #14533e;
+  background: color-mix(in srgb, #14533e 12%, var(--surface));
+  color: #14533e;
+}
+:root[data-theme="dark"] .wsp-tasbih-pill.active {
+  border-color: #d4af37;
+  background: rgba(212, 175, 55, 0.15);
+  color: #f3c875;
+}
+.wsp-tasbih-pill.done {
+  border-color: #15803d;
+  background: color-mix(in srgb, #15803d 12%, var(--surface));
+  color: #15803d;
+}
+:root[data-theme="dark"] .wsp-tasbih-pill.done {
+  color: #86efac;
+  border-color: rgba(134, 239, 172, 0.35);
+}
+.wsp-tasbih-ring-wrap {
+  position: relative;
+  width: 148px;
+  height: 148px;
+  display: grid;
+  place-items: center;
+}
+.wsp-tasbih-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+.wsp-tasbih-track {
+  fill: none;
+  stroke: color-mix(in srgb, #14533e 14%, var(--line));
+  stroke-width: 7;
+}
+.wsp-tasbih-progress {
+  fill: none;
+  stroke: #d4af37;
+  stroke-width: 7;
+  stroke-linecap: round;
+  transition: stroke-dashoffset .22s ease;
+}
+.wsp-tasbih-tap {
+  width: 118px;
+  height: 118px;
+  border-radius: 50%;
+  border: none;
+  background: linear-gradient(145deg, #1b664d, #114332);
+  color: #fff;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  cursor: pointer;
+  box-shadow: 0 10px 24px rgba(17, 67, 50, 0.28);
+  transition: transform .1s ease;
+}
+.wsp-tasbih-tap:active { transform: scale(0.95); }
+.wsp-tasbih-phrase {
+  font-family: 'Amiri', serif;
+  font-size: .95rem;
+  font-weight: 700;
+  color: #f7e3b2;
+  line-height: 1.2;
+}
+.wsp-tasbih-tap b {
+  font-size: 1.85rem;
+  font-weight: 800;
+  line-height: 1.05;
+}
+.wsp-tasbih-tap small {
+  font-size: .74rem;
+  opacity: .85;
+}
+.wsp-tasbih-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: .8rem;
+  font-weight: 700;
+  cursor: pointer;
 }
 .wsp-dhikr-phrase { font-family: 'Amiri', serif; font-size: 1.55rem; font-weight: 700; color: var(--ink); margin: 0; }
 .wsp-counter-btn {
