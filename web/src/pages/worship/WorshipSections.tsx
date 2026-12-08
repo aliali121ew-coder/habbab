@@ -2410,27 +2410,32 @@ export function IstikharaSection() {
       ) : (
         <>
           <WorshipBack level={2} onBack={goHome} />
-          <div className="wsp-isti-backbar">
-            <button type="button" className="wsp-btn" onClick={goHome}>
-              <ArrowRight size={15} />
-              <span>اختيار نوع الاستخارة</span>
+          <div className="wsp-isti-subhead">
+            <button type="button" className="wsp-isti-back-btn" onClick={goHome} aria-label="العودة لاختيار نوع الاستخارة">
+              <ArrowRight size={17} />
             </button>
-            <span className="wsp-isti-mode-pill">
-              {view === 'quran' ? 'استخارة بالقرآن الكريم' : 'استخارة السبحة'} · {niyyah}
+            <div className="wsp-isti-subhead-title">
+              <strong>{view === 'quran' ? 'استخارة بالقرآن الكريم' : 'استخارة السبحة'}</strong>
+              <small>النيّة: {niyyah}</small>
+            </div>
+            <span className="wsp-isti-subhead-icon" aria-hidden="true">
+              {view === 'quran' ? <BookOpen size={17} /> : <Sparkles size={17} />}
             </span>
           </div>
 
-          {/* Niyyah + Interactive Salawat + Adab Bar */}
+          {/* Niyyah + Interactive Salawat + Adab Card */}
           {!waiting && (
             <>
-              <div className="wsp-isti-niyyah">
-                <span>حدّد نيّتك:</span>
-                <div className="wsp-isti-chips">
+              <div className="wsp-isti-niyyah-card">
+                <span className="wsp-isti-niyyah-label">حدّد نيّتك</span>
+                <div className="wsp-isti-niyyah-seg" role="radiogroup" aria-label="تحديد النية">
                   {NIYYAH_OPTIONS.map((opt) => (
                     <button
                       key={opt}
                       type="button"
-                      className={`wsp-isti-chip${niyyah === opt ? ' on' : ''}`}
+                      role="radio"
+                      aria-checked={niyyah === opt}
+                      className={niyyah === opt ? 'on' : ''}
                       onClick={() => setNiyyah(opt)}
                     >
                       {opt}
@@ -2439,26 +2444,26 @@ export function IstikharaSection() {
                 </div>
               </div>
 
-              <div className="wsp-isti-adab">
-              <div className="wsp-isti-adab-steps">
-                <span>١. استحضر النيّة</span>
-                <span>٢. اقرأ الفاتحة أو الإخلاص</span>
-                <span>٣. صلِّ على محمد وآل محمد ٣ مرات</span>
+              <div className="wsp-isti-adab-card">
+                <div className="wsp-isti-adab-list">
+                  <div className="wsp-isti-adab-row"><span>١</span><p>استحضر النيّة واعقد القلب على طلب الخير</p></div>
+                  <div className="wsp-isti-adab-row"><span>٢</span><p>اقرأ سورة الفاتحة أو الإخلاص</p></div>
+                  <div className="wsp-isti-adab-row"><span>٣</span><p>صلِّ على محمد وآل محمد ثلاث مرات</p></div>
+                </div>
+                <button
+                  type="button"
+                  className={`wsp-isti-salawat${salawat >= 3 ? ' done' : ''}`}
+                  onClick={() => setSalawat((c) => (c >= 3 ? 0 : c + 1))}
+                >
+                  <span className="wsp-isti-salawat-txt">اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَآلِ مُحَمَّدٍ</span>
+                  <span className="wsp-isti-salawat-beads">
+                    {[0, 1, 2].map((i) => (
+                      <i key={i} className={salawat > i ? 'on' : ''} />
+                    ))}
+                    <b>{salawat >= 3 ? 'أتممت الصلوات ✓' : `اضغط للصلاة · ${toArabicDigits(salawat)} / ٣`}</b>
+                  </span>
+                </button>
               </div>
-              <button
-                type="button"
-                className={`wsp-isti-salawat${salawat >= 3 ? ' done' : ''}`}
-                onClick={() => setSalawat((c) => (c >= 3 ? 0 : c + 1))}
-              >
-                <span className="wsp-isti-salawat-txt">اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَآلِ مُحَمَّدٍ</span>
-                <span className="wsp-isti-salawat-beads">
-                  {[0, 1, 2].map((i) => (
-                    <i key={i} className={salawat > i ? 'on' : ''} />
-                  ))}
-                  <b>{salawat >= 3 ? 'أتممت الصلوات ✓' : `اضغط للصلاة · ${toArabicDigits(salawat)} / ٣`}</b>
-                </span>
-              </button>
-            </div>
             </>
           )}
 
