@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 
+const mountedByLevel = new Map<number, number>();
+
 /**
  * Depth-aware history handler for multi-level Worship navigation
  * (Worship Hub -> Section -> Category -> Reader).
@@ -11,10 +13,14 @@ export function useWorshipBack(level: number, onBack: () => void) {
   backRef.current = onBack;
 
   useEffect(() => {
+    mountedByLevel.set(level, (mountedByLevel.get(level) ?? 0) + 1);
+
     const prevState = (window.history.state && typeof window.history.state === 'object')
       ? window.history.state
       : {};
-    window.history.pushState({ ...prevState, wspLevel: level }, '');
+    if (Number(prevState.wspLevel ?? 0) < level) {
+      window.history.pushState({ ...prevState, wspLevel: level }, '');
+    }
 
     let leftByBack = false;
     const onPop = () => {
@@ -28,8 +34,14 @@ export function useWorshipBack(level: number, onBack: () => void) {
 
     return () => {
       window.removeEventListener('popstate', onPop);
-      if (!leftByBack && Number(window.history.state?.wspLevel ?? 0) === level) {
-        window.history.back();
+      const nextCount = Math.max(0, (mountedByLevel.get(level) ?? 1) - 1);
+      mountedByLevel.set(level, nextCount);
+      if (!leftByBack) {
+        window.setTimeout(() => {
+          if ((mountedByLevel.get(level) ?? 0) === 0 && Number(window.history.state?.wspLevel ?? 0) === level) {
+            window.history.back();
+          }
+        }, 0);
       }
     };
   }, [level]);

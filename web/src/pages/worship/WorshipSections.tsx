@@ -1166,9 +1166,13 @@ function DocReaderView({
   );
 }
 
-export function ReaderSection({ kind }: { kind: 'duas' | 'ziyarat' }) {
+export function ReaderSection({ kind, initialZiyaratId }: { kind: 'duas' | 'ziyarat'; initialZiyaratId?: string }) {
   const [selected, setSelected] = useState<WorshipDoc | null>(null);
-  const [pickedZiyaratCard, setPickedZiyaratCard] = useState<ZiyaratCategoryCard | null>(null);
+  const [pickedZiyaratCard, setPickedZiyaratCard] = useState<ZiyaratCategoryCard | null>(() =>
+    kind === 'ziyarat' && initialZiyaratId
+      ? (ZIYARAT_CARDS.find((c) => c.id === initialZiyaratId) ?? null)
+      : null,
+  );
   const [pickedZiyaratMasum, setPickedZiyaratMasum] = useState<MasumZiyaratGroup | null>(null);
   const [pickedDuaCard, setPickedDuaCard] = useState<ZiyaratCategoryCard | null>(null);
   const [pickedMasum, setPickedMasum] = useState<MasumGroup | null>(null);
@@ -1866,13 +1870,13 @@ function getTodayHijriParts(): { m: number; d: number; label: string } {
   }
 }
 
-export function AmalSection() {
+export function AmalSection({ onOpenZiyaratDays }: { onOpenZiyaratDays?: () => void }) {
   const todayIdx = new Date().getDay();
   const [dayIdx, setDayIdx] = useState(todayIdx);
   const [heroSlide, setHeroSlide] = useState<0 | 1 | 2>(0);
   const [showAllOccasions, setShowAllOccasions] = useState(false);
   const [showInteractive, setShowInteractive] = useState(false);
-  const [dhikrCount, setDhikrCount] = useState(0);
+  const [dhikrCounts, setDhikrCounts] = useState<Record<string, number>>({});
   const [tasbihStage, setTasbihStage] = useState<0 | 1 | 2>(0); // 34, 33, 33
   const [tasbihCount, setTasbihCount] = useState(0);
   const [doneDeeds, setDoneDeeds] = useState<Record<string, boolean>>({});
@@ -1882,6 +1886,19 @@ export function AmalSection() {
   const day = DAILY_AMAL.find((d) => d.dayIndex === dayIdx) ?? DAILY_AMAL[0];
   const tasbihLabels = ['الله أكبر (34)', 'الحمد لله (33)', 'سبحان الله (33)'] as const;
   const tasbihMax = [34, 33, 33] as const;
+
+  const dailyDhikrs = useMemo(() => [
+    { id: 'day', text: day.dhikr, target: 100 },
+    { id: 'qabid', text: 'يَا قَابِضُ', target: 309 },
+    { id: 'salawat', text: 'اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وآلِ مُحَمَّدٍ', target: 300 },
+    { id: 'istighfar', text: 'أستغفرُ اللهَ', target: 300 },
+  ], [day.dhikr]);
+
+  const dailySurahs = useMemo(() => [
+    { id: 'tawhid', title: 'سورة التوحيد (الإخلاص)', text: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ ۝ قُلْ هُوَ اللَّهُ أَحَدٌ ۝ اللَّهُ الصَّمَدُ ۝ لَمْ يَلِدْ وَلَمْ يُولَدْ ۝ وَلَمْ يَكُن لَّهُ كُفُوًا أَحَدٌ' },
+    { id: 'qadr', title: 'سورة القدر', text: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ ۝ إِنَّا أَنزَلْنَاهُ فِي لَيْلَةِ الْقَدْرِ ۝ وَمَا أَدْرَاكَ مَا لَيْلَةُ الْقَدْرِ ۝ لَيْلَةُ الْقَدْرِ خَيْرٌ مِّنْ أَلْفِ شَهْرٍ ۝ تَنَزَّلُ الْمَلَائِكَةُ وَالرُّوحُ فِيهَا بِإِذْنِ رَبِّهِم مِّن كُلِّ أَمْرٍ ۝ سَلَامٌ هِيَ حَتَّىٰ مَطْلَعِ الْفَجْرِ' },
+    { id: 'kursi', title: 'آية الكرسي', text: 'اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ ۚ لَا تَأْخُذُهُ سِنَةٌ وَلَا نَوْمٌ ۚ لَّهُ مَا فِي السَّمَاوَاتِ وَمَا فِي الْأَرْضِ ۗ مَن ذَا الَّذِي يَشْفَعُ عِندَهُ إِلَّا بِإِذْنِهِ ۚ يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ ۖ وَلَا يُحِيطُونَ بِشَيْءٍ مِّنْ عِلْمِهِ إِلَّا بِمَا شَاءَ ۚ وَسِعَ كُرْسِيُّهُ السَّمَاوَاتِ وَالْأَرْضَ ۖ وَلَا يَئُودُهُ حِفْظُهُمَا ۚ وَهُوَ الْعَلِيُّ الْعَظِيمُ' },
+  ], []);
 
   const hijriToday = useMemo(() => getTodayHijriParts(), []);
   const todayOccasion = useMemo(() => {
@@ -1964,7 +1981,8 @@ export function AmalSection() {
   }
 
   const tasbihTotalDone = (tasbihStage === 0 ? tasbihCount : tasbihStage === 1 ? 34 + tasbihCount : 67 + tasbihCount);
-  const dhikrPct = Math.min(100, Math.round((dhikrCount / 100) * 100));
+  const primaryDhikrCount = dhikrCounts.day ?? 0;
+  const dhikrPct = Math.min(100, Math.round((primaryDhikrCount / 100) * 100));
 
   if (showInteractive) {
     return (
@@ -1997,66 +2015,118 @@ export function AmalSection() {
                 role="tab"
                 aria-selected={dayIdx === d.dayIndex}
                 className={dayIdx === d.dayIndex ? 'on' : ''}
-                onClick={() => { setDayIdx(d.dayIndex); setDhikrCount(0); }}
+                onClick={() => { setDayIdx(d.dayIndex); setDhikrCounts((p) => ({ ...p, day: 0 })); }}
               >
                 {d.name}{d.dayIndex === todayIdx ? ' (اليوم)' : ''}
               </button>
             ))}
           </div>
 
-          <div className="wsp-amal-grid">
-            <div className="wsp-dhikr-box">
-              <small style={{ color: 'var(--ink-3)', fontWeight: 700 }}>ذكر يوم {day.name} (100 مرة)</small>
-              <p className="wsp-dhikr-phrase">{day.dhikr}</p>
-              <button type="button" className="wsp-counter-btn" onClick={() => setDhikrCount((c) => c + 1)}>
-                <b><bdi>{dhikrCount}</bdi></b>
-                <small>{dhikrCount >= 100 ? 'اكتمل ✓' : 'اضغط للتسبيح'}</small>
-              </button>
-              <div style={{ display: 'flex', gap: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
-                <button type="button" className="wsp-btn" onClick={() => setDhikrCount(0)}>
-                  <RotateCcw size={14} /> تصفير
-                </button>
-                <button
-                  type="button"
-                  className={`wsp-btn${speakingAmal ? ' primary' : ''}`}
-                  onClick={toggleSpeakAmal}
-                >
-                  {speakingAmal ? <Pause size={14} /> : <Play size={14} />}
-                  {speakingAmal ? 'إيقاف الصوت' : 'استماع للذكر'}
-                </button>
-              </div>
-            </div>
-
-            <div className="wsp-dhikr-box">
-              <small style={{ color: 'var(--ink-3)', fontWeight: 700 }}>تسبيحة السيدة الزهراء (ع)</small>
-              <p className="wsp-dhikr-phrase">{tasbihLabels[tasbihStage]}</p>
-              <button type="button" className="wsp-counter-btn" onClick={tapTasbih}>
-                <b><bdi>{tasbihCount}</bdi></b>
-                <small>من {tasbihMax[tasbihStage]}</small>
-              </button>
-              <button type="button" className="wsp-btn" onClick={() => { setTasbihStage(0); setTasbihCount(0); }}>
-                <RotateCcw size={14} /> إعادة التسبيحة
+          {/* 1. الذكر */}
+          <div className="wsp-amal-block">
+            <div className="wsp-amal-block-head">
+              <h3>الذكر</h3>
+              <button
+                type="button"
+                className={`wsp-btn${speakingAmal ? ' primary' : ''}`}
+                onClick={toggleSpeakAmal}
+              >
+                {speakingAmal ? <Pause size={14} /> : <Play size={14} />}
+                {speakingAmal ? 'إيقاف الصوت' : 'استماع للذكر'}
               </button>
             </div>
-          </div>
-
-          <div>
-            <h3 style={{ margin: '4px 0 10px', fontSize: '1rem' }}>مستحبات يوم {day.name} · {day.ziyarahOf}</h3>
-            <ul className="wsp-deeds">
-              {day.deeds.map((item, idx) => {
-                const key = `${day.dayIndex}-${idx}`;
-                const isDone = Boolean(doneDeeds[key]);
+            <div className="wsp-amal-dhikr-list">
+              {dailyDhikrs.map((item) => {
+                const count = dhikrCounts[item.id] ?? 0;
+                const done = count >= item.target;
+                const pct = Math.min(100, Math.round((count / item.target) * 100));
                 return (
-                  <li key={key}>
-                    <button type="button" className={isDone ? 'done' : ''} onClick={() => setDoneDeeds((p) => ({ ...p, [key]: !isDone }))}>
-                      <span className="wsp-check">{isDone && <Check size={14} />}</span>
-                      <span>{item}</span>
+                  <div key={item.id} className={`wsp-amal-dhikr-row${done ? ' done' : ''}`}>
+                    <button
+                      type="button"
+                      className="wsp-amal-dhikr-tap"
+                      onClick={() => setDhikrCounts((p) => ({ ...p, [item.id]: (p[item.id] ?? 0) + 1 }))}
+                    >
+                      <span className="wsp-amal-dhikr-top">
+                        <strong>[ {item.text} ]</strong>
+                        <b>{toArabicDigits(count)} / {toArabicDigits(item.target)} مرة</b>
+                      </span>
+                      <span className="wsp-amal-mini-bar"><i style={{ width: `${pct}%` }} /></span>
                     </button>
-                  </li>
+                    <button
+                      type="button"
+                      className="wsp-amal-dhikr-rst"
+                      onClick={() => setDhikrCounts((p) => ({ ...p, [item.id]: 0 }))}
+                      aria-label={`تصفير ${item.text}`}
+                    >
+                      <RotateCcw size={14} />
+                    </button>
+                  </div>
                 );
               })}
-            </ul>
+            </div>
           </div>
+
+          {/* 2. السور */}
+          <div className="wsp-amal-block">
+            <div className="wsp-amal-block-head">
+              <h3>السور</h3>
+              <small>سورة التوحيد والقدر وآية الكرسي • {day.recommendedSurahs}</small>
+            </div>
+            <div className="wsp-amal-surah-list">
+              {dailySurahs.map((s) => {
+                const key = `surah:${day.dayIndex}:${s.id}`;
+                const isDone = Boolean(doneDeeds[key]);
+                return (
+                  <div key={s.id} className={`wsp-amal-surah-card${isDone ? ' done' : ''}`}>
+                    <button
+                      type="button"
+                      className="wsp-amal-surah-head"
+                      onClick={() => setDoneDeeds((p) => ({ ...p, [key]: !isDone }))}
+                    >
+                      <span className="wsp-check">{isDone && <Check size={14} />}</span>
+                      <strong>{s.title}</strong>
+                    </button>
+                    <p className="wsp-amal-surah-text">{s.text}</p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 3. مختار الدعاء */}
+          <div className="wsp-amal-block">
+            <div className="wsp-amal-block-head">
+              <h3>مختار الدعاء</h3>
+              <small>دعاء يوم {day.name}</small>
+            </div>
+            <p className="wsp-amal-surah-text">{day.duaExcerpt}</p>
+          </div>
+
+          {/* 4. تسبيح الزهراء (ع) */}
+          <div className="wsp-dhikr-box">
+            <small style={{ color: 'var(--ink-3)', fontWeight: 700 }}>تسبيحة السيدة الزهراء (ع)</small>
+            <p className="wsp-dhikr-phrase">{tasbihLabels[tasbihStage]}</p>
+            <button type="button" className="wsp-counter-btn" onClick={tapTasbih}>
+              <b><bdi>{tasbihCount}</bdi></b>
+              <small>من {tasbihMax[tasbihStage]}</small>
+            </button>
+            <button type="button" className="wsp-btn" onClick={() => { setTasbihStage(0); setTasbihCount(0); }}>
+              <RotateCcw size={14} /> إعادة التسبيحة
+            </button>
+          </div>
+
+          {/* 4. زيارة اليوم */}
+          {onOpenZiyaratDays && (
+            <button type="button" className="wsp-amal-ziyarat-link" onClick={onOpenZiyaratDays}>
+              <span className="wsp-amal-quick-ico">🕌</span>
+              <span className="wsp-amal-ziyarat-txt">
+                <strong>زيارة يوم {day.name}</strong>
+                <small>{day.ziyarahOf} — فتح صفحة زيارات الأيام</small>
+              </span>
+              <span aria-hidden="true">←</span>
+            </button>
+          )}
         </div>
       </section>
     );
@@ -2128,20 +2198,21 @@ export function AmalSection() {
 
         <div className="wsp-amal-quick-grid">
           <button type="button" className="wsp-amal-quick-item" onClick={openInteractive}>
-            <span className="wsp-amal-quick-ico"><BookOpen size={18} /></span>
+            <span className="wsp-amal-quick-ico"><TasbihIcon size={18} /></span>
             <span className="wsp-amal-quick-txt">
-              <strong>ذكر يوم {day.name}</strong>
-              <small>{day.dhikr}</small>
+              <strong>الذكر</strong>
+              <small>{day.dhikr} · {toArabicDigits(primaryDhikrCount)} / ١٠٠</small>
+              <span className="wsp-amal-mini-bar"><i style={{ width: `${dhikrPct}%` }} /></span>
             </span>
+            {primaryDhikrCount >= 100 && <span className="wsp-amal-quick-done">✓</span>}
           </button>
 
           <button type="button" className="wsp-amal-quick-item" onClick={openInteractive}>
-            <span className="wsp-amal-quick-ico"><TasbihIcon size={18} /></span>
+            <span className="wsp-amal-quick-ico"><BookOpen size={18} /></span>
             <span className="wsp-amal-quick-txt">
-              <strong>الذكر المئوي</strong>
-              <span className="wsp-amal-mini-bar"><i style={{ width: `${dhikrPct}%` }} /></span>
+              <strong>السور</strong>
+              <small>التوحيد والقدر وآية الكرسي</small>
             </span>
-            {dhikrCount >= 100 && <span className="wsp-amal-quick-done">✓</span>}
           </button>
 
           <button type="button" className="wsp-amal-quick-item" onClick={openInteractive}>
@@ -2152,10 +2223,15 @@ export function AmalSection() {
             </span>
           </button>
 
-          <button type="button" className="wsp-amal-quick-item" onClick={openInteractive}>
+          <button
+            type="button"
+            className="wsp-amal-quick-item"
+            onClick={() => (onOpenZiyaratDays ? onOpenZiyaratDays() : openInteractive())}
+          >
             <span className="wsp-amal-quick-ico">🕌</span>
             <span className="wsp-amal-quick-txt">
-              <strong>{day.ziyarahOf}</strong>
+              <strong>زيارة يوم {day.name}</strong>
+              <small>صفحة زيارات الأيام</small>
             </span>
           </button>
         </div>
