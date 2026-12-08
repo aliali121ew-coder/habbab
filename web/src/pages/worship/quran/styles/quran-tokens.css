@@ -55,6 +55,19 @@
   transition: background-color 260ms ease, color 260ms ease, border-color 260ms ease;
 }
 
+.q-root[data-q-font="amiri-quran"] {
+  --q-font-mushaf: 'Amiri Quran', 'Amiri', 'Noto Naskh Arabic', serif;
+}
+.q-root[data-q-font="amiri"] {
+  --q-font-mushaf: 'Amiri', 'Noto Naskh Arabic', serif;
+}
+.q-root[data-q-font="naskh"] {
+  --q-font-mushaf: 'Noto Naskh Arabic', 'Amiri', serif;
+}
+.q-root[data-q-font="scheherazade"] {
+  --q-font-mushaf: 'Scheherazade New', 'Amiri', serif;
+}
+
 /* ── True OLED Dark Theme ── */
 .q-root[data-q-theme="dark"] {
   --q-bg: #000000;

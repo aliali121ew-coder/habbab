@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Bookmark, BookOpen, Check, Copy, Image as ImageIcon, Play, Share2, X } from 'lucide-react';
 import type { MushafAyah } from '../data/pageLoader';
 import { idbSet, type StoredBookmark } from '../db/quranDb';
-import { useQuran } from '../store/quranStore';
+import { getQuranFont, useQuran } from '../store/quranStore';
 
 const SHARE_THEMES = [
   { id: 'emerald', label: 'زمردي', bg1: '#164632', bg2: '#23694B', ink: '#FAF8F3', gold: '#E8C77A' },
@@ -33,6 +33,7 @@ async function renderAyahCardBlob(
   page: number,
   themeId: (typeof SHARE_THEMES)[number]['id'],
   numStr: string,
+  fontFamily: string,
 ): Promise<Blob | null> {
   const theme = SHARE_THEMES.find((t) => t.id === themeId) ?? SHARE_THEMES[0];
   const canvas = document.createElement('canvas');
@@ -66,7 +67,7 @@ async function renderAyahCardBlob(
   // Verse text
   const fontSize = ayah.text.length > 260 ? 38 : ayah.text.length > 140 ? 46 : 56;
   ctx.fillStyle = theme.ink;
-  ctx.font = `700 ${fontSize}px "Amiri", "Noto Naskh Arabic", serif`;
+  ctx.font = `700 ${fontSize}px ${fontFamily}`;
   const lines = wrapArabicLines(ctx, ayah.text, 840);
   const lineH = fontSize * 1.9;
   const totalH = lines.length * lineH;
@@ -99,7 +100,7 @@ export function AyahContextMenu({
   onOpenTafsir?: (ayah: MushafAyah) => void;
   onPlayAyah?: (ayah: MushafAyah) => void;
 }) {
-  const { num } = useQuran();
+  const { settings, num } = useQuran();
   const [copied, setCopied] = useState(false);
   const [bookmarked, setBookmarked] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
@@ -144,7 +145,13 @@ export function AyahContextMenu({
   const downloadOrShareImage = async () => {
     setSharing(true);
     try {
-      const blob = await renderAyahCardBlob(ayah, page, shareTheme, ayahNum);
+      const blob = await renderAyahCardBlob(
+        ayah,
+        page,
+        shareTheme,
+        ayahNum,
+        getQuranFont(settings.fontFamily).canvasFamily,
+      );
       if (!blob) return;
       const file = new File([blob], `ayah-${ayah.surah}-${ayah.n}.png`, { type: 'image/png' });
       if (navigator.canShare?.({ files: [file] })) {

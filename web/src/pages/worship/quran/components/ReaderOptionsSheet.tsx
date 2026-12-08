@@ -9,6 +9,8 @@ import {
 import { idbGet, idbSet } from '../db/quranDb';
 import { TOTAL_PAGES } from '../data/mushafMeta';
 import {
+  getQuranFont,
+  QURAN_FONTS,
   useQuran,
   type DigitStyle,
   type FlipMode,
@@ -111,6 +113,7 @@ export function ReaderOptionsSheet({
 
   const currentSpeed = settings.flipSpeed ?? 1;
   const isScrollMode = settings.flipMode === 'scroll';
+  const activeFont = getQuranFont(settings.fontFamily);
 
   const themes: { id: QuranThemePref; label: string; bg: string; border: string; ink: string }[] = [
     { id: 'light', label: 'نهاري', bg: '#FDFBF5', border: '#C8AD68', ink: '#1B1B1B' },
@@ -242,6 +245,34 @@ export function ReaderOptionsSheet({
               >
                 أ+
               </button>
+            </div>
+          </div>
+
+          {/* 2ب. نوع الخط القرآني */}
+          <div className="qr-menu-group">
+            <div className="qr-menu-group-head">
+              <span><Type size={15} /> نوع الخط</span>
+              <b className="qr-menu-pill">{activeFont.label}</b>
+            </div>
+            <div className="qr-menu-font-grid" role="radiogroup" aria-label="نوع الخط القرآني">
+              {QURAN_FONTS.map((f) => {
+                const active = settings.fontFamily === f.id;
+                return (
+                  <button
+                    key={f.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    className={`qr-menu-font-card${active ? ' active' : ''}`}
+                    onClick={() => updateSettings({ fontFamily: f.id })}
+                  >
+                    <span className="qr-menu-font-sample" style={{ fontFamily: f.cssFamily }}>
+                      {f.sample}
+                    </span>
+                    <span className="qr-menu-font-name">{f.label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 

@@ -8,6 +8,7 @@ export interface MushafRenderOptions {
   dpr: number;
   theme: QuranTheme;
   fontSize: number;
+  fontFamily?: string;
   tajweed: boolean;
   num: (v: number | string) => string;
 }
@@ -62,6 +63,7 @@ function cacheKey(data: MushafPageData, opts: MushafRenderOptions): string {
     opts.dpr.toFixed(2),
     opts.theme,
     opts.fontSize,
+    opts.fontFamily ?? '',
     opts.tajweed ? 1 : 0,
     opts.num(1),
   ].join(':');
@@ -123,9 +125,10 @@ function layoutBlocksAtFontSize(
   contentW: number,
   fs: number,
   lineRatio: number,
+  fontFamily: string,
 ): { prepared: PreparedBlock[]; totalH: number; spaceW: number } {
-  const mainFont = `400 ${fs.toFixed(2)}px "Amiri", "Noto Naskh Arabic", serif`;
-  const rosetteFont = `700 ${(fs * 0.78).toFixed(2)}px "Amiri", "Noto Naskh Arabic", serif`;
+  const mainFont = `400 ${fs.toFixed(2)}px ${fontFamily}`;
+  const rosetteFont = `700 ${(fs * 0.78).toFixed(2)}px ${fontFamily}`;
   ctx.font = mainFont;
   const spaceW = ctx.measureText(' ').width * 1.1;
   const lineH = fs * lineRatio;
@@ -318,6 +321,7 @@ function drawPageAutoFit(
     rawBlocks[i].tokens = tokenizeAyahs(groupedAyahs[i], opts.num);
   }
 
+  const fontFamily = opts.fontFamily || '"Amiri", "Noto Naskh Arabic", serif';
   const fontScale = (opts.fontSize || 24) / 24;
   const baseLineRatio = fontScale > 1
     ? Math.max(1.66, 1.92 - (fontScale - 1) * 0.62)
@@ -326,13 +330,13 @@ function drawPageAutoFit(
   let hi = 30;
   for (let iter = 0; iter < 7; iter++) {
     const mid = (lo + hi) / 2;
-    const test = layoutBlocksAtFontSize(ctx, rawBlocks, contentW, mid, baseLineRatio);
+    const test = layoutBlocksAtFontSize(ctx, rawBlocks, contentW, mid, baseLineRatio, fontFamily);
     if (test.totalH <= availH) lo = mid;
     else hi = mid;
   }
 
   const bestFs = Math.max(10.5, Math.min(38, lo * fontScale));
-  const fit = layoutBlocksAtFontSize(ctx, rawBlocks, contentW, bestFs, baseLineRatio);
+  const fit = layoutBlocksAtFontSize(ctx, rawBlocks, contentW, bestFs, baseLineRatio, fontFamily);
   const totalLines = fit.prepared.reduce((acc, b) => acc + b.lines.length, 0);
 
   // Gently stretch line-height up to 2.22 if there is extra vertical breathing room, else center cleanly
@@ -348,8 +352,8 @@ function drawPageAutoFit(
   );
 
   let cursorY = headH + 8 + (fontScale > 1.01 ? 0 : Math.max(0, (availH - finalTotalH) / 2));
-  const mainFont = `400 ${bestFs.toFixed(2)}px "Amiri", "Noto Naskh Arabic", serif`;
-  const rosetteFont = `700 ${(bestFs * 0.78).toFixed(2)}px "Amiri", "Noto Naskh Arabic", serif`;
+  const mainFont = `400 ${bestFs.toFixed(2)}px ${fontFamily}`;
+  const rosetteFont = `700 ${(bestFs * 0.78).toFixed(2)}px ${fontFamily}`;
 
   for (const block of fit.prepared) {
     if (block.startsSurah) {
@@ -367,14 +371,14 @@ function drawPageAutoFit(
       ctx.stroke();
       ctx.restore();
 
-      ctx.font = `700 ${Math.max(15, Math.min(20, bestFs * 0.98)).toFixed(1)}px "Amiri", "Noto Naskh Arabic", serif`;
+      ctx.font = `700 ${Math.max(15, Math.min(20, bestFs * 0.98)).toFixed(1)}px ${fontFamily}`;
       ctx.fillStyle = pal.primary;
       ctx.textAlign = 'center';
       ctx.fillText(block.surahName, w / 2, cursorY + block.bannerH * 0.7);
       cursorY += block.bannerH + 6;
 
       if (block.basmalaH > 0) {
-        ctx.font = `700 ${(bestFs * 1.18).toFixed(1)}px "Amiri", "Noto Naskh Arabic", serif`;
+        ctx.font = `700 ${(bestFs * 1.18).toFixed(1)}px ${fontFamily}`;
         ctx.fillStyle = pal.primary;
         ctx.textAlign = 'center';
         ctx.fillText('بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ', w / 2, cursorY + block.basmalaH * 0.72);

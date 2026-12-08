@@ -912,6 +912,45 @@
   flex: none;
 }
 
+.qr-menu-font-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.qr-menu-font-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 10px 8px;
+  border-radius: 12px;
+  border: 1.5px solid var(--q-line);
+  background: var(--q-surface);
+  color: var(--q-ink);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease;
+}
+.qr-menu-font-card.active {
+  border-color: var(--q-primary);
+  background: var(--q-primary-soft);
+  color: var(--q-primary);
+}
+.qr-menu-font-sample {
+  font-size: 1.25rem;
+  line-height: 1.5;
+  font-weight: 400;
+}
+.qr-menu-font-name {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--q-ink-2);
+}
+.qr-menu-font-card.active .qr-menu-font-name {
+  color: var(--q-primary);
+}
+
 .qr-menu-theme-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

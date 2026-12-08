@@ -9,7 +9,7 @@ import {
 } from '../data/pageLoader';
 import { TOTAL_PAGES, juzForPage, surahForPage } from '../data/mushafMeta';
 import { ayahAudioKey, getAyahAudioUrl, getReciterById } from '../data/reciters';
-import { useQuran } from '../store/quranStore';
+import { getQuranFont, useQuran } from '../store/quranStore';
 import { playPageFlipSound, warmPageAudio } from '../utils/pageSound';
 import { prewarmPageCanvases, renderMushafPageCanvas } from '../utils/mushafCanvasRenderer';
 import { QIconButton } from '../components/ui/Primitives';
@@ -493,11 +493,12 @@ export function MushafReader({
         dpr,
         theme: resolvedTheme,
         fontSize: settings.fontSize,
+        fontFamily: getQuranFont(settings.fontFamily).canvasFamily,
         tajweed: settings.tajweed,
         num,
       },
     );
-  }, [useWebGL, page, pagesMap, bookSize.w, bookSize.h, resolvedTheme, settings.fontSize, settings.tajweed, num]);
+  }, [useWebGL, page, pagesMap, bookSize.w, bookSize.h, resolvedTheme, settings.fontSize, settings.fontFamily, settings.tajweed, num]);
 
   // Wake Lock API
   useEffect(() => {
@@ -518,6 +519,7 @@ export function MushafReader({
       dpr,
       theme: themeRef.current,
       fontSize: settingsRef.current.fontSize,
+      fontFamily: getQuranFont(settingsRef.current.fontFamily).canvasFamily,
       tajweed: settingsRef.current.tajweed,
       num: numRef.current,
     };
@@ -965,7 +967,7 @@ export function MushafReader({
 
   const surahMeta = surahForPage(page);
   const juzMeta = juzForPage(page);
-  const fitTrigger = `${bookSize.w}x${bookSize.h}`;
+  const fitTrigger = `${bookSize.w}x${bookSize.h}:${settings.fontFamily}`;
 
   // Numerically sorted active sheet keys so React NEVER moves, unmounts, or remounts the winning page DOM!
   const activeSheetPages = turnState
@@ -975,7 +977,7 @@ export function MushafReader({
   const webglActive = Boolean(turnState && turnState.mode === 'webgl');
 
   return (
-    <div className="q-root qr-fullscreen" dir="rtl" data-q-theme={resolvedTheme}>
+    <div className="q-root qr-fullscreen" dir="rtl" data-q-theme={resolvedTheme} data-q-font={settings.fontFamily}>
       {/* Clean Top Header Bar with 3-Dots Options Button */}
       <header className="qr-topbar">
         <QIconButton onClick={onClose} aria-label="العودة إلى الفهرس">

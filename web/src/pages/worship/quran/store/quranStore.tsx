@@ -8,6 +8,48 @@ export type FlipMode = 'curl' | 'slide' | 'scroll';
 export type FlipSoundStyle = 'soft' | 'whisper' | 'crisp';
 export type DigitStyle = 'arabic' | 'latin';
 export type QuranTab = 'index' | 'search' | 'bookmarks' | 'settings';
+export type QuranFontId = 'amiri-quran' | 'amiri' | 'naskh' | 'scheherazade';
+
+export const QURAN_FONTS: readonly {
+  id: QuranFontId;
+  label: string;
+  sample: string;
+  cssFamily: string;
+  canvasFamily: string;
+}[] = [
+  {
+    id: 'amiri-quran',
+    label: 'خط المصحف (العثماني)',
+    sample: 'بِسْمِ ٱللَّهِ',
+    cssFamily: "'Amiri Quran', 'Amiri', 'Noto Naskh Arabic', serif",
+    canvasFamily: '"Amiri Quran", "Amiri", "Noto Naskh Arabic", serif',
+  },
+  {
+    id: 'amiri',
+    label: 'أميري',
+    sample: 'بِسْمِ ٱللَّهِ',
+    cssFamily: "'Amiri', 'Noto Naskh Arabic', serif",
+    canvasFamily: '"Amiri", "Noto Naskh Arabic", serif',
+  },
+  {
+    id: 'naskh',
+    label: 'النسخ',
+    sample: 'بِسْمِ ٱللَّهِ',
+    cssFamily: "'Noto Naskh Arabic', 'Amiri', serif",
+    canvasFamily: '"Noto Naskh Arabic", "Amiri", serif',
+  },
+  {
+    id: 'scheherazade',
+    label: 'شهرزاد',
+    sample: 'بِسْمِ ٱللَّهِ',
+    cssFamily: "'Scheherazade New', 'Amiri', serif",
+    canvasFamily: '"Scheherazade New", "Amiri", serif',
+  },
+];
+
+export function getQuranFont(id?: QuranFontId) {
+  return QURAN_FONTS.find((f) => f.id === id) ?? QURAN_FONTS[1];
+}
 
 export interface LastRead {
   surah: number;
@@ -20,6 +62,7 @@ export interface QuranSettings {
   themePref: QuranThemePref;
   digits: DigitStyle;
   fontSize: number;
+  fontFamily: QuranFontId;
   flipMode: FlipMode;
   flipSpeed: number;
   tajweed: boolean;
@@ -41,6 +84,7 @@ const DEFAULT_SETTINGS: QuranSettings = {
   themePref: 'auto',
   digits: 'arabic',
   fontSize: 24,
+  fontFamily: 'amiri',
   flipMode: 'curl',
   flipSpeed: 1,
   tajweed: false,
@@ -62,7 +106,10 @@ function loadSettings(): QuranSettings {
     const validReciter = parsed.reciterId && QURAN_RECITERS.some((r) => r.id === parsed.reciterId)
       ? parsed.reciterId
       : DEFAULT_SETTINGS.reciterId;
-    return { ...DEFAULT_SETTINGS, ...parsed, reciterId: validReciter };
+    const validFont = parsed.fontFamily && QURAN_FONTS.some((f) => f.id === parsed.fontFamily)
+      ? parsed.fontFamily
+      : DEFAULT_SETTINGS.fontFamily;
+    return { ...DEFAULT_SETTINGS, ...parsed, reciterId: validReciter, fontFamily: validFont };
   } catch {
     return DEFAULT_SETTINGS;
   }

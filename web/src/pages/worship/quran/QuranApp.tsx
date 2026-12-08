@@ -123,14 +123,14 @@ function QuranOnboarding() {
 }
 
 function QuranWorkspace({ onBackToWorship }: { onBackToWorship: () => void }) {
-  const { resolvedTheme, updateSettings } = useQuran();
+  const { settings, resolvedTheme, updateSettings } = useQuran();
   const [activeTab, setActiveTab] = useState<QuranTab>('index');
   const [readingTarget, setReadingTarget] = useState<OpenTarget | null>(null);
 
   const pickTheme = (t: QuranTheme) => updateSettings({ themePref: t });
 
   return (
-    <div className="q-root q-shell" dir="rtl" data-q-theme={resolvedTheme}>
+    <div className="q-root q-shell" dir="rtl" data-q-theme={resolvedTheme} data-q-font={settings.fontFamily}>
       <QuranOnboarding />
 
       {readingTarget && (
