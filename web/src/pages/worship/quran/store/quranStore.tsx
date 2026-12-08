@@ -8,7 +8,7 @@ export type FlipMode = 'curl' | 'slide' | 'scroll';
 export type FlipSoundStyle = 'soft' | 'whisper' | 'crisp';
 export type DigitStyle = 'arabic' | 'latin';
 export type QuranTab = 'index' | 'search' | 'bookmarks' | 'settings';
-export type QuranFontId = 'amiri-quran' | 'amiri' | 'naskh' | 'scheherazade';
+export type QuranFontId = 'uthmani' | 'amiri' | 'naskh' | 'modern';
 
 export const QURAN_FONTS: readonly {
   id: QuranFontId;
@@ -18,32 +18,32 @@ export const QURAN_FONTS: readonly {
   canvasFamily: string;
 }[] = [
   {
-    id: 'amiri-quran',
-    label: 'خط المصحف (العثماني)',
-    sample: 'بِسْمِ ٱللَّهِ',
-    cssFamily: "'Amiri Quran', 'Amiri', 'Noto Naskh Arabic', serif",
-    canvasFamily: '"Amiri Quran", "Amiri", "Noto Naskh Arabic", serif',
+    id: 'uthmani',
+    label: 'المصحف العثماني',
+    sample: 'ٱلْحَمْدُ لِلَّهِ',
+    cssFamily: "'KFGQPC Uthmanic HAFS', 'Amiri', serif",
+    canvasFamily: '"KFGQPC Uthmanic HAFS", "Amiri", serif',
   },
   {
     id: 'amiri',
     label: 'أميري',
-    sample: 'بِسْمِ ٱللَّهِ',
+    sample: 'ٱلْحَمْدُ لِلَّهِ',
     cssFamily: "'Amiri', 'Noto Naskh Arabic', serif",
     canvasFamily: '"Amiri", "Noto Naskh Arabic", serif',
   },
   {
     id: 'naskh',
     label: 'النسخ',
-    sample: 'بِسْمِ ٱللَّهِ',
+    sample: 'ٱلْحَمْدُ لِلَّهِ',
     cssFamily: "'Noto Naskh Arabic', 'Amiri', serif",
     canvasFamily: '"Noto Naskh Arabic", "Amiri", serif',
   },
   {
-    id: 'scheherazade',
-    label: 'شهرزاد',
-    sample: 'بِسْمِ ٱللَّهِ',
-    cssFamily: "'Scheherazade New', 'Amiri', serif",
-    canvasFamily: '"Scheherazade New", "Amiri", serif',
+    id: 'modern',
+    label: 'حديث',
+    sample: 'ٱلْحَمْدُ لِلَّهِ',
+    cssFamily: "'IBM Plex Sans Arabic', 'Noto Kufi Arabic', sans-serif",
+    canvasFamily: '"IBM Plex Sans Arabic", "Noto Kufi Arabic", sans-serif',
   },
 ];
 

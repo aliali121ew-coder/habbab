@@ -1,3 +1,11 @@
+@font-face {
+  font-family: 'KFGQPC Uthmanic HAFS';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../../../../assets/fonts/UthmanicHafs.woff2') format('woff2');
+}
+
 /* ══════════════════════════════════════════════════════════════════════════════
    Quran Section Design System — Three Themes (Light · OLED Dark · Warm Sepia)
    All colors defined strictly via CSS custom properties; logical RTL properties.
@@ -55,8 +63,8 @@
   transition: background-color 260ms ease, color 260ms ease, border-color 260ms ease;
 }
 
-.q-root[data-q-font="amiri-quran"] {
-  --q-font-mushaf: 'Amiri Quran', 'Amiri', 'Noto Naskh Arabic', serif;
+.q-root[data-q-font="uthmani"] {
+  --q-font-mushaf: 'KFGQPC Uthmanic HAFS', 'Amiri', serif;
 }
 .q-root[data-q-font="amiri"] {
   --q-font-mushaf: 'Amiri', 'Noto Naskh Arabic', serif;
@@ -64,8 +72,8 @@
 .q-root[data-q-font="naskh"] {
   --q-font-mushaf: 'Noto Naskh Arabic', 'Amiri', serif;
 }
-.q-root[data-q-font="scheherazade"] {
-  --q-font-mushaf: 'Scheherazade New', 'Amiri', serif;
+.q-root[data-q-font="modern"] {
+  --q-font-mushaf: 'IBM Plex Sans Arabic', 'Noto Kufi Arabic', sans-serif;
 }
 
 /* ── True OLED Dark Theme ── */

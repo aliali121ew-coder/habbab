@@ -912,6 +912,72 @@
   flex: none;
 }
 
+.qr-menu-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0 16px 12px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--q-surface-2);
+  border: 1px solid var(--q-line);
+}
+.qr-menu-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 6px 6px;
+  border-radius: 10px;
+  border: 0;
+  background: transparent;
+  color: var(--q-ink-2);
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+.qr-menu-tabs button.active {
+  background: var(--q-surface);
+  color: var(--q-primary);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 8%);
+}
+
+.qr-menu-preview {
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1.5px solid color-mix(in srgb, var(--q-page-frame) 65%, var(--q-line));
+  background: var(--q-page-paper);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--q-page-frame) 22%, transparent);
+  display: grid;
+  gap: 6px;
+}
+.qr-menu-preview-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: var(--q-ink-3);
+}
+.qr-menu-preview-meta b {
+  color: var(--q-primary);
+}
+.qr-menu-preview-text {
+  margin: 0;
+  text-align: center;
+  line-height: 1.95;
+  color: var(--q-ink);
+  transition: font-size 120ms ease;
+}
+.qr-menu-preview-rosette {
+  font-size: 0.8em;
+  color: var(--q-gold);
+}
+
 .qr-menu-font-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -938,11 +1004,14 @@
   color: var(--q-primary);
 }
 .qr-menu-font-sample {
-  font-size: 1.25rem;
-  line-height: 1.5;
+  font-size: 1.28rem;
+  line-height: 1.55;
   font-weight: 400;
 }
 .qr-menu-font-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: 0.72rem;
   font-weight: 800;
   color: var(--q-ink-2);
