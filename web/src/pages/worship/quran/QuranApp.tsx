@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Bookmark, BookOpen, Search, Settings } from 'lucide-react';
 import './styles/quran-tokens.css';
-import { QuranProvider, useQuran, type QuranTab, type QuranTheme } from './store/quranStore';
+import { QuranProvider, useQuran, type QuranTab } from './store/quranStore';
 import { QuranIndex, type OpenTarget } from './screens/QuranIndex';
 import { QuranSearch } from './screens/QuranSearch';
 import { MushafReader } from './screens/MushafReader';
@@ -123,11 +123,9 @@ function QuranOnboarding() {
 }
 
 function QuranWorkspace({ onBackToWorship }: { onBackToWorship: () => void }) {
-  const { settings, resolvedTheme, updateSettings } = useQuran();
+  const { settings, resolvedTheme } = useQuran();
   const [activeTab, setActiveTab] = useState<QuranTab>('index');
   const [readingTarget, setReadingTarget] = useState<OpenTarget | null>(null);
-
-  const pickTheme = (t: QuranTheme) => updateSettings({ themePref: t });
 
   return (
     <div className="q-root q-shell" dir="rtl" data-q-theme={resolvedTheme} data-q-font={settings.fontFamily}>
@@ -146,35 +144,18 @@ function QuranWorkspace({ onBackToWorship }: { onBackToWorship: () => void }) {
 
       {!readingTarget && (
         <>
-          {/* Clean Header matching reference: Right back arrow · Centered «القرآن الكريم» · Left 3-theme quick dots */}
+          {/* Clean Islamic Header: Back arrow · Centered Kufi title + subtitle · Balanced emblem */}
           <header className="q-header">
             <QIconButton onClick={onBackToWorship} aria-label="العودة إلى العبادات">
               <ArrowRight size={22} />
             </QIconButton>
-            <h1 className="q-header-title">القرآن الكريم</h1>
-            <div className="q-theme-dots" role="group" aria-label="مظهر القرآن">
-              <button
-                type="button"
-                className={`q-theme-dot light${resolvedTheme === 'light' ? ' on' : ''}`}
-                onClick={() => pickTheme('light')}
-                aria-label="المظهر النهاري"
-                title="نهاري"
-              />
-              <button
-                type="button"
-                className={`q-theme-dot sepia${resolvedTheme === 'sepia' ? ' on' : ''}`}
-                onClick={() => pickTheme('sepia')}
-                aria-label="المظهر الورقي الدافئ"
-                title="ورقي دافئ"
-              />
-              <button
-                type="button"
-                className={`q-theme-dot dark${resolvedTheme === 'dark' ? ' on' : ''}`}
-                onClick={() => pickTheme('dark')}
-                aria-label="المظهر الليلي الحقيقي"
-                title="ليلي OLED"
-              />
+            <div className="q-header-center">
+              <h1 className="q-header-title">القرآن الكريم</h1>
+              <span className="q-header-sub">المصحف الشريف المرتّل</span>
             </div>
+            <span className="q-header-emblem" aria-hidden="true">
+              <BookOpen size={18} />
+            </span>
           </header>
 
           {/* Compact Quran Sub-Navigation (Index · Search · Bookmarks · Settings) */}

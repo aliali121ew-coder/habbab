@@ -290,21 +290,52 @@
   }
 }
 
-/* Header bar: right back arrow · centered title · left quick actions */
+/* Header bar: right back arrow · centered Kufi title · left balanced emblem */
 .q-header {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
   align-items: center;
-  gap: 8px;
-  padding-block: 2px;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--q-r-lg);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--q-gold) 7%, var(--q-surface)),
+    var(--q-surface) 70%
+  );
+  border: 1px solid color-mix(in srgb, var(--q-gold) 28%, var(--q-line));
+  box-shadow: var(--q-shadow-sm);
+}
+.q-header-center {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  min-width: 0;
 }
 .q-header-title {
   margin: 0;
   text-align: center;
-  font-size: 1.38rem;
-  font-weight: 800;
+  font-family: var(--q-font-title);
+  font-size: 1.42rem;
+  font-weight: 700;
+  line-height: 1.25;
   color: var(--q-ink);
-  letter-spacing: -0.01em;
+}
+.q-header-sub {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--q-gold);
+  letter-spacing: 0.01em;
+}
+.q-header-emblem {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  background: var(--q-primary-soft);
+  border: 1px solid var(--q-primary-border);
+  color: var(--q-primary);
 }
 .q-header-actions {
   display: flex;

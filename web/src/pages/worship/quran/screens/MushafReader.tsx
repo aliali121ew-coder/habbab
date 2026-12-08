@@ -277,7 +277,7 @@ function MushafPageSheet({
       )}
 
       <div className="qr-page-foot">
-        <span>— {num(data.page)} —</span>
+        <span className="qr-page-num-pill">{num(data.page)}</span>
       </div>
       <div className="qr-gut" aria-hidden="true" />
       {showCornerHint && data.page < TOTAL_PAGES && (
