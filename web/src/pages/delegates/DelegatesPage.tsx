@@ -3,6 +3,7 @@ import { Activity, ChevronLeft, EllipsisVertical, IdCard, Search, Trash2, Trendi
 import { api, type DelegateSummary, type Me, type Overview } from '../../api';
 import { Modal } from '../../components/Modal';
 import { StateMessage } from '../../components/StateMessage';
+import { PhonePageTitle } from '../../components/PhonePageTitle';
 import { MONTH_NAMES, formatNumber, formatPercent, initialOf, monthIndex } from '../../format';
 import { registerHref } from '../../route';
 import { Donut } from '../subscribers/StatCards';
@@ -219,7 +220,12 @@ export function DelegatesPage({ me }: { me: Me }) {
 
       {overview && (
         <div className="people">
-          {isMobile ? <PhoneSummary overview={overview} currency={me.currency} /> : (
+          {isMobile ? (
+            <>
+              <PhonePageTitle icon={<Users />} title="المندوبون" />
+              <PhoneSummary overview={overview} currency={me.currency} />
+            </>
+          ) : (
             // Desktop: one parent card holds the month's summary and the list's title and tools.
             <section className="people-parent" aria-label="ملخص المندوبين وأدوات القائمة">
               <Summary overview={overview} currency={me.currency} />

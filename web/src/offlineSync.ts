@@ -18,7 +18,7 @@ const EVERY_MS = 60 * 60_000;
 const DETAILS_EVERY_MS = 6 * 60 * 60_000;
 const DETAILS_MAX = 800;
 const PHOTOS_MAX = 400;
-const PARALLEL = 4;
+const PARALLEL = 3;
 
 export interface SyncState {
   /** When the last full run ended (ms), 0 never. */
@@ -111,7 +111,8 @@ function startingPaths(me: Me): string[] {
 // ── Running ───────────────────────────────────────────────────────────────────
 const get = async (path: string, signal: AbortSignal): Promise<Response | null> => {
   try {
-    const response = await fetch(`/api${path}`, { credentials: 'same-origin', signal });
+    // Low priority: what the person opens always goes before this background download.
+    const response = await fetch(`/api${path}`, { credentials: 'same-origin', signal, priority: 'low' } as RequestInit);
     return response;
   } catch {
     return null;
@@ -201,7 +202,7 @@ export async function syncForOffline(me: Me, { force = false } = {}) {
   state.total += photoLinks.length;
   announce();
   await pool(photoLinks, async (link) => {
-    try { await fetch(link, { credentials: 'same-origin', signal }); } catch { /* next run */ }
+    try { await fetch(link, { credentials: 'same-origin', signal, priority: 'low' } as RequestInit); } catch { /* next run */ }
   }, signal);
 
   const fresh = more.filter((path) => !paths.has(path));

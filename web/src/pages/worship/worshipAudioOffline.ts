@@ -105,7 +105,8 @@ export async function downloadAllWorshipAudio(force = false): Promise<void> {
         cursor += 1;
         const url = missing[idx];
         try {
-          const res = await fetch(url, { credentials: 'same-origin' });
+          // Low priority: the page the person opens always goes before background audio.
+          const res = await fetch(url, { credentials: 'same-origin', priority: 'low' } as RequestInit);
           if (res.ok && res.status === 200) {
             await cache.put(url, res);
             cachedCount += 1;

@@ -8,6 +8,7 @@ import { useBranding } from '../../branding';
 import { formatNumber } from '../../format';
 import { compressAvatar } from '../../image';
 import { SortTh, compare, nextSort, type SortState } from '../../components/SortTh';
+import { PhonePageTitle } from '../../components/PhonePageTitle';
 import { printWhenReady } from '../../components/printWhenReady';
 import { loadFamiliesStore } from '../../data/families';
 import { WhatsAppMark } from '../subscribers/WhatsAppButton';
@@ -216,6 +217,7 @@ export function PatientsPage({ me }: { me: Me }) {
 
   return (
     <div className={`pt${me.role === 'delegate' ? ' pt-readonly' : ''}`}>
+      <PhonePageTitle icon={<HeartPulse />} title="المرضى" />
       <header className="pt-top">
         <span className="pt-top-icon" aria-hidden><HeartPulse size={24} /></span>
         <div className="pt-top-text">

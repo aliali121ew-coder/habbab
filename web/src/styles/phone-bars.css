@@ -5,6 +5,20 @@
    Phones only (layout changes are phone-only); the theme colours follow --bar-active. */
 
 .topbar-title { display: none; }
+.phone-page-title { display: none; }
+@media (max-width: 767px) {
+  /* The page's name inside the page (components/PhonePageTitle.tsx), as on the families page. */
+  .phone-page-title { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; }
+  .phone-page-title-icon {
+    width: 48px; height: 48px; flex: none; display: grid; place-items: center; border-radius: 16px; color: #fff;
+    background: linear-gradient(145deg, color-mix(in srgb, var(--bar-active) 80%, #fff), var(--bar-active));
+  }
+  .phone-page-title-icon svg { width: 24px; height: 24px; }
+  .phone-page-title h1 {
+    flex: 1; min-width: 0; margin: 0; white-space: nowrap;
+    font-size: clamp(18px, 6vw, 22px); font-weight: 800; line-height: 1.25; color: var(--ink);
+  }
+}
 .bottom-nav { display: none; }
 .install-overlay { display: none; }
 

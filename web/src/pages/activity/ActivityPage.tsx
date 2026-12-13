@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { api, type Me } from '../../api';
 import { StateMessage } from '../../components/StateMessage';
+import { PhonePageTitle } from '../../components/PhonePageTitle';
 import { MONTH_NAMES, formatNumber } from '../../format';
 
 interface Entry {
@@ -366,6 +367,7 @@ export function ActivityPage({ me }: { me: Me }) {
 
   return (
     <div className="alog">
+      <PhonePageTitle icon={<Activity />} title="سجل العمليات" />
       <section className="alog-stats" aria-label="ملخص الفترة">
         <StatCard icon={LogIn} tone="ok" title="دخول ناجح" value={stats?.logins ?? 0} note={usersLabel(stats?.login_users ?? 0, 'لا مستخدمين')} />
         <StatCard icon={ShieldCheck} tone="muted" title="محاولات فاشلة" value={stats?.failed ?? 0} note={stats?.failed ? usersLabel(stats.failed_users, '') : 'لا محاولات'} />

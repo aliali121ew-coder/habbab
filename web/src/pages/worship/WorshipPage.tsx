@@ -4,6 +4,7 @@ import { AmalSection, IstikharaSection, QiblaSection, ReaderSection } from './Wo
 import { PrayerTimesScreen, PrayerTopBannerCard } from './PrayerTimesSection';
 import { QuranApp } from './quran/QuranApp';
 import { WorshipBack } from './useWorshipBack';
+import { PhonePageTitle } from '../../components/PhonePageTitle';
 import quranCardUrl from '../../assets/worship/quran.webp';
 import duasCardUrl from '../../assets/worship/duas.webp';
 import ziyaratCardUrl from '../../assets/worship/ziyarat.webp';
@@ -81,6 +82,7 @@ export function WorshipPage() {
 
           {!section ? (
             <>
+              <PhonePageTitle icon={<Mosque />} title="العبادات" />
               {/* Top Prayer Times Card ABOVE the Worship Cards */}
               <PrayerTopBannerCard onOpen={() => setSection('prayers')} />
 
