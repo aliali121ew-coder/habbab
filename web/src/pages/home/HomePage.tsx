@@ -1,9 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { HeartHandshake, HeartPulse, Receipt, UsersRound } from 'lucide-react';
 import { api, type Feature, type Me, type Overview } from '../../api';
 import { StateMessage } from '../../components/StateMessage';
 import { formatNumber, MONTH_NAMES, monthIndex } from '../../format';
-import { HomeDashboard, type DashSection } from './HomeDashboard';
+import { HomeDashboard } from './HomeDashboard';
 // The phone's money overview draws a chart (recharts, the heaviest library): its own file, so the
 // figures show first; a box of the same height holds its place meanwhile.
 const PhoneMoneyOverview = lazy(() => import('./PhoneMoneyOverview').then((m) => ({ default: m.PhoneMoneyOverview })));
@@ -76,17 +75,13 @@ export function HomePage({ me }: { me: Me }) {
 
   useEffect(() => { void load(); }, [load]);
 
-  // This month's families figures and the patients count, counted on the server (families/summary,
-  // patients/count) so the home page never downloads the whole families or patients lists.
+  // This month's families figures, counted on the server (families/summary) so the home page never
+  // downloads the whole families list.
   const [familyFigures, setFamilyFigures] = useState<FamilySummary | null>(null);
-  const [patientCount, setPatientCount] = useState(0);
   useEffect(() => {
     let live = true;
     if (me.features.includes('families')) {
       api<FamilySummary>('/families/summary').then((value) => { if (live) setFamilyFigures(value); }).catch(() => undefined);
-    }
-    if (me.features.includes('patients') && (me.role === 'admin' || me.role === 'health')) {
-      api<{ total: number }>('/patients/count').then((value) => { if (live) setPatientCount(value.total); }).catch(() => undefined);
     }
     return () => { live = false; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -152,12 +147,6 @@ export function HomePage({ me }: { me: Me }) {
   };
 
   if (wide) {
-    const sections: DashSection[] = [
-      { href: '#/delegates', icon: UsersRound, label: 'مندوباً', value: formatNumber(overview.delegate_count), note: `${formatNumber(overview.alive)} مشتركاً حياً` },
-      { href: '#/families', icon: HeartHandshake, label: 'عائلة', value: formatNumber(familyTotal), note: familyArrears > 0 ? `${formatNumber(familyArrears)} بانتظار الصرف` : 'صُرفت مستحقات الشهر', alert: familyArrears > 0 },
-      { href: '#/patients', icon: HeartPulse, label: 'مريضاً', value: formatNumber(patientCount), note: 'ملفات المرضى' },
-      { href: '#/expenses', icon: Receipt, label: 'قيد صرف', value: sheet ? formatNumber(sheet.items.length) : '—', note: 'هذا الشهر' },
-    ];
     return (
       <div dir="rtl" className="fp-root -mx-[14px] -my-3 min-h-[calc(100dvh-56px)] px-4 py-6 md:-mx-[18px] md:px-7">
         <div className="mx-auto max-w-[2400px]">
@@ -169,9 +158,9 @@ export function HomePage({ me }: { me: Me }) {
             spent={sheet ? spentYear : null}
             items={sheet?.items ?? null}
             donationsByMonth={gifts ? cashByMonth : null}
+            donationItems={gifts?.items ?? null}
             donationNote={donationNote}
             familyArrears={familyArrears}
-            sections={sections.filter(shown)}
           />
         </div>
       </div>

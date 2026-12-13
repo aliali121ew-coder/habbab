@@ -6,6 +6,7 @@ import { MONTH_NAMES, formatNumber, formatPercent } from '../../format';
 import { donorHref } from '../../route';
 import type { Donation } from '../aid/DonationDialog';
 import { DonationIconTile, donationIcon, kindTone } from '../aid/donationIcons';
+import { DonationFlowCard } from './DonationFlowCard';
 
 const now = new Date();
 const THIS_YEAR = now.getUTCFullYear();
@@ -20,7 +21,6 @@ type Period = 'day' | 'month' | 'year';
 const DAYS = ['السبت', 'الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة'];
 const TODAY = now.toISOString().slice(0, 10);
 type Kind = 'all' | 'cash' | 'in_kind';
-type Flow = 'cash' | 'in_kind';
 
 // The donations page on a computer, laid out after the approved finance-dashboard picture:
 // an overview header with the period switch, three summary cards (the first one green), the
@@ -38,11 +38,9 @@ export function DonationsDesktop({ items, previousDecemberCash, year, onYear, cu
   const [period, setPeriod] = useState<Period>('month');
   const focus = year === THIS_YEAR ? THIS_MONTH : 11;
   const [month, setMonth] = useState(focus);
-  const [flow, setFlow] = useState<Flow>('cash');
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState<Kind>('all');
   const [limit, setLimit] = useState(10);
-  const [hover, setHover] = useState<number | null>(null);
   // The chosen day (YYYY-MM-DD) when the period is a single day.
   const [day, setDay] = useState<string | null>(null);
 
@@ -103,9 +101,6 @@ export function DonationsDesktop({ items, previousDecemberCash, year, onYear, cu
   const periodLabel = period === 'year' ? `سنة ${year}`
     : period === 'day' && day ? `${Number(day.slice(8, 10))} ${MONTH_NAMES[month]} ${year}`
       : `${MONTH_NAMES[month]} ${year}`;
-  const values = flow === 'cash' ? data.cash : data.goods;
-  const max = Math.max(...values, 1);
-  const shownBar = hover ?? month;
 
   return (
     <div className="dd">
@@ -191,54 +186,7 @@ export function DonationsDesktop({ items, previousDecemberCash, year, onYear, cu
         </section>
 
         {/* ── Giving flow ─────────────────────────── */}
-        <section className="dd-card dd-flow" aria-labelledby="dd-flow-title">
-          <header className="dd-section-head">
-            <div>
-              <h2 id="dd-flow-title">تدفق التبرعات</h2>
-              <p className="dd-flow-total"><bdi>{formatNumber(flow === 'cash' ? data.cash.reduce((s, v) => s + v, 0) : data.goods.reduce((s, v) => s + v, 0))}</bdi> <small>{flow === 'cash' ? currency : 'مساعدة مادية'}</small></p>
-            </div>
-            <div className={`dd-toggle${flow === 'in_kind' ? ' is-goods' : ''}`} role="group" aria-label="نوع التدفق">
-              <button type="button" aria-pressed={flow === 'cash'} onClick={() => setFlow('cash')}>مساعدة مالية</button>
-              <button type="button" aria-pressed={flow === 'in_kind'} onClick={() => setFlow('in_kind')}>مساعدة مادية</button>
-            </div>
-          </header>
-          <div className={`dd-bars${flow === 'in_kind' ? ' is-goods' : ''}`} onPointerLeave={() => setHover(null)}>
-            <div className="dd-grid" aria-hidden>
-              {/* Counts of goods are whole numbers: a line between two counts stays unlabelled. */}
-              {[1, 0.75, 0.5, 0.25, 0].map((part) => <span key={part}><bdi>{flow === 'cash' ? formatNumber(Math.round(max * part)) : Number.isInteger(max * part) ? max * part : ''}</bdi></span>)}
-            </div>
-            <ol>
-              {values.map((value, at) => {
-                const future = year === THIS_YEAR && at > THIS_MONTH;
-                return (
-                  <li key={at} className={`${at === shownBar ? 'is-on' : ''}${future ? ' is-future' : ''}`}>
-                    <button
-                      type="button"
-                      disabled={future}
-                      aria-label={`${MONTH_NAMES[at]}: ${formatNumber(value)}`}
-                      aria-pressed={period === 'month' && at === month}
-                      onPointerEnter={() => setHover(at)}
-                      onFocus={() => setHover(at)}
-                      onClick={() => { setMonth(at); setPeriod('month'); setDay(null); }}
-                    >
-                      <i style={{ blockSize: `${value > 0 ? Math.max((value / max) * 100, 3) : 2}%` }}>
-                        {at === shownBar && value > 0 && <span className="dd-dot" aria-hidden />}
-                      </i>
-                    </button>
-                    {at === shownBar && !future && (
-                      <span className="dd-tip" role="tooltip">
-                        <small>{MONTH_NAMES[at]} <bdi>{year}</bdi></small>
-                        <span className="dd-tip-row cash"><em aria-hidden />مساعدة مالية <b><bdi>{formatNumber(data.cash[at])}</bdi> <small>{currency}</small></b></span>
-                        <span className="dd-tip-row goods"><em aria-hidden />مساعدة مادية <b><bdi>{formatNumber(data.goods[at])}</bdi></b></span>
-                      </span>
-                    )}
-                    <small className="dd-month" title={MONTH_NAMES[at]}>{SHORT_MONTHS[at]}</small>
-                  </li>
-                );
-              })}
-            </ol>
-          </div>
-        </section>
+        <DonationFlowCard items={items} year={year} month={month} currency={currency} onPick={(at) => { setMonth(at); setPeriod('month'); setDay(null); }} />
       </div>
 
       {/* ── Recent donations ─────────────────────────── */}
