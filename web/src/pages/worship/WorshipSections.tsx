@@ -1977,6 +1977,47 @@ export function AmalSection({ onOpenZiyaratDays }: { onOpenZiyaratDays?: (dayInd
   const primaryDhikrCount = dhikrCounts.day ?? 0;
   const dhikrPct = Math.min(100, Math.round((primaryDhikrCount / 100) * 100));
 
+  if (pickedOccasionMonth !== null) {
+    const monthMeta = HIJRI_MONTHS.find((hm) => hm.m === pickedOccasionMonth);
+    const monthItems = SHIA_OCCASIONS.filter((o) => o.m === pickedOccasionMonth);
+    return (
+      <section className="wsp-panel wsp-amal-shell" aria-label={`مناسبات ${monthMeta?.name ?? ''}`}>
+        <WorshipBack level={2} onBack={() => setPickedOccasionMonth(null)} />
+        <div className="wsp-isti-subhead">
+          <button
+            type="button"
+            className="wsp-isti-back-btn"
+            onClick={() => setPickedOccasionMonth(null)}
+            aria-label="العودة للأشهر"
+          >
+            <ArrowRight size={17} />
+          </button>
+          <div className="wsp-isti-subhead-title">
+            <strong>مناسبات شهر {monthMeta?.name}</strong>
+            <small>{toArabicDigits(monthItems.length)} مناسبة شيعية مأثورة</small>
+          </div>
+          <span className="wsp-isti-subhead-icon" aria-hidden="true">🏮</span>
+        </div>
+
+        <div className="wsp-amal-events-list">
+          {monthItems.map((occ, idx) => {
+            const yearMeta = formatOccasionYear(occ, hijriToday.y);
+            return (
+              <div key={`${occ.m}-${occ.d}-${idx}`} className="wsp-amal-event-card">
+                <span className="wsp-amal-event-lantern" aria-hidden="true">🏮</span>
+                <div className="wsp-amal-event-body">
+                  <strong>{occ.hijri}{yearMeta ? ` • ${yearMeta}` : ''}</strong>
+                  <b>{occ.title}</b>
+                  <small>{occ.note}</small>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+    );
+  }
+
   if (showInteractive) {
     return (
       <section className="wsp-panel wsp-amal-shell" aria-label="أعمال الأيام">
@@ -2285,39 +2326,24 @@ export function AmalSection({ onOpenZiyaratDays }: { onOpenZiyaratDays?: (dayInd
           <div className="wsp-occ-months-grid">
             {HIJRI_MONTHS.map((hm) => {
               const items = SHIA_OCCASIONS.filter((o) => o.m === hm.m);
-              const isOpen = pickedOccasionMonth === hm.m;
               const isCurrent = hijriToday.m === hm.m;
               return (
-                <div key={hm.m} className={`wsp-occ-month-card${isOpen ? ' open' : ''}${isCurrent ? ' current' : ''}`}>
-                  <button
-                    type="button"
-                    className="wsp-occ-month-head"
-                    aria-expanded={isOpen}
-                    onClick={() => setPickedOccasionMonth((cur) => (cur === hm.m ? null : hm.m))}
-                  >
-                    <span className="wsp-occ-month-num">{toArabicDigits(hm.m)}</span>
-                    <span className="wsp-occ-month-title">
-                      <strong>{hm.name}</strong>
-                      <small>{toArabicDigits(items.length)} مناسبة{isCurrent ? ' • الشهر الحالي' : ''}</small>
-                    </span>
-                    <span className="wsp-occ-month-chevron" aria-hidden="true">{isOpen ? '▴' : '▾'}</span>
-                  </button>
-
-                  {isOpen && (
-                    <div className="wsp-occ-month-body">
-                      {items.map((occ, idx) => {
-                        const yearMeta = formatOccasionYear(occ, hijriToday.y);
-                        return (
-                          <div key={`${occ.m}-${occ.d}-${idx}`} className="wsp-occ-month-item">
-                            <strong>{occ.hijri}{yearMeta ? ` • ${yearMeta}` : ''}</strong>
-                            <b>{occ.title}</b>
-                            <small>{occ.note}</small>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
+                <button
+                  key={hm.m}
+                  type="button"
+                  className={`wsp-occ-month-card wsp-occ-month-head${isCurrent ? ' current' : ''}`}
+                  onClick={() => {
+                    setPickedOccasionMonth(hm.m);
+                    window.scrollTo(0, 0);
+                  }}
+                >
+                  <span className="wsp-occ-month-num">{toArabicDigits(hm.m)}</span>
+                  <span className="wsp-occ-month-title">
+                    <strong>{hm.name}</strong>
+                    <small>{toArabicDigits(items.length)} مناسبة{isCurrent ? ' • الشهر الحالي' : ''}</small>
+                  </span>
+                  <span className="wsp-occ-month-chevron" aria-hidden="true">←</span>
+                </button>
               );
             })}
           </div>
