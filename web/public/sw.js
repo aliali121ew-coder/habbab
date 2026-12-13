@@ -6,7 +6,7 @@
 // - Photos (/api/files/…): signed and never change, so cached once.
 // - Writes (POST, PATCH, DELETE) always go to the server; nothing is queued here.
 // The app deletes the data cache when anyone signs out (see localRecords.ts).
-const SHELL_CACHE = 'shell-v2';
+const SHELL_CACHE = 'shell-v3';
 const DATA_CACHE = 'api-v1';
 const WORSHIP_AUDIO_CACHE = 'ahbab-worship-audio-v1';
 const KEEP = [SHELL_CACHE, DATA_CACHE, WORSHIP_AUDIO_CACHE];
@@ -26,15 +26,23 @@ self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(SHELL_CACHE);
     await Promise.allSettled(SHELL.map((url) => cache.add(url)));
-    // Also precache the main entry JS/CSS referenced by "/" so offline boot works on first visit.
+    // Also precache all JS/CSS bundles from precache.json (and fallback to "/" HTML) for offline use.
     try {
-      const home = await fetch('/', { cache: 'reload' });
-      if (home.ok) {
-        const html = await home.clone().text();
-        await cache.put('/', home);
-        const assets = [...new Set([...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]))];
-        await Promise.allSettled(assets.map((url) => cache.add(url)));
+      const [homeRes, precacheRes] = await Promise.all([
+        fetch('/', { cache: 'reload' }),
+        fetch('/precache.json', { cache: 'reload' }).catch(() => null),
+      ]);
+      const assets = new Set();
+      if (homeRes.ok) {
+        const html = await homeRes.clone().text();
+        await cache.put('/', homeRes);
+        for (const m of html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)) assets.add(m[1]);
       }
+      if (precacheRes && precacheRes.ok) {
+        const list = await precacheRes.json().catch(() => []);
+        if (Array.isArray(list)) for (const u of list) assets.add(u);
+      }
+      await Promise.allSettled([...assets].map((url) => cache.add(url)));
     } catch {
       // Offline during install: keep whatever SHELL already cached.
     }
@@ -158,9 +166,10 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
 
-  // Auth, system, audit, and signed files must never be cached in shared CacheStorage.
+  // Auth mutations/login, system, audit, and signed files must never be cached in shared CacheStorage.
+  // /api/auth/me IS cached in DATA_CACHE (and cleared on 401 or sign-out) so the app boots offline.
   if (
-    url.pathname.startsWith('/api/auth/')
+    (url.pathname.startsWith('/api/auth/') && url.pathname !== '/api/auth/me')
     || url.pathname.startsWith('/api/audit')
     || url.pathname.startsWith('/api/system/')
     || url.pathname.startsWith('/api/files/')

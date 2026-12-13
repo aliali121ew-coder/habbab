@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -21,6 +21,11 @@ function pruneStaleAssets(): Plugin {
         const path = resolve(assets, name);
         if (!keep.has(path)) rmSync(path, { force: true });
       }
+      // Emit a precache list of all JS/CSS bundles (excluding huge map-only chunks) for sw.js.
+      const precache = Object.keys(bundle)
+        .filter((file) => /\.(js|css)$/.test(file) && !/assets\/(OfflineMap|mapPlaces)-/.test(file))
+        .map((file) => `/${file.replace(/^\/+/, '')}`);
+      writeFileSync(resolve(outDir, 'precache.json'), JSON.stringify(precache));
     },
   };
 }
