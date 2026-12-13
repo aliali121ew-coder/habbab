@@ -14,7 +14,7 @@ const NETWORK_WAIT = 4000;
 const NAV_NETWORK_WAIT = 3000;
 const SHELL = [
   '/', '/manifest.webmanifest', '/favicon.svg', '/theme.js', '/icons/icon-192.png', '/icons/icon-512.png',
-  '/icons/favicon-64.png', '/icons/apple-touch-icon.png', '/logo.jpg', '/stamp.png', '/signature.png', '/signature-manager.png',
+  '/icons/favicon-64.png', '/icons/apple-touch-icon.png',
 ];
 let cacheEpoch = 0;
 
@@ -57,6 +57,11 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(keys.filter((key) => !KEEP.includes(key)).map((key) => caches.delete(key))))
+      // Mushaf pages saved here by older versions: the reader keeps its own copy.
+      .then(() => caches.open(DATA_CACHE))
+      .then((cache) => cache.keys().then((requests) => Promise.all(requests
+        .filter((request) => new URL(request.url).pathname.startsWith('/api/worship/page/'))
+        .map((request) => cache.delete(request)))))
       .then(() => self.clients.claim()),
   );
 });
@@ -129,6 +134,34 @@ function cacheFirst(event, cacheName) {
   });
 }
 
+// Photos (/api/files/<body>.<signature>): the signed link changes every few minutes, but the file
+// it names never does (each upload gets a new random key, src/routes/*.ts). So a photo is kept
+// under its file key and shown from the device at once, online or not. It lives in DATA_CACHE,
+// which a sign-out or a lost session (401) empties. Only pictures are kept, never PDFs.
+function fileKey(pathname) {
+  try {
+    const body = pathname.slice('/api/files/'.length).split('.')[0];
+    const json = atob(body.replace(/-/g, '+').replace(/_/g, '/'));
+    const k = JSON.parse(json).k;
+    return typeof k === 'string' && k ? `/__file/${k}` : null;
+  } catch {
+    return null;
+  }
+}
+
+async function fileCacheFirst(event, key) {
+  const epoch = cacheEpoch;
+  const cache = await caches.open(DATA_CACHE);
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const response = await fetch(event.request);
+  if (response.status === 200 && (response.headers.get('content-type') || '').startsWith('image/') && epoch === cacheEpoch) {
+    const copy = response.clone();
+    event.waitUntil(cache.put(key, copy).catch(() => undefined));
+  }
+  return response;
+}
+
 async function worshipAudioCacheFirst(event) {
   const { request } = event;
   const url = new URL(request.url);
@@ -182,12 +215,18 @@ self.addEventListener('fetch', (event) => {
     (url.pathname.startsWith('/api/auth/') && url.pathname !== '/api/auth/me')
     || url.pathname.startsWith('/api/audit')
     || url.pathname.startsWith('/api/system/')
-    || url.pathname.startsWith('/api/files/')
     // A family's request link must always show the window's current state.
     || url.pathname.startsWith('/api/apply/')
     // Offline map files are large and kept by the app itself in its own cache.
     || url.pathname.startsWith('/api/maps/offline/')
+    // Mushaf pages are kept by the Quran reader in IndexedDB; one copy on the device is enough.
+    || url.pathname.startsWith('/api/worship/page/')
   ) {
+    return;
+  }
+  if (url.pathname.startsWith('/api/files/')) {
+    const key = fileKey(url.pathname);
+    if (key) event.respondWith(fileCacheFirst(event, key));
     return;
   }
   if (url.pathname.startsWith('/api/worship/audio/')) { event.respondWith(worshipAudioCacheFirst(event)); return; }

@@ -286,7 +286,7 @@ collections.get('/pay-counts', async (c) => {
 // The whole register in the caller's scope for one year, in one compact answer, so the app can
 // list, filter and search it with no connection (web/src/offlineData.ts). Phones stay masked as
 // in the grid. Columns: id, full_name, name_norm, phone, alive (1/0), delegate_id, family_size,
-// monthly_fee, paid_mask. About two rows read per subscriber; the app asks at most every 20 minutes.
+// monthly_fee, paid_mask. About two rows read per subscriber; the app asks at most once an hour.
 collections.get('/offline', async (c) => {
   const year = parseOrFail(zYear, c.req.query('year'));
   const delegateId = scopedDelegate(c, null);

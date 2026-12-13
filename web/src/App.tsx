@@ -155,7 +155,7 @@ export function App() {
 
   // Everything this person can open comes onto the device in the background, so the installed
   // app works offline with search (offlineSync.ts): after sign-in, when the app comes back to the
-  // front and when the connection returns, at most every 20 minutes.
+  // front and when the connection returns, at most once an hour.
   const syncReady = status === 'ready' && !!me && !me.must_change_password;
   const meRef = useRef(me);
   meRef.current = me;

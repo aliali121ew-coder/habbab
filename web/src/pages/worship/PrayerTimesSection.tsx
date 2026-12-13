@@ -62,11 +62,11 @@ function formatDateParts(date: Date, calendar?: 'islamic-umalqura') {
   }
 }
 
-import prayersCardUrl from '../../assets/worship/prayers.jpg';
-import prayerHeaderUrl from '../../assets/worship/prayer-header.jpg';
-import mushafStandUrl from '../../assets/worship/mushaf-stand.png';
-import kaabaHaramUrl from '../../assets/worship/kaaba-haram.png';
-import prophetsDomeUrl from '../../assets/worship/prophets-dome.png';
+import prayersCardUrl from '../../assets/worship/prayers.webp';
+import prayerHeaderUrl from '../../assets/worship/prayer-header.webp';
+import mushafStandUrl from '../../assets/worship/mushaf-stand.webp';
+import kaabaHaramUrl from '../../assets/worship/kaaba-haram.webp';
+import prophetsDomeUrl from '../../assets/worship/prophets-dome.webp';
 
 /**
  * Top Prayer Times Card placed ABOVE the Worship cards:

@@ -2,10 +2,10 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowRight, Bookmark, BookOpen, Check, LoaderCircle, LocateFixed, Pause, Play, RotateCcw, Search,
 } from 'lucide-react';
-import istikharaTasbihUrl from '../../assets/worship/istikhara-tasbih.jpg';
-import amalHero1Url from '../../assets/worship/amal-hero-1.jpg';
-import amalHero2Url from '../../assets/worship/amal-hero-2.jpg';
-import amalHero3Url from '../../assets/worship/amal-hero-3.jpg';
+import istikharaTasbihUrl from '../../assets/worship/istikhara-tasbih.webp';
+import amalHero1Url from '../../assets/worship/amal-hero-1.webp';
+import amalHero2Url from '../../assets/worship/amal-hero-2.webp';
+import amalHero3Url from '../../assets/worship/amal-hero-3.webp';
 import { formatHijriDateArabic } from './prayerTimes';
 import { api } from '../../api';
 import { PROVINCE_LIST, distanceKm } from '../requests/locations';

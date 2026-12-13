@@ -4,13 +4,13 @@ import { AmalSection, IstikharaSection, QiblaSection, ReaderSection } from './Wo
 import { PrayerTimesScreen, PrayerTopBannerCard } from './PrayerTimesSection';
 import { QuranApp } from './quran/QuranApp';
 import { WorshipBack } from './useWorshipBack';
-import quranCardUrl from '../../assets/worship/quran.jpg';
-import duasCardUrl from '../../assets/worship/duas.jpg';
-import ziyaratCardUrl from '../../assets/worship/ziyarat.jpg';
-import amalCardUrl from '../../assets/worship/amal.jpg';
-import qiblaCardUrl from '../../assets/worship/qibla.jpg';
-import istikharaCardUrl from '../../assets/worship/istikhara.jpg';
-import worshipBgUrl from '../../assets/worship/worship-bg.jpg';
+import quranCardUrl from '../../assets/worship/quran.webp';
+import duasCardUrl from '../../assets/worship/duas.webp';
+import ziyaratCardUrl from '../../assets/worship/ziyarat.webp';
+import amalCardUrl from '../../assets/worship/amal.webp';
+import qiblaCardUrl from '../../assets/worship/qibla.webp';
+import istikharaCardUrl from '../../assets/worship/istikhara.webp';
+import worshipBgUrl from '../../assets/worship/worship-bg.webp';
 
 /** A small mosque, since the icon set has none. Drawn on the same 24px grid as the others. */
 function Mosque({ size = 24 }: { size?: number }) {

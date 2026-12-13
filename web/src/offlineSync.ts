@@ -1,7 +1,7 @@
 // Brings everything the signed-in person can open onto the device, quietly in the background,
 // so the installed app works with no connection: every page, its data, and search.
 // - Runs after sign-in and whenever the app opens or the connection returns, at most every
-//   20 minutes (sooner when asked from the bar), and never on a phone that asks to save data.
+//   hour, and never on a phone that asks to save data.
 // - Data goes through the service worker (public/sw.js), which keeps the answer of every GET
 //   it sees; this file only asks for the right addresses, a few at a time.
 // - The whole subscriber register is saved in one answer, so its lists, filters and name search
@@ -14,9 +14,10 @@ import { forgetOfflineRegister, offlineRegisterPath } from './offlineData';
 const STATE_KEY = 'ahbab:offline-sync';
 const SEEN_KEY = 'ahbab:offline-seen';
 const SEEN_MAX = 300;
-const EVERY_MS = 20 * 60_000;
+const EVERY_MS = 60 * 60_000;
 const DETAILS_EVERY_MS = 6 * 60 * 60_000;
 const DETAILS_MAX = 800;
+const PHOTOS_MAX = 400;
 const PARALLEL = 4;
 
 export interface SyncState {
@@ -190,6 +191,19 @@ export async function syncForOffline(me: Me, { force = false } = {}) {
     const patients = (lists['/patients'] as { items?: { id: number }[] } | null)?.items ?? [];
     for (const p of patients.slice(0, DETAILS_MAX)) more.push(`/patients/${p.id}`);
   }
+  // Photos named in those lists (delegates, families, patients): the service worker keeps each
+  // by its file, so they then show at once and offline. Signed links, so asked for now, fresh.
+  const photos = new Set<string>();
+  for (const data of Object.values(lists)) {
+    for (const link of JSON.stringify(data ?? '').match(/\/api\/files\/[\w-]+\.[\w-]+/g) ?? []) photos.add(link);
+  }
+  const photoLinks = [...photos].slice(0, PHOTOS_MAX);
+  state.total += photoLinks.length;
+  announce();
+  await pool(photoLinks, async (link) => {
+    try { await fetch(link, { credentials: 'same-origin', signal }); } catch { /* next run */ }
+  }, signal);
+
   const fresh = more.filter((path) => !paths.has(path));
   state.total += fresh.length;
   announce();
