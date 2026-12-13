@@ -234,20 +234,43 @@ export function formatRemainingArabic(mins: number): string {
   return `بعد ${h} س ${m} د`;
 }
 
-export function formatHijriDateArabic(date: Date): string {
+/**
+ * التقويم الهجري المعتمد على الرؤية الشرعية (النجف الأشرف / مصادر الشيعة)
+ * يتأخر يوماً واحداً عن تقويم أم القرى الفلكي.
+ */
+const SHIA_HIJRI_DAY_OFFSET = -1;
+
+export function getShiaHijriParts(date: Date = new Date()): { y: number; m: number; d: number; label: string } {
+  const shifted = new Date(date.getFullYear(), date.getMonth(), date.getDate() + SHIA_HIJRI_DAY_OFFSET);
+  let y = 0;
+  let m = 0;
+  let d = 0;
+  let dayMonth = '';
   try {
-    return new Intl.DateTimeFormat('ar-IQ-u-ca-islamic-umalqura-nu-latn', {
-      weekday: 'long',
+    const parts = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', {
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+    }).formatToParts(shifted);
+    y = Number(parts.find((p) => p.type === 'year')?.value ?? 0);
+    m = Number(parts.find((p) => p.type === 'month')?.value ?? 0);
+    d = Number(parts.find((p) => p.type === 'day')?.value ?? 0);
+    dayMonth = new Intl.DateTimeFormat('ar-IQ-u-ca-islamic-umalqura-nu-latn', {
       day: 'numeric',
       month: 'long',
-    }).format(date);
+    }).format(shifted);
   } catch {
-    return new Intl.DateTimeFormat('ar-IQ-u-nu-latn', {
-      weekday: 'long',
+    dayMonth = new Intl.DateTimeFormat('ar-IQ-u-nu-latn', {
       day: 'numeric',
       month: 'long',
     }).format(date);
   }
+  const weekday = new Intl.DateTimeFormat('ar-IQ-u-nu-latn', { weekday: 'long' }).format(date);
+  return { y, m, d, label: `${weekday}، ${dayMonth}` };
+}
+
+export function formatHijriDateArabic(date: Date): string {
+  return getShiaHijriParts(date).label;
 }
 
 export function formatGregorianDateArabic(date: Date): string {

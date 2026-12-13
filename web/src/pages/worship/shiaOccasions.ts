@@ -1,5 +1,20 @@
 export type OccasionKind = 'birth' | 'martyrdom' | 'event';
 
+export const HIJRI_MONTHS: readonly { m: number; name: string }[] = [
+  { m: 1, name: 'محرم الحرام' },
+  { m: 2, name: 'صفر الخير' },
+  { m: 3, name: 'ربيع الأول' },
+  { m: 4, name: 'ربيع الثاني' },
+  { m: 5, name: 'جمادى الأولى' },
+  { m: 6, name: 'جمادى الآخرة' },
+  { m: 7, name: 'رجب الأصبّ' },
+  { m: 8, name: 'شعبان المعظم' },
+  { m: 9, name: 'شهر رمضان' },
+  { m: 10, name: 'شوال المكرم' },
+  { m: 11, name: 'ذو القعدة' },
+  { m: 12, name: 'ذو الحجة' },
+];
+
 export interface ShiaOccasion {
   m: number;
   d: number;

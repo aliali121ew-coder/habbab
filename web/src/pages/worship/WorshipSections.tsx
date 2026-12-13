@@ -6,7 +6,7 @@ import istikharaTasbihUrl from '../../assets/worship/istikhara-tasbih.webp';
 import amalHero1Url from '../../assets/worship/amal-hero-1.webp';
 import amalHero2Url from '../../assets/worship/amal-hero-2.webp';
 import amalHero3Url from '../../assets/worship/amal-hero-3.webp';
-import { formatHijriDateArabic } from './prayerTimes';
+import { getShiaHijriParts } from './prayerTimes';
 import { api } from '../../api';
 import { PROVINCE_LIST, distanceKm } from '../requests/locations';
 import {
@@ -26,7 +26,7 @@ import { MASUMIN_EXTRA_DUAS } from './masuminExtraDuas';
 import { MUNAJAT_15 } from './munajat15';
 import { TAQIBAT_DOCS } from './taqibat';
 import { getWorshipTracks } from './worshipAudio';
-import { SHIA_OCCASIONS, type ShiaOccasion } from './shiaOccasions';
+import { HIJRI_MONTHS, SHIA_OCCASIONS, type ShiaOccasion } from './shiaOccasions';
 import { WorshipBack } from './useWorshipBack';
 
 const toArabicDigits = (n: number) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
@@ -1854,29 +1854,12 @@ function formatOccasionYear(occ: ShiaOccasion, currentHijriYear: number): string
   return `سنة ${toArabicDigits(occ.year)} هـ`;
 }
 
-function getTodayHijriParts(): { y: number; m: number; d: number; label: string } {
-  const now = new Date();
-  const label = formatHijriDateArabic(now);
-  try {
-    const parts = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', {
-      year: 'numeric',
-      month: 'numeric',
-      day: 'numeric',
-    }).formatToParts(now);
-    const y = Number(parts.find((p) => p.type === 'year')?.value ?? 0);
-    const m = Number(parts.find((p) => p.type === 'month')?.value ?? 0);
-    const d = Number(parts.find((p) => p.type === 'day')?.value ?? 0);
-    return { y, m, d, label };
-  } catch {
-    return { y: 0, m: 0, d: 0, label };
-  }
-}
-
 export function AmalSection({ onOpenZiyaratDays }: { onOpenZiyaratDays?: (dayIndex: number) => void }) {
   const todayIdx = new Date().getDay();
   const [dayIdx, setDayIdx] = useState(todayIdx);
   const [heroSlide, setHeroSlide] = useState<0 | 1 | 2>(0);
   const [showAllOccasions, setShowAllOccasions] = useState(false);
+  const [pickedOccasionMonth, setPickedOccasionMonth] = useState<number | null>(null);
   const [showInteractive, setShowInteractive] = useState(false);
   const [dhikrCounts, setDhikrCounts] = useState<Record<string, number>>({});
   const [tasbihStage, setTasbihStage] = useState<0 | 1 | 2>(0); // 34, 33, 33
@@ -1902,7 +1885,7 @@ export function AmalSection({ onOpenZiyaratDays }: { onOpenZiyaratDays?: (dayInd
     { id: 'kursi', title: 'آية الكرسي', text: 'اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ ۚ لَا تَأْخُذُهُ سِنَةٌ وَلَا نَوْمٌ ۚ لَّهُ مَا فِي السَّمَاوَاتِ وَمَا فِي الْأَرْضِ ۗ مَن ذَا الَّذِي يَشْفَعُ عِندَهُ إِلَّا بِإِذْنِهِ ۚ يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ ۖ وَلَا يُحِيطُونَ بِشَيْءٍ مِّنْ عِلْمِهِ إِلَّا بِمَا شَاءَ ۚ وَسِعَ كُرْسِيُّهُ السَّمَاوَاتِ وَالْأَرْضَ ۖ وَلَا يَئُودُهُ حِفْظُهُمَا ۚ وَهُوَ الْعَلِيُّ الْعَظِيمُ' },
   ], []);
 
-  const hijriToday = useMemo(() => getTodayHijriParts(), []);
+  const hijriToday = useMemo(() => getShiaHijriParts(), []);
   const todayOccasion = useMemo(() => {
     const exact = SHIA_OCCASIONS.find((o) => o.m === hijriToday.m && o.d === hijriToday.d);
     if (exact) {
@@ -1922,13 +1905,6 @@ export function AmalSection({ onOpenZiyaratDays }: { onOpenZiyaratDays?: (dayInd
       note: upcoming.note,
     };
   }, [hijriToday, day]);
-
-  const orderedOccasions = useMemo(() => {
-    if (!hijriToday.m) return SHIA_OCCASIONS;
-    const idx = SHIA_OCCASIONS.findIndex((o) => o.m >= hijriToday.m);
-    if (idx <= 0) return SHIA_OCCASIONS;
-    return [...SHIA_OCCASIONS.slice(idx), ...SHIA_OCCASIONS.slice(0, idx)];
-  }, [hijriToday.m]);
 
   const heroSlides = useMemo(() => [
     {
@@ -2285,7 +2261,13 @@ export function AmalSection({ onOpenZiyaratDays }: { onOpenZiyaratDays?: (dayInd
       <div className="wsp-amal-events-wrap">
         <div className="wsp-amal-events-head">
           <h4>ماذا حدث اليوم؟ <span>• المناسبات</span></h4>
-          <button type="button" onClick={() => setShowAllOccasions((v) => !v)}>
+          <button
+            type="button"
+            onClick={() => setShowAllOccasions((v) => {
+              if (v) setPickedOccasionMonth(null);
+              return !v;
+            })}
+          >
             {showAllOccasions ? 'إخفاء' : 'عرض الكل'}
           </button>
         </div>
@@ -2300,17 +2282,41 @@ export function AmalSection({ onOpenZiyaratDays }: { onOpenZiyaratDays?: (dayInd
             </div>
           </div>
         ) : (
-          <div className="wsp-amal-events-list">
-            {orderedOccasions.map((occ, idx) => {
-              const yearMeta = formatOccasionYear(occ, hijriToday.y);
+          <div className="wsp-occ-months-grid">
+            {HIJRI_MONTHS.map((hm) => {
+              const items = SHIA_OCCASIONS.filter((o) => o.m === hm.m);
+              const isOpen = pickedOccasionMonth === hm.m;
+              const isCurrent = hijriToday.m === hm.m;
               return (
-                <div key={`${occ.m}-${occ.d}-${idx}`} className="wsp-amal-event-card">
-                  <span className="wsp-amal-event-lantern" aria-hidden="true">🏮</span>
-                  <div className="wsp-amal-event-body">
-                    <strong>{occ.hijri}{yearMeta ? ` • ${yearMeta}` : ''}</strong>
-                    <b>{occ.title}</b>
-                    <small>{occ.note}</small>
-                  </div>
+                <div key={hm.m} className={`wsp-occ-month-card${isOpen ? ' open' : ''}${isCurrent ? ' current' : ''}`}>
+                  <button
+                    type="button"
+                    className="wsp-occ-month-head"
+                    aria-expanded={isOpen}
+                    onClick={() => setPickedOccasionMonth((cur) => (cur === hm.m ? null : hm.m))}
+                  >
+                    <span className="wsp-occ-month-num">{toArabicDigits(hm.m)}</span>
+                    <span className="wsp-occ-month-title">
+                      <strong>{hm.name}</strong>
+                      <small>{toArabicDigits(items.length)} مناسبة{isCurrent ? ' • الشهر الحالي' : ''}</small>
+                    </span>
+                    <span className="wsp-occ-month-chevron" aria-hidden="true">{isOpen ? '▴' : '▾'}</span>
+                  </button>
+
+                  {isOpen && (
+                    <div className="wsp-occ-month-body">
+                      {items.map((occ, idx) => {
+                        const yearMeta = formatOccasionYear(occ, hijriToday.y);
+                        return (
+                          <div key={`${occ.m}-${occ.d}-${idx}`} className="wsp-occ-month-item">
+                            <strong>{occ.hijri}{yearMeta ? ` • ${yearMeta}` : ''}</strong>
+                            <b>{occ.title}</b>
+                            <small>{occ.note}</small>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               );
             })}

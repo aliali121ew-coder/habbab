@@ -43,6 +43,9 @@ const DAILY_ADHKAR = [
 ];
 
 function formatDateParts(date: Date, calendar?: 'islamic-umalqura') {
+  const target = calendar
+    ? new Date(date.getFullYear(), date.getMonth(), date.getDate() - 1)
+    : date;
   const locale = calendar
     ? 'ar-IQ-u-ca-islamic-umalqura-nu-latn'
     : 'ar-IQ-u-nu-latn';
@@ -51,7 +54,7 @@ function formatDateParts(date: Date, calendar?: 'islamic-umalqura') {
       day: 'numeric',
       month: 'long',
       year: 'numeric',
-    }).formatToParts(date);
+    }).formatToParts(target);
     return {
       day: parts.find((p) => p.type === 'day')?.value ?? '',
       month: parts.find((p) => p.type === 'month')?.value ?? '',

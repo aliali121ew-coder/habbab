@@ -990,6 +990,111 @@
 }
 :root[data-theme="dark"] .wsp-amal-events-head button { color: #f5dc9e; }
 .wsp-amal-events-list { display: grid; gap: 8px; }
+.wsp-occ-months-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.wsp-occ-month-card {
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, #b8963e 32%, var(--line));
+  background: var(--surface);
+  overflow: hidden;
+  transition: border-color .16s ease;
+}
+.wsp-occ-month-card.current {
+  border-color: #b8963e;
+  background: color-mix(in srgb, #b8963e 6%, var(--surface));
+}
+.wsp-occ-month-card.open {
+  grid-column: 1 / -1;
+  border-color: #14533e;
+}
+:root[data-theme="dark"] .wsp-occ-month-card.open {
+  border-color: #d4af37;
+}
+.wsp-occ-month-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: right;
+  cursor: pointer;
+}
+.wsp-occ-month-num {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  font-size: .82rem;
+  font-weight: 800;
+  background: color-mix(in srgb, #b8963e 16%, transparent);
+  color: #8a6a22;
+}
+:root[data-theme="dark"] .wsp-occ-month-num {
+  background: rgba(212, 175, 55, 0.16);
+  color: #f3c875;
+}
+.wsp-occ-month-title {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.wsp-occ-month-title strong {
+  font-size: .88rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+.wsp-occ-month-title small {
+  font-size: .72rem;
+  color: var(--ink-3);
+}
+.wsp-occ-month-chevron {
+  font-size: .85rem;
+  color: var(--ink-3);
+}
+.wsp-occ-month-body {
+  display: grid;
+  gap: 8px;
+  padding: 0 12px 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.wsp-occ-month-item {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, #14533e 4%, var(--bg));
+  border: 1px solid var(--line);
+}
+:root[data-theme="dark"] .wsp-occ-month-item {
+  background: rgba(255, 255, 255, 0.03);
+}
+.wsp-occ-month-item strong {
+  font-size: .74rem;
+  font-weight: 800;
+  color: #8a6a22;
+}
+:root[data-theme="dark"] .wsp-occ-month-item strong { color: #f3c875; }
+.wsp-occ-month-item b {
+  font-size: .86rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+.wsp-occ-month-item small {
+  font-size: .76rem;
+  line-height: 1.45;
+  color: var(--ink-3);
+}
 .wsp-amal-event-card {
   display: flex;
   align-items: center;
