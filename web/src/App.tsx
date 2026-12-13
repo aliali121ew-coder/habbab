@@ -1,5 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { api, ApiError, setSessionLostHandler, type Me } from './api';
+import { Component, lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react';
+import { api, ApiError, markSavedCopy, setSessionLostHandler, type Me } from './api';
 import { Shell } from './components/Shell';
 import { StateMessage } from './components/StateMessage';
 import { OfflineBar } from './components/OfflineBar';
@@ -73,21 +73,51 @@ const SubscribersPage = lazy(() => pages.subscribers().then((m) => ({ default: m
 // has settled, so a tap never waits behind a pile of code being run (loading them all at once froze
 // taps for seconds on weak phones). Skipped when the phone asks to save data or is on 2G.
 function prefetchPages() {
+  if (!navigator.onLine) return;
   const connection = (navigator as { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
   if (connection?.saveData || /2g/.test(connection?.effectiveType ?? '')) return;
   const queue = Object.values(pages);
   const quiet = (run: () => void) => {
-    if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 5000 });
-    else setTimeout(run, 400);
+    if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 3000 });
+    else setTimeout(run, 200);
   };
   const next = () => {
+    if (!navigator.onLine) return;
     const load = queue.shift();
     if (!load) return;
-    quiet(() => { void load().catch(() => undefined).finally(() => setTimeout(next, 300)); });
+    quiet(() => { void load().catch(() => undefined).finally(() => setTimeout(next, 150)); });
   };
-  setTimeout(next, 3000);
+  setTimeout(next, 1500);
 }
 import { clearLocalRecords } from './localRecords';
+
+const ME_CACHE_KEY = 'ahbab:me';
+
+class PageErrorBoundary extends Component<{ resetKey: string; children: ReactNode }, { hasError: boolean }> {
+  state = { hasError: false };
+  static getDerivedStateFromError() { return { hasError: true }; }
+  componentDidUpdate(prevProps: { resetKey: string }) {
+    if (prevProps.resetKey !== this.props.resetKey && this.state.hasError) {
+      this.setState({ hasError: false });
+    }
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <StateMessage
+          kind="error"
+          title="تعذّر فتح هذه الصفحة بدون إنترنت"
+          hint="افتحها مرة واحدة أثناء وجود الإنترنت لحفظها على جهازك."
+          onRetry={() => {
+            this.setState({ hasError: false });
+            window.location.reload();
+          }}
+        />
+      );
+    }
+    return this.props.children;
+  }
+}
 
 export function App() {
   const [me, setMe] = useState<Me | null>(null);
@@ -116,12 +146,46 @@ export function App() {
   const load = useCallback(async () => {
     setStatus('loading');
     try {
-      setMe(await api<Me>('/auth/me'));
+      const fresh = await api<Me>('/auth/me');
+      try { localStorage.setItem(ME_CACHE_KEY, JSON.stringify(fresh)); } catch {}
+      setMe(fresh);
       setStatus('ready');
     } catch (error) {
-      setStatus(error instanceof ApiError && error.status === 401 ? 'login' : 'error');
+      if (error instanceof ApiError && error.status === 401) {
+        try { localStorage.removeItem(ME_CACHE_KEY); } catch {}
+        setStatus('login');
+        return;
+      }
+      try {
+        const raw = localStorage.getItem(ME_CACHE_KEY);
+        if (raw) {
+          setMe(JSON.parse(raw) as Me);
+          markSavedCopy(true);
+          setStatus('ready');
+          return;
+        }
+      } catch {
+        // Ignore corrupt saved profile and fall through to error state.
+      }
+      setStatus('error');
     }
   }, []);
+
+  // When the device comes back online, silently re-verify the session and refresh cached pages.
+  useEffect(() => {
+    const onOnline = () => {
+      if (status !== 'ready' || location.hash.startsWith('#/apply/')) return;
+      prefetchPages();
+      void api<Me>('/auth/me')
+        .then((fresh) => {
+          try { localStorage.setItem(ME_CACHE_KEY, JSON.stringify(fresh)); } catch {}
+          setMe(fresh);
+        })
+        .catch(() => undefined);
+    };
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, [status]);
 
   useEffect(() => {
     setSessionLostHandler(() => {
@@ -160,6 +224,7 @@ export function App() {
     <BrandingProvider name={me.foundation_name} foundationId={me.foundation_id}>
     <Shell me={me} onSignedOut={() => { clearLocalRecords(); setMe(null); setStatus('login'); }}>
       <OfflineBar userId={me.id} currency={me.currency} />
+      <PageErrorBoundary resetKey={String(route)}>
       <Suspense fallback={<div className="page-loading" aria-busy="true"><span className="boot-star" /></div>}>
       {route === 'system' && me.is_system
         ? <SystemPage me={me} />
@@ -221,6 +286,7 @@ export function App() {
                         ? <DelegatesPage me={me} />
                         : <HomePage me={me} />}
       </Suspense>
+      </PageErrorBoundary>
     </Shell>
     </BrandingProvider>
   );

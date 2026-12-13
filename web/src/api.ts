@@ -147,6 +147,7 @@ const setSavedCopy = (value: boolean) => {
   showingSavedCopy = value;
   window.dispatchEvent(new CustomEvent('ahbab:saved-copy', { detail: value }));
 };
+export const markSavedCopy = (value = true) => setSavedCopy(value);
 
 export async function api<T>(path: string, { method = 'GET', body, form, signal }: Options = {}): Promise<T> {
   if (method === 'GET') {

@@ -6,12 +6,13 @@
 // - Photos (/api/files/…): signed and never change, so cached once.
 // - Writes (POST, PATCH, DELETE) always go to the server; nothing is queued here.
 // The app deletes the data cache when anyone signs out (see localRecords.ts).
-const SHELL_CACHE = 'shell-v1';
+const SHELL_CACHE = 'shell-v2';
 const DATA_CACHE = 'api-v1';
 const WORSHIP_AUDIO_CACHE = 'ahbab-worship-audio-v1';
 const KEEP = [SHELL_CACHE, DATA_CACHE, WORSHIP_AUDIO_CACHE];
 const NETWORK_WAIT = 4000;
-const SHELL = ['/', '/manifest.webmanifest', '/favicon.svg', '/theme.js', '/icons/icon-192.png', '/icons/icon-512.png'];
+const NAV_NETWORK_WAIT = 3000;
+const SHELL = ['/', '/manifest.webmanifest', '/favicon.svg', '/theme.js', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/favicon-64.png', '/icons/apple-touch-icon.png'];
 let cacheEpoch = 0;
 
 self.addEventListener('message', (event) => {
@@ -22,7 +23,23 @@ self.addEventListener('message', (event) => {
 });
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(SHELL_CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));
+  event.waitUntil((async () => {
+    const cache = await caches.open(SHELL_CACHE);
+    await Promise.allSettled(SHELL.map((url) => cache.add(url)));
+    // Also precache the main entry JS/CSS referenced by "/" so offline boot works on first visit.
+    try {
+      const home = await fetch('/', { cache: 'reload' });
+      if (home.ok) {
+        const html = await home.clone().text();
+        await cache.put('/', home);
+        const assets = [...new Set([...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]))];
+        await Promise.allSettled(assets.map((url) => cache.add(url)));
+      }
+    } catch {
+      // Offline during install: keep whatever SHELL already cached.
+    }
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', (event) => {
@@ -157,25 +174,49 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/api/worship/audio/')) { event.respondWith(worshipAudioCacheFirst(event)); return; }
   if (url.pathname.startsWith('/api/')) { event.respondWith(dataNetworkFirst(event)); return; }
 
-  // The app's pages (#/… routes all load "/"): fresh from the network, the cached shell offline.
+  // The app's pages (#/… routes all load "/"): fresh from the network (with timeout), cached shell offline.
   if (request.mode === 'navigate') {
-    event.respondWith(
+    event.respondWith(new Promise((resolve) => {
+      let settled = false;
+      const useShell = async () => {
+        const hit = await caches.match('/', { cacheName: SHELL_CACHE });
+        if (hit && !settled) { settled = true; resolve(hit); }
+        return !!hit;
+      };
+      const timer = setTimeout(() => { void useShell(); }, NAV_NETWORK_WAIT);
       fetch(request)
         .then((response) => {
+          clearTimeout(timer);
           if (response.ok) {
             const copy = response.clone();
             event.waitUntil(caches.open(SHELL_CACHE).then((cache) => cache.put('/', copy)));
           }
-          return response;
+          if (!settled) { settled = true; resolve(response); }
         })
-        .catch(async () => (await caches.match('/')) || new Response('Offline', { status: 503 })),
-    );
+        .catch(async () => {
+          clearTimeout(timer);
+          if (!(await useShell()) && !settled) {
+            settled = true;
+            resolve(new Response('Offline', { status: 503 }));
+          }
+        });
+    }));
     return;
   }
 
   // Build files carry a content hash in their name, so a cached copy is always the right one.
   if (url.pathname.startsWith('/assets/')) { event.respondWith(cacheFirst(event, SHELL_CACHE)); return; }
 
-  // Everything else (icons, theme script): network, falling back to the cache.
-  event.respondWith(fetch(request).catch(async () => (await caches.match(request)) || new Response('Offline', { status: 503 })));
+  // Everything else (icons, theme script, public images, offline-map): network first, cached copy offline.
+  event.respondWith(
+    fetch(request)
+      .then((response) => {
+        if (response.ok && response.status === 200) {
+          const copy = response.clone();
+          event.waitUntil(caches.open(SHELL_CACHE).then((cache) => cache.put(request, copy)));
+        }
+        return response;
+      })
+      .catch(async () => (await caches.match(request, { cacheName: SHELL_CACHE, ignoreSearch: true })) || new Response('Offline', { status: 503 })),
+  );
 });
