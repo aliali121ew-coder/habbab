@@ -17,6 +17,7 @@
 @import './donations-desktop.css' layer(base);
 @import './donation-dialog.css' layer(base);
 @import './family-profile.css' layer(base);
+@import './home-dashboard.css' layer(base);
 @import './receipt.css' layer(base);
 @import './record.css' layer(base);
 @import './blue.css' layer(base);

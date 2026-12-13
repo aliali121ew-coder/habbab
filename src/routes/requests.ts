@@ -85,6 +85,13 @@ requests.get('/', async (c) => {
   return c.json({ items: rows.map(shapeRequest) });
 });
 
+// How many requests still wait for a decision, for the home page's alerts (admin only, by the guard above).
+requests.get('/count', async (c) => {
+  const row = await first<{ waiting: number }>(c,
+    "SELECT COUNT(*) AS waiting FROM help_requests WHERE foundation_id = ? AND deleted_at IS NULL AND status IN ('pending', 'review')", fid(c));
+  return c.json({ waiting: row?.waiting ?? 0 });
+});
+
 // The delegates a request can be given to.
 requests.get('/delegates', async (c) => {
   const rows = await all<{ id: number; full_name: string }>(c,
