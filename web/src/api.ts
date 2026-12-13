@@ -1,3 +1,5 @@
+import { rememberPath } from './offlineSync';
+
 export type Role = 'admin' | 'accountant' | 'delegate' | 'health';
 
 export type Feature =
@@ -149,6 +151,17 @@ const setSavedCopy = (value: boolean) => {
 };
 export const markSavedCopy = (value = true) => setSavedCopy(value);
 
+// Only reads, plus the two searches sent as POST to keep names out of addresses.
+const ANSWERED_ON_DEVICE = new Set(['/collections/search', '/subscribers/lookup']);
+async function fromDevice<T>(path: string, method: string, body: unknown): Promise<T | null> {
+  if (method !== 'GET' && !ANSWERED_ON_DEVICE.has(path)) return null;
+  const { offlineAnswer } = await import('./offlineData');
+  const data = await offlineAnswer(path, method, body);
+  if (data === null) return null;
+  setSavedCopy(true);
+  return data as T;
+}
+
 export async function api<T>(path: string, { method = 'GET', body, form, signal }: Options = {}): Promise<T> {
   if (method === 'GET') {
     const hit = recent.get(path);
@@ -171,11 +184,20 @@ export async function api<T>(path: string, { method = 'GET', body, form, signal 
     });
   } catch (error) {
     if ((error as Error).name === 'AbortError' && !timeoutCtrl?.signal.aborted) throw error;
+    const local = await fromDevice<T>(path, method, body);
+    if (local !== null) return local;
     throw new ApiError(0, method === 'GET'
       ? 'تعذّر الاتصال بالخادم، تحقق من الإنترنت'
       : 'لا يوجد اتصال بالإنترنت، لم يُحفظ التغيير. أعد المحاولة عند عودة الاتصال');
   } finally {
     if (timer !== undefined) window.clearTimeout(timer);
+  }
+
+  // No connection and no saved copy of this exact address: the device may still answer it
+  // (a register filter or search, a subscriber's card; see offlineData.ts).
+  if (response.headers.get('x-offline') === '1') {
+    const local = await fromDevice<T>(path, method, body);
+    if (local !== null) return local;
   }
 
   const data = await response.json().catch(() => null);
@@ -187,7 +209,10 @@ export async function api<T>(path: string, { method = 'GET', body, form, signal 
     // A saved copy (offline) is shown but not kept as "recent", so the next visit asks again.
     const saved = response.headers.get('x-offline-copy') === '1';
     setSavedCopy(saved);
-    if (!saved) recent.set(path, { at: Date.now(), data });
+    if (!saved) {
+      recent.set(path, { at: Date.now(), data });
+      rememberPath(path);
+    }
   } else {
     recent.clear();
   }

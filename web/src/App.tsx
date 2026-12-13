@@ -1,4 +1,5 @@
-import { Component, lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react';
+import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { syncForOffline } from './offlineSync';
 import { api, ApiError, markSavedCopy, setSessionLostHandler, type Me } from './api';
 import { Shell } from './components/Shell';
 import { StateMessage } from './components/StateMessage';
@@ -151,6 +152,27 @@ export function App() {
     const timer = window.setInterval(send, 30_000);
     return () => { window.removeEventListener('online', send); window.clearInterval(timer); };
   }, [userId, foundationId]);
+
+  // Everything this person can open comes onto the device in the background, so the installed
+  // app works offline with search (offlineSync.ts): after sign-in, when the app comes back to the
+  // front and when the connection returns, at most every 20 minutes.
+  const syncReady = status === 'ready' && !!me && !me.must_change_password;
+  const meRef = useRef(me);
+  meRef.current = me;
+  useEffect(() => {
+    if (!syncReady) return;
+    const run = () => {
+      if (meRef.current && document.visibilityState === 'visible') void syncForOffline(meRef.current);
+    };
+    const first = window.setTimeout(run, 2500);
+    window.addEventListener('online', run);
+    document.addEventListener('visibilitychange', run);
+    return () => {
+      window.clearTimeout(first);
+      window.removeEventListener('online', run);
+      document.removeEventListener('visibilitychange', run);
+    };
+  }, [syncReady, userId]);
 
   const load = useCallback(async () => {
     const cached = readCachedMe();

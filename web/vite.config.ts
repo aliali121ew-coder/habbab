@@ -21,9 +21,10 @@ function pruneStaleAssets(): Plugin {
         const path = resolve(assets, name);
         if (!keep.has(path)) rmSync(path, { force: true });
       }
-      // Emit a precache list of all JS/CSS bundles (excluding huge map-only chunks) for sw.js.
+      // Emit a precache list of every built file the app can show — code, styles, fonts and
+      // pictures — (excluding the huge map-only chunks) for sw.js, so all pages open offline.
       const precache = Object.keys(bundle)
-        .filter((file) => /\.(js|css)$/.test(file) && !/assets\/(OfflineMap|mapPlaces)-/.test(file))
+        .filter((file) => /\.(js|css|woff2|jpe?g|png|webp|svg)$/.test(file) && !/assets\/(OfflineMap|mapPlaces)-/.test(file))
         .map((file) => `/${file.replace(/^\/+/, '')}`);
       writeFileSync(resolve(outDir, 'precache.json'), JSON.stringify(precache));
     },

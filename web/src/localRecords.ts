@@ -1,4 +1,5 @@
 import { forgetRecent } from './api';
+import { resetOfflineSync } from './offlineSync';
 import { clearFamiliesCache } from './data/families';
 import { clearPatientsCache } from './data/patients';
 import { clearDelegatesCache } from './components/families/DelegateChip';
@@ -20,6 +21,7 @@ export async function clearLocalRecords(): Promise<void> {
     // Storage blocked: nothing was saved in the first place.
   }
   forgetRecent();
+  resetOfflineSync();
   clearFamiliesCache();
   clearPatientsCache();
   clearDelegatesCache();

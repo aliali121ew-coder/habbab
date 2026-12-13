@@ -6,13 +6,16 @@
 // - Photos (/api/files/…): signed and never change, so cached once.
 // - Writes (POST, PATCH, DELETE) always go to the server; nothing is queued here.
 // The app deletes the data cache when anyone signs out (see localRecords.ts).
-const SHELL_CACHE = 'shell-v4';
+const SHELL_CACHE = 'shell-v5';
 const DATA_CACHE = 'api-v1';
 const WORSHIP_AUDIO_CACHE = 'ahbab-worship-audio-v1';
 const KEEP = [SHELL_CACHE, DATA_CACHE, WORSHIP_AUDIO_CACHE];
 const NETWORK_WAIT = 4000;
 const NAV_NETWORK_WAIT = 3000;
-const SHELL = ['/', '/manifest.webmanifest', '/favicon.svg', '/theme.js', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/favicon-64.png', '/icons/apple-touch-icon.png'];
+const SHELL = [
+  '/', '/manifest.webmanifest', '/favicon.svg', '/theme.js', '/icons/icon-192.png', '/icons/icon-512.png',
+  '/icons/favicon-64.png', '/icons/apple-touch-icon.png', '/logo.jpg', '/stamp.png', '/signature.png', '/signature-manager.png',
+];
 let cacheEpoch = 0;
 
 self.addEventListener('message', (event) => {
@@ -74,8 +77,9 @@ function dataNetworkFirst(event) {
   const { request } = event;
   const epoch = cacheEpoch;
   const network = fetch(request).then(async (response) => {
-    // Only real answers from the current session epoch are kept; 401/403 clears saved data.
-    if (response.status === 401 || response.status === 403) {
+    // Only real answers from the current session epoch are kept; a lost session (401) clears
+    // saved data. 403 (a section switched off, a page not for this role) concerns that page only.
+    if (response.status === 401) {
       cacheEpoch += 1;
       await caches.delete(DATA_CACHE);
     } else if (response.status === 200 && epoch === cacheEpoch) {

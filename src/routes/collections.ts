@@ -283,6 +283,32 @@ collections.get('/pay-counts', async (c) => {
   return c.json({ alive: row?.alive ?? 0, paid: row?.paid ?? 0, unpaid: row?.unpaid ?? 0, overdue: row?.overdue ?? 0 });
 });
 
+// The whole register in the caller's scope for one year, in one compact answer, so the app can
+// list, filter and search it with no connection (web/src/offlineData.ts). Phones stay masked as
+// in the grid. Columns: id, full_name, name_norm, phone, alive (1/0), delegate_id, family_size,
+// monthly_fee, paid_mask. About two rows read per subscriber; the app asks at most every 20 minutes.
+collections.get('/offline', async (c) => {
+  const year = parseOrFail(zYear, c.req.query('year'));
+  const delegateId = scopedDelegate(c, null);
+  const rows = await all<{
+    id: number; full_name: string; name_norm: string | null; phone: string | null; status: string;
+    delegate_id: number | null; family_size: number; monthly_fee: number; paid_mask: number;
+  }>(
+    c,
+    `SELECT s.id, s.full_name, s.name_norm, s.phone, s.status, s.delegate_id, s.family_size, s.monthly_fee,
+       COALESCE(y.paid_mask, 0) AS paid_mask
+     FROM subscribers s LEFT JOIN subscriber_year y ON y.subscriber_id = s.id AND y.year = ?
+     WHERE ${delegateId === null ? 's.foundation_id = ?' : '+s.foundation_id = ? AND s.delegate_id = ?'} AND s.deleted_at IS NULL
+     ORDER BY s.id DESC`,
+    ...(delegateId === null ? [year, fid(c)] : [year, fid(c), delegateId]),
+  );
+  return c.json({
+    year,
+    rows: rows.map((r) => [r.id, r.full_name, r.name_norm ?? '', maskPhone(r.phone), r.status === 'alive' ? 1 : 0,
+      r.delegate_id, r.family_size, r.monthly_fee, r.paid_mask]),
+  });
+});
+
 // POST keeps the searched name out of URLs and request logs.
 collections.post('/search', async (c) => {
   const body = await readJson(c, z.object({

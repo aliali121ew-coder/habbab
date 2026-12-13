@@ -1,0 +1,252 @@
+// Brings everything the signed-in person can open onto the device, quietly in the background,
+// so the installed app works with no connection: every page, its data, and search.
+// - Runs after sign-in and whenever the app opens or the connection returns, at most every
+//   20 minutes (sooner when asked from the bar), and never on a phone that asks to save data.
+// - Data goes through the service worker (public/sw.js), which keeps the answer of every GET
+//   it sees; this file only asks for the right addresses, a few at a time.
+// - The whole subscriber register is saved in one answer, so its lists, filters and name search
+//   work offline (offlineData.ts).
+// - Pages opened online are remembered and refreshed on each run, so any page seen once stays.
+// Progress is announced with the `ahbab:offline-sync` event for the bar at the top of the page.
+import type { Me, Overview } from './api';
+import { forgetOfflineRegister, offlineRegisterPath } from './offlineData';
+
+const STATE_KEY = 'ahbab:offline-sync';
+const SEEN_KEY = 'ahbab:offline-seen';
+const SEEN_MAX = 300;
+const EVERY_MS = 20 * 60_000;
+const DETAILS_EVERY_MS = 6 * 60 * 60_000;
+const DETAILS_MAX = 800;
+const PARALLEL = 4;
+
+export interface SyncState {
+  /** When the last full run ended (ms), 0 never. */
+  at: number;
+  /** When family and patient files were last brought down. */
+  detailsAt: number;
+  running: boolean;
+  done: number;
+  total: number;
+  failed: boolean;
+}
+
+let state: SyncState = { at: 0, detailsAt: 0, running: false, done: 0, total: 0, failed: false };
+try {
+  const saved = JSON.parse(localStorage.getItem(STATE_KEY) ?? 'null');
+  if (saved) state = { ...state, at: saved.at ?? 0, detailsAt: saved.detailsAt ?? 0 };
+} catch { /* storage blocked */ }
+
+const announce = () => window.dispatchEvent(new CustomEvent('ahbab:offline-sync', { detail: { ...state } }));
+const save = () => {
+  try { localStorage.setItem(STATE_KEY, JSON.stringify({ at: state.at, detailsAt: state.detailsAt })); } catch { /* full or blocked */ }
+};
+export const offlineSyncState = () => ({ ...state });
+
+// ── Pages seen online ─────────────────────────────────────────────────────────
+// Personal answers that must not be refreshed in the background, or that are too large or one-off.
+const NOT_REMEMBERED = /^\/(auth\/(?!me$)|audit|system|apply|files|maps\/offline|worship\/(search|page|audio|quran-audio)|collections\/offline)/;
+let seen: string[] = [];
+try { seen = JSON.parse(localStorage.getItem(SEEN_KEY) ?? '[]'); } catch { seen = []; }
+let seenTimer = 0;
+
+/** Called by api() for every GET answered by the network, so the page can be refreshed offline-ready. */
+export function rememberPath(path: string) {
+  if (NOT_REMEMBERED.test(path)) return;
+  const at = seen.indexOf(path);
+  if (at === 0) return;
+  if (at > 0) seen.splice(at, 1);
+  seen.unshift(path);
+  if (seen.length > SEEN_MAX) seen.length = SEEN_MAX;
+  window.clearTimeout(seenTimer);
+  seenTimer = window.setTimeout(() => {
+    try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); } catch { /* full or blocked */ }
+  }, 1000);
+}
+
+// ── What each person can open ─────────────────────────────────────────────────
+const pad = (n: number) => String(n).padStart(2, '0');
+const monthRange = (d: Date) => {
+  const y = d.getFullYear();
+  const m = d.getMonth();
+  return { from: `${y}-${pad(m + 1)}-01`, to: `${y}-${pad(m + 1)}-${pad(new Date(y, m + 1, 0).getDate())}` };
+};
+
+function startingPaths(me: Me): string[] {
+  const has = (f: string) => me.features.includes(f as never);
+  const admin = me.role === 'admin';
+  const now = new Date();
+  const year = now.getFullYear();
+  const utcYear = now.getUTCFullYear();
+  const month = monthRange(now);
+  const paths = ['/auth/me', '/branding', '/notifications'];
+
+  if (has('subscribers') && admin) {
+    paths.push(
+      `/collections/overview?year=${utcYear}`,
+      `/collections/overview?year=${year}&delegates=0`,
+      `/collections/overview?year=${year - 1}&delegates=0`,
+    );
+  }
+  if (has('subscribers') && me.role === 'delegate') paths.push(`/collections/overview?year=${utcYear}&delegate=${me.id}`);
+  if (has('expenses') && (admin || me.role === 'accountant')) {
+    paths.push(
+      `/expenses?from=${month.from}&to=${month.to}`,
+      `/expenses?month=${month.from.slice(0, 7)}`,
+      `/expenses?from=${year - 1}-12-01&to=${year - 1}-12-31`,
+      `/expenses/ledger?year=${year}`, `/expenses/ledger?year=${year - 1}`,
+      `/boxes?year=${year}`, `/boxes/monthly?year=${year}`, `/boxes/monthly?year=${year - 1}`,
+      `/donations/monthly?year=${year}`, `/donations/monthly?year=${year - 1}`,
+    );
+    if (has('subscribers')) paths.push(`/collections/overview?year=${year}&delegates=0`, `/collections/overview?year=${year - 1}&delegates=0`);
+  }
+  if (admin && (has('donations') || has('aid'))) paths.push(`/donations?year=${year}`, '/donations/donors', '/donations/delegates');
+  if (admin && has('aid')) paths.push(`/aid/register?from=${month.from}&to=${month.to}`);
+  if (has('families') && (admin || me.role === 'delegate')) paths.push('/families', '/families/summary');
+  if (has('patients')) paths.push('/patients', '/patients/count', '/patients/links');
+  if (has('requests') && (admin || me.role === 'delegate')) paths.push('/requests', '/requests/delegates', '/requests/window', '/map-places');
+  return paths;
+}
+
+// ── Running ───────────────────────────────────────────────────────────────────
+const get = async (path: string, signal: AbortSignal): Promise<Response | null> => {
+  try {
+    const response = await fetch(`/api${path}`, { credentials: 'same-origin', signal });
+    return response;
+  } catch {
+    return null;
+  }
+};
+
+async function pool<T>(items: T[], work: (item: T) => Promise<void>, signal: AbortSignal) {
+  let index = 0;
+  const lane = async () => {
+    while (index < items.length && !signal.aborted && navigator.onLine) {
+      const item = items[index++];
+      await work(item).catch(() => undefined);
+      state.done += 1;
+      announce();
+    }
+  };
+  await Promise.all(Array.from({ length: PARALLEL }, lane));
+}
+
+let controller: AbortController | null = null;
+
+function savesData() {
+  const connection = (navigator as { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  return !!connection?.saveData || /2g/.test(connection?.effectiveType ?? '');
+}
+
+/** Brings the app and the person's data onto the device. `force` runs even if it ran lately. */
+export async function syncForOffline(me: Me, { force = false } = {}) {
+  if (state.running || !navigator.onLine || !('serviceWorker' in navigator)) return;
+  if (!force && (Date.now() - state.at < EVERY_MS || savesData())) return;
+  controller = new AbortController();
+  const { signal } = controller;
+  state = { ...state, running: true, done: 0, total: 0, failed: false };
+  announce();
+
+  // Ask the browser not to clear the saved copy when space runs low (an installed app usually gets it).
+  void navigator.storage?.persist?.().catch(() => false);
+  // The page and its files must be ready before the data matters.
+  await navigator.serviceWorker.ready.catch(() => undefined);
+
+  const year = new Date().getUTCFullYear();
+  const paths = new Set(startingPaths(me));
+  for (const path of seen) paths.add(path);
+  const hasRegister = me.features.includes('subscribers') && (me.role === 'admin' || me.role === 'delegate');
+  const wantDetails = force || Date.now() - state.detailsAt > DETAILS_EVERY_MS;
+  const wantQuran = me.features.includes('worship');
+
+  // A rough total first, so the bar can show progress; the file lists add to it as they arrive.
+  state.total = paths.size + (hasRegister ? 1 : 0);
+  announce();
+  let ok = 0;
+
+  if (hasRegister) {
+    const response = await get(offlineRegisterPath(year), signal);
+    if (response?.ok) { ok += 1; forgetOfflineRegister(); }
+    state.done += 1;
+    announce();
+  }
+
+  const lists: Record<string, unknown> = {};
+  await pool([...paths], async (path) => {
+    const response = await get(path, signal);
+    if (!response?.ok) return;
+    ok += 1;
+    if (path === '/families' || path === '/patients' || path.startsWith('/collections/overview?year=')) {
+      lists[path] = await response.json().catch(() => null);
+    }
+  }, signal);
+
+  // Each delegate's register page (admin), and the family and patient files.
+  const more: string[] = [];
+  const overview = lists[`/collections/overview?year=${year}`] as Overview | null | undefined;
+  for (const d of overview?.delegates ?? []) more.push(`/collections/overview?year=${year}&delegate=${d.id}`);
+  if (wantDetails) {
+    const families = (lists['/families'] as { items?: { id: number }[] } | null)?.items ?? [];
+    for (const f of families.slice(0, DETAILS_MAX)) more.push(`/families/${f.id}`);
+    const patients = (lists['/patients'] as { items?: { id: number }[] } | null)?.items ?? [];
+    for (const p of patients.slice(0, DETAILS_MAX)) more.push(`/patients/${p.id}`);
+  }
+  const fresh = more.filter((path) => !paths.has(path));
+  state.total += fresh.length;
+  announce();
+  await pool(fresh, async (path) => { if ((await get(path, signal))?.ok) ok += 1; }, signal);
+
+  if (wantQuran && !signal.aborted) await saveMushaf(signal);
+
+  const finished = !signal.aborted && navigator.onLine && ok > 0;
+  state = {
+    ...state,
+    running: false,
+    failed: !finished,
+    at: finished ? Date.now() : state.at,
+    detailsAt: finished && wantDetails ? Date.now() : state.detailsAt,
+  };
+  save();
+  announce();
+  controller = null;
+}
+
+// The 604 mushaf pages, once (they never change), into the reader's own store, so reading and
+// verse search work offline. Counted as one step in the bar.
+async function saveMushaf(signal: AbortSignal) {
+  const [{ idbCount, idbGet }, { TOTAL_PAGES }, { loadMushafPage }] = await Promise.all([
+    import('./pages/worship/quran/db/quranDb'),
+    import('./pages/worship/quran/data/mushafMeta'),
+    import('./pages/worship/quran/data/pageLoader'),
+  ]);
+  if ((await idbCount('pages').catch(() => 0)) >= TOTAL_PAGES) return;
+  state.total += 1;
+  announce();
+  const missing: number[] = [];
+  for (let page = 1; page <= TOTAL_PAGES; page++) {
+    if (!(await idbGet('pages', page).catch(() => undefined))) missing.push(page);
+  }
+  let index = 0;
+  const lane = async () => {
+    while (index < missing.length && !signal.aborted && navigator.onLine) {
+      await loadMushafPage(missing[index++]).catch(() => undefined);
+    }
+  };
+  // Two at a time: each page is fetched by the server from the Quran source, which limits bursts.
+  // Pages that fail are fetched on a later run.
+  await Promise.all(Array.from({ length: 2 }, lane));
+  state.done += 1;
+  announce();
+}
+
+/** Stops a run (signing out) and forgets what this person had seen. */
+export function resetOfflineSync() {
+  controller?.abort();
+  seen = [];
+  state = { at: 0, detailsAt: 0, running: false, done: 0, total: 0, failed: false };
+  forgetOfflineRegister();
+  try {
+    localStorage.removeItem(STATE_KEY);
+    localStorage.removeItem(SEEN_KEY);
+  } catch { /* storage blocked */ }
+  announce();
+}
