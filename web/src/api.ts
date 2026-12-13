@@ -159,19 +159,23 @@ export async function api<T>(path: string, { method = 'GET', body, form, signal 
   if (body !== undefined) headers['content-type'] = 'application/json';
 
   let response: Response;
+  const timeoutCtrl = !signal && method === 'GET' ? new AbortController() : null;
+  const timer = timeoutCtrl ? window.setTimeout(() => timeoutCtrl.abort(), 6000) : undefined;
   try {
     response = await fetch(`/api${path}`, {
       method,
       headers,
-      signal,
+      signal: signal ?? timeoutCtrl?.signal,
       credentials: 'same-origin',
       body: form ?? (body !== undefined ? JSON.stringify(body) : undefined),
     });
   } catch (error) {
-    if ((error as Error).name === 'AbortError') throw error;
+    if ((error as Error).name === 'AbortError' && !timeoutCtrl?.signal.aborted) throw error;
     throw new ApiError(0, method === 'GET'
       ? 'تعذّر الاتصال بالخادم، تحقق من الإنترنت'
       : 'لا يوجد اتصال بالإنترنت، لم يُحفظ التغيير. أعد المحاولة عند عودة الاتصال');
+  } finally {
+    if (timer !== undefined) window.clearTimeout(timer);
   }
 
   const data = await response.json().catch(() => null);

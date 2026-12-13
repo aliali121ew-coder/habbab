@@ -93,6 +93,15 @@ import { clearLocalRecords } from './localRecords';
 
 const ME_CACHE_KEY = 'ahbab:me';
 
+function readCachedMe(): Me | null {
+  try {
+    const raw = localStorage.getItem(ME_CACHE_KEY);
+    return raw ? (JSON.parse(raw) as Me) : null;
+  } catch {
+    return null;
+  }
+}
+
 class PageErrorBoundary extends Component<{ resetKey: string; children: ReactNode }, { hasError: boolean }> {
   state = { hasError: false };
   static getDerivedStateFromError() { return { hasError: true }; }
@@ -120,8 +129,8 @@ class PageErrorBoundary extends Component<{ resetKey: string; children: ReactNod
 }
 
 export function App() {
-  const [me, setMe] = useState<Me | null>(null);
-  const [status, setStatus] = useState<'loading' | 'ready' | 'login' | 'error'>('loading');
+  const [me, setMe] = useState<Me | null>(() => readCachedMe());
+  const [status, setStatus] = useState<'loading' | 'ready' | 'login' | 'error'>(() => (readCachedMe() ? 'ready' : 'loading'));
   const route = useRoute();
 
   useEffect(() => { window.scrollTo(0, 0); }, [route]);
@@ -144,30 +153,39 @@ export function App() {
   }, [userId, foundationId]);
 
   const load = useCallback(async () => {
-    setStatus('loading');
+    const cached = readCachedMe();
+    if (cached) {
+      setMe(cached);
+      setStatus('ready');
+      if (!navigator.onLine) {
+        markSavedCopy(true);
+        return;
+      }
+    } else {
+      setStatus('loading');
+    }
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 4000);
     try {
-      const fresh = await api<Me>('/auth/me');
+      const fresh = await api<Me>('/auth/me', { signal: controller.signal });
       try { localStorage.setItem(ME_CACHE_KEY, JSON.stringify(fresh)); } catch {}
       setMe(fresh);
       setStatus('ready');
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         try { localStorage.removeItem(ME_CACHE_KEY); } catch {}
+        setMe(null);
         setStatus('login');
         return;
       }
-      try {
-        const raw = localStorage.getItem(ME_CACHE_KEY);
-        if (raw) {
-          setMe(JSON.parse(raw) as Me);
-          markSavedCopy(true);
-          setStatus('ready');
-          return;
-        }
-      } catch {
-        // Ignore corrupt saved profile and fall through to error state.
+      if (cached) {
+        markSavedCopy(true);
+        return;
       }
       setStatus('error');
+    } finally {
+      window.clearTimeout(timer);
     }
   }, []);
 

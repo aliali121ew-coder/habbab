@@ -6,7 +6,7 @@
 // - Photos (/api/files/…): signed and never change, so cached once.
 // - Writes (POST, PATCH, DELETE) always go to the server; nothing is queued here.
 // The app deletes the data cache when anyone signs out (see localRecords.ts).
-const SHELL_CACHE = 'shell-v3';
+const SHELL_CACHE = 'shell-v4';
 const DATA_CACHE = 'api-v1';
 const WORSHIP_AUDIO_CACHE = 'ahbab-worship-audio-v1';
 const KEEP = [SHELL_CACHE, DATA_CACHE, WORSHIP_AUDIO_CACHE];
@@ -93,6 +93,12 @@ function dataNetworkFirst(event) {
       if (saved && !settled) { settled = true; resolve(fromDevice(saved)); }
       return !!saved;
     };
+    if (self.navigator && self.navigator.onLine === false) {
+      void useSaved().then((found) => {
+        if (!found && !settled) { settled = true; resolve(offlineAnswer()); }
+      });
+      return;
+    }
     const timer = setTimeout(() => { void useSaved(); }, NETWORK_WAIT);
     network
       .then((response) => { clearTimeout(timer); if (!settled) { settled = true; resolve(response); } })
@@ -192,6 +198,12 @@ self.addEventListener('fetch', (event) => {
         if (hit && !settled) { settled = true; resolve(hit); }
         return !!hit;
       };
+      if (self.navigator && self.navigator.onLine === false) {
+        void useShell().then((found) => {
+          if (!found && !settled) { settled = true; resolve(new Response('Offline', { status: 503 })); }
+        });
+        return;
+      }
       const timer = setTimeout(() => { void useShell(); }, NAV_NETWORK_WAIT);
       fetch(request)
         .then((response) => {
