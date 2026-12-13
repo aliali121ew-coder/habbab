@@ -3,6 +3,8 @@ import { useSyncExternalStore } from 'react';
 // The manager starts on the home summary; a register is either one delegate's or everyone's.
 export type Route =
   | 'home'
+  // الإعلانات: the foundation's work and promotional announcements.
+  | 'ads'
   | 'delegates'
   | 'expenses'
   | 'expenses-ledger'
@@ -34,6 +36,7 @@ const subscribe = (listener: () => void) => {
 function parse(hash: string): Route {
   // The combined register is gone; old #/all links land on the delegates page.
   if (hash === '#/all' || hash === '#/delegates') return 'delegates';
+  if (hash === '#/ads') return 'ads';
   if (hash === '#/expenses') return 'expenses';
   // The yearly ledger (#/expenses/ledger, optionally /2025) and one month of it (/2025-11).
   if (/^#\/expenses\/ledger(?:\/\d{4}(?:-\d{2})?)?$/.test(hash)) return 'expenses-ledger';

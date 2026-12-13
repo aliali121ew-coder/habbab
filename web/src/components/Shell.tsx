@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
-  Archive, Building2, Check, ChevronLeft, ChevronUp, HeartHandshake, KeyRound, MapPinned, HeartPulse, LayoutDashboard, LogOut, Menu, Moon, Palette as PaletteIcon, Receipt, Sun, User, Users, UsersRound, X, type LucideIcon,
+  Archive, Building2, Check, ChevronLeft, ChevronUp, HeartHandshake, KeyRound, MapPinned, HeartPulse, LayoutDashboard, LogOut, Megaphone, Menu, Moon, Palette as PaletteIcon, Receipt, Sun, User, Users, UsersRound, X, type LucideIcon,
 } from 'lucide-react';
 import { api, type Feature, type Me, type Role } from '../api';
 import { hasFeature, SOON_FEATURE } from '../features';
@@ -25,12 +25,14 @@ interface NavItem {
   icon: LucideIcon;
   href: string;
   roles: Role[];
-  group: 'main' | 'records' | 'admin';
+  group: 'ads' | 'main' | 'records' | 'admin';
   /** Shown only when the foundation has this feature switched on. */
   feature?: Feature;
 }
 
 const NAV: NavItem[] = [
+  // Its own section at the top: the foundation's work and promotional announcements.
+  { id: 'ads', label: 'الإعلانات', icon: Megaphone, href: '#/ads', roles: ['admin'], group: 'ads' },
   { id: 'home', label: 'الرئيسية', icon: LayoutDashboard, href: '#/', roles: ['admin'], group: 'main' },
   { id: 'delegates', label: 'المندوبون', icon: UsersRound, href: '#/delegates', roles: ['admin'], group: 'main', feature: 'subscribers' },
   // A delegate's own register; the manager reaches each delegate's register from the delegates page.
@@ -51,6 +53,7 @@ NAV.push(...SOON_PAGES.map((p) => ({
 })));
 
 const GROUPS: { id: NavItem['group']; label: string }[] = [
+  { id: 'ads', label: 'الإعلانات والأعمال' },
   { id: 'main', label: 'القائمة الرئيسية' },
   { id: 'records', label: 'السجلات والصرف' },
   { id: 'admin', label: 'الإدارة والتقارير' },
@@ -339,6 +342,8 @@ export function Shell({ me, onSignedOut, children }: Props) {
             const onPatients = route === 'patients' || route === 'patient-detail';
             const isActive = item.id.startsWith('soon:')
               ? route === item.id || (item.id === 'soon:donations' && typeof route === 'string' && (route === 'donors' || route.startsWith('donor:')))
+              : item.id === 'ads'
+              ? route === 'ads'
               : item.id === 'home'
               ? route === 'home'
               : item.id === 'families'

@@ -6,7 +6,6 @@ import {
 } from 'lucide-react';
 import { api, type Feature, type Me, type Overview } from '../../api';
 import { StateMessage } from '../../components/StateMessage';
-import { AidHeroBanner } from '../../components/shared/AidHeroBanner';
 import { formatNumber, MONTH_NAMES, monthIndex } from '../../format';
 import { AidDisbursementsTable } from './AidDisbursementsTable';
 // The phone's money overview draws a chart (recharts, the heaviest library): its own file, so the
@@ -263,9 +262,7 @@ export function HomePage({ me }: { me: Me }) {
   return (
     <div dir="rtl" className="fp-root -mx-[14px] -my-3 min-h-[calc(100dvh-56px)] px-4 py-6 md:-mx-[18px] md:px-7">
       <div className="mx-auto max-w-[2400px] space-y-6">
-        {/* Top Animated Hero Carousel (3 rotating aid distribution slides) */}
-        <AidHeroBanner isAdmin={me.role === 'admin'} canOpen={(href) => shown({ href })} />
-
+        {/* The announcement slides moved to their own page, الإعلانات (#/ads). */}
         {/* Four headline figures: each one appears once on the page */}
         {/* Income comes from subscriber payments and spending from the expense sheets; a
             foundation with neither has no money summary to show. */}

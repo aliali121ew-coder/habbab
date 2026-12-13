@@ -22,6 +22,7 @@ const ROLE_FEATURE: Record<Role, Feature | undefined> = {
 // what it shows. After the first screen every page is fetched quietly in the background, so
 // moving around stays instant and the whole app is on the device for offline use.
 const pages = {
+  ads: () => import('./pages/ads/AdsPage'),
   delegates: () => import('./pages/delegates/DelegatesPage'),
   soon: () => import('./pages/ComingSoonPage'),
   reports: () => import('./pages/reports/ReportsPage'),
@@ -46,6 +47,7 @@ const pages = {
   requests: () => import('./pages/requests/RequestsPage'),
   apply: () => import('./pages/requests/ApplyPage'),
 };
+const AdsPage = lazy(() => pages.ads().then((m) => ({ default: m.AdsPage })));
 const ActivityPage = lazy(() => pages.activity().then((m) => ({ default: m.ActivityPage })));
 const WorshipPage = lazy(() => pages.worship().then((m) => ({ default: m.WorshipPage })));
 const RequestsPage = lazy(() => pages.requests().then((m) => ({ default: m.RequestsPage })));
@@ -270,6 +272,8 @@ export function App() {
         ? <SystemPage me={me} />
         : !hasFeature(me, routeFeature(route) ?? ROLE_FEATURE[me.role])
         ? <StateMessage kind="empty" title="هذه الصفحة غير مفعّلة لمؤسستك" hint="يفعّلها مدير النظام من صفحة المؤسسات." />
+        : route === 'ads' && me.role === 'admin'
+        ? <AdsPage me={me} />
         : route === 'donors' && me.role === 'admin'
         ? <DonorsPage me={me} />
         : typeof route === 'string' && route.startsWith('donor:') && me.role === 'admin'

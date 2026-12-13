@@ -9,6 +9,7 @@
 @media (max-width: 767px) {
   /* The page's name inside the page (components/PhonePageTitle.tsx), as on the families page. */
   .phone-page-title { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; }
+  .ads-page-head { display: none !important; } /* the phone title above stands in for it */
   .phone-page-title-icon {
     width: 48px; height: 48px; flex: none; display: grid; place-items: center; border-radius: 16px; color: #fff;
     background: linear-gradient(145deg, color-mix(in srgb, var(--bar-active) 80%, #fff), var(--bar-active));
