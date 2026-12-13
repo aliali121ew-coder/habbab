@@ -26,6 +26,7 @@ import { MASUMIN_EXTRA_DUAS } from './masuminExtraDuas';
 import { MUNAJAT_15 } from './munajat15';
 import { TAQIBAT_DOCS } from './taqibat';
 import { getWorshipTracks } from './worshipAudio';
+import { SHIA_OCCASIONS, type ShiaOccasion } from './shiaOccasions';
 import { WorshipBack } from './useWorshipBack';
 
 const toArabicDigits = (n: number) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
@@ -1844,34 +1845,30 @@ export function ReaderSection({ kind, initialZiyaratId, initialZiyaratDay }: { k
 
 /* ══════════════════════════ 4 · أعمال الأيام والمسبحة ══════════════════════════ */
 
-const ISLAMIC_OCCASIONS: readonly { m: number; d: number; hijri: string; title: string; note: string }[] = [
-  { m: 1, d: 1, hijri: '١ محرم', title: 'رأس السنة الهجرية وبداية شهر محرم الحرام', note: 'يُستحب استذكار مصاب أهل البيت (ع) وتجديد العهد مع الله.' },
-  { m: 1, d: 10, hijri: '١٠ محرم', title: 'يوم عاشوراء — ذكرى استشهاد الإمام الحسين (ع)', note: 'يُستحب قراءة زيارة عاشوراء وإقامة العزاء ومواساة أهل البيت (ع).' },
-  { m: 2, d: 20, hijri: '٢٠ صفر', title: 'أربعين الإمام الحسين عليه السلام', note: 'يُستحب قراءة زيارة الأربعين والإكثار من الدعاء والصدقة.' },
-  { m: 3, d: 17, hijri: '١٧ ربيع الأول', title: 'ولادة النبي الأكرم محمد (ص) والإمام الصادق (ع)', note: 'يوم سرور وبركة يُستحب فيه الصيام والصلوات وصلة الرحم.' },
-  { m: 6, d: 14, hijri: '١٤ جمادى الآخرة', title: 'ذكرى شهادة السيدة فاطمة الزهراء (عليها السلام)', note: 'يُستحب في هذا اليوم قراءة زيارة الزهراء (ع) وإقامة العزاء.' },
-  { m: 7, d: 1, hijri: '١ رجب', title: 'أول شهر رجب الأصبّ — ولادة الإمام الباقر (ع)', note: 'شهر الاستغفار والدعاء، يُستحب الصيام وزيارة الإمام الحسين (ع).' },
-  { m: 7, d: 13, hijri: '١٣ رجب', title: 'ولادة أمير المؤمنين الإمام علي (ع)', note: 'بدء الأيام البيض، يُستحب الصيام والغسل وقراءة دعاء أم داود.' },
-  { m: 8, d: 15, hijri: '١٥ شعبان', title: 'ولادة الإمام المهدي المنتظر (عجل الله فرجه)', note: 'ليلة عظيمة الشأن يُستحب فيها إحياء الليل ودعاء كميل وزيارة الحسين (ع).' },
-  { m: 9, d: 1, hijri: '١ رمضان', title: 'غرة شهر رمضان المبارك', note: 'شهر الله، يُستحب تلاوة القرآن ودعاء الافتتاح وأبو حمزة الثمالي.' },
-  { m: 9, d: 23, hijri: '٢٣ رمضان', title: 'ليلة القدر الكبرى', note: 'خير من ألف شهر، يُستحب الغسل وإحياء الليل بدعاء الجوشن الكبير.' },
-  { m: 10, d: 1, hijri: '١ شوال', title: 'عيد الفطر المبارك', note: 'يُستحب الغسل وصلاة العيد وإخراج زكاة الفطرة.' },
-  { m: 12, d: 18, hijri: '١٨ ذو الحجة', title: 'عيد الغدير الأغر', note: 'أعظم الأعياد، يُستحب الصيام والغسل وزيارة أمير المؤمنين (ع).' },
-];
+function formatOccasionYear(occ: ShiaOccasion, currentHijriYear: number): string {
+  if (occ.yearLabel) return occ.yearLabel;
+  if (!occ.year) return '';
+  if (currentHijriYear > occ.year) {
+    return `سنة ${toArabicDigits(occ.year)} هـ (منذ ${toArabicDigits(currentHijriYear - occ.year)} سنة)`;
+  }
+  return `سنة ${toArabicDigits(occ.year)} هـ`;
+}
 
-function getTodayHijriParts(): { m: number; d: number; label: string } {
+function getTodayHijriParts(): { y: number; m: number; d: number; label: string } {
   const now = new Date();
   const label = formatHijriDateArabic(now);
   try {
     const parts = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', {
-      day: 'numeric',
+      year: 'numeric',
       month: 'numeric',
+      day: 'numeric',
     }).formatToParts(now);
+    const y = Number(parts.find((p) => p.type === 'year')?.value ?? 0);
     const m = Number(parts.find((p) => p.type === 'month')?.value ?? 0);
     const d = Number(parts.find((p) => p.type === 'day')?.value ?? 0);
-    return { m, d, label };
+    return { y, m, d, label };
   } catch {
-    return { m: 0, d: 0, label };
+    return { y: 0, m: 0, d: 0, label };
   }
 }
 
@@ -1907,16 +1904,31 @@ export function AmalSection({ onOpenZiyaratDays }: { onOpenZiyaratDays?: (dayInd
 
   const hijriToday = useMemo(() => getTodayHijriParts(), []);
   const todayOccasion = useMemo(() => {
-    const exact = ISLAMIC_OCCASIONS.find((o) => o.m === hijriToday.m && o.d === hijriToday.d);
-    if (exact) return exact;
+    const exact = SHIA_OCCASIONS.find((o) => o.m === hijriToday.m && o.d === hijriToday.d);
+    if (exact) {
+      const yearMeta = formatOccasionYear(exact, hijriToday.y);
+      return {
+        hijri: yearMeta ? `${exact.hijri} • ${yearMeta}` : exact.hijri,
+        title: exact.title,
+        note: exact.note,
+      };
+    }
+    const upcoming = SHIA_OCCASIONS.find((o) => o.m > hijriToday.m || (o.m === hijriToday.m && o.d > hijriToday.d))
+      ?? SHIA_OCCASIONS[0];
+    const yearMeta = formatOccasionYear(upcoming, hijriToday.y);
     return {
-      m: hijriToday.m,
-      d: hijriToday.d,
-      hijri: hijriToday.label || `يوم ${day.name}`,
-      title: `أعمال ومستحبات يوم ${day.name}`,
-      note: `يُستحب في هذا اليوم ${day.ziyarahOf} وذكر «${day.dhikr}» مئة مرة.`,
+      hijri: `${hijriToday.label || `يوم ${day.name}`} • أقرب مناسبة: ${upcoming.hijri}${yearMeta ? ` (${yearMeta})` : ''}`,
+      title: upcoming.title,
+      note: upcoming.note,
     };
   }, [hijriToday, day]);
+
+  const orderedOccasions = useMemo(() => {
+    if (!hijriToday.m) return SHIA_OCCASIONS;
+    const idx = SHIA_OCCASIONS.findIndex((o) => o.m >= hijriToday.m);
+    if (idx <= 0) return SHIA_OCCASIONS;
+    return [...SHIA_OCCASIONS.slice(idx), ...SHIA_OCCASIONS.slice(0, idx)];
+  }, [hijriToday.m]);
 
   const heroSlides = useMemo(() => [
     {
@@ -2289,16 +2301,19 @@ export function AmalSection({ onOpenZiyaratDays }: { onOpenZiyaratDays?: (dayInd
           </div>
         ) : (
           <div className="wsp-amal-events-list">
-            {ISLAMIC_OCCASIONS.map((occ) => (
-              <div key={`${occ.m}-${occ.d}`} className="wsp-amal-event-card">
-                <span className="wsp-amal-event-lantern" aria-hidden="true">🏮</span>
-                <div className="wsp-amal-event-body">
-                  <strong>{occ.hijri}</strong>
-                  <b>{occ.title}</b>
-                  <small>{occ.note}</small>
+            {orderedOccasions.map((occ, idx) => {
+              const yearMeta = formatOccasionYear(occ, hijriToday.y);
+              return (
+                <div key={`${occ.m}-${occ.d}-${idx}`} className="wsp-amal-event-card">
+                  <span className="wsp-amal-event-lantern" aria-hidden="true">🏮</span>
+                  <div className="wsp-amal-event-body">
+                    <strong>{occ.hijri}{yearMeta ? ` • ${yearMeta}` : ''}</strong>
+                    <b>{occ.title}</b>
+                    <small>{occ.note}</small>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
