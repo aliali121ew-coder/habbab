@@ -52,6 +52,8 @@ function parse(hash: string): Route {
   if (/^#\/families\/\d+$/.test(hash)) return 'family-detail';
   const apply = /^#\/apply\/([A-Za-z0-9_-]{8,40})$/.exec(hash);
   if (apply) return `apply:${apply[1]}`;
+  // A shared contest link: #/c/<id> opens that contest.
+  if (/^#\/c\/\d+$/.test(hash)) return 'soon:contests';
   const soon = /^#\/soon\/([a-z-]+)(?:\/\d+)?$/.exec(hash);
   if (soon) return `soon:${soon[1]}`;
   const list = /^#\/delegates\/(\d+)\/list(?:\/(?:paid|unpaid|overdue))?$/.exec(hash);

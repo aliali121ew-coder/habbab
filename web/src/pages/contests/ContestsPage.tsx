@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import { api, type Me } from '../../api';
 import { compressBrandImage } from '../../image';
-import { ShareSheet, type ShareCard } from './ShareSheet';
+import { ShareSheet, ltr, type ShareCard } from './ShareSheet';
 import { formatNumber } from '../../format';
 import { PhonePageTitle } from '../../components/PhonePageTitle';
 
@@ -103,20 +103,17 @@ function progressOf(k: Contest) {
 function shareContest(k: Contest, foundation: string) {
   const c = CAT[k.category];
   const dm = dmy;
+  const soon = k.status === 'soon';
   const lines = [
     `🏆 *${k.title}*`,
-    k.subtitle || c.hint,
-    k.status === 'soon' ? `تبدأ ${dm(k.startsOn)} الساعة ${hm(k.startTime)} وتنتهي ${dm(k.endsOn)} الساعة ${hm(k.endTime)}` : `متاحة حتى ${dm(k.endsOn)} الساعة ${hm(k.endTime)}`,
-    k.kind === 'juz' ? `📖 احجز جزءاً من الختمة — بقي ${30 - k.parts.length} جزءاً` : k.pointsPer ? `⭐ ${k.pointsPer} نقطة لكل مشاركة` : '',
-    k.prize ? `🎁 الجائزة: ${money(k.prize)}` : '',
-    `— ${foundation}`,
+    k.prize ? `🎁 الجائزة ${money(k.prize)}` : '',
+    '👇 شارك الآن',
   ].filter(Boolean);
   const card: ShareCard = {
     id: k.id, title: k.title, subtitle: k.subtitle || c.hint, category: c.label, color: c.color,
-    status: ST_LABEL[k.status], when: k.status === 'soon' ? `تبدأ ${dm(k.startsOn)}` : `حتى ${dm(k.endsOn)}`,
-    prize: k.prize ? money(k.prize) : null,
-    points: k.kind === 'juz' ? `بقي ${30 - k.parts.length} جزءاً` : k.pointsPer ? `+${k.pointsPer}` : null,
-    image: k.image ?? null, foundation, text: lines.join('\n'),
+    status: ST_LABEL[k.status], prize: k.prize ? money(k.prize) : null, image: k.image ?? null, foundation,
+    text: lines.join('\n'), soon, deadline: soon ? opensAt(k) : closesAt(k), progress: progressOf(k),
+    dateLine: `${soon ? 'تبدأ' : 'حتى'} ${ltr(dm(soon ? k.startsOn : k.endsOn))} · ${hm(soon ? k.startTime : k.endTime)}`,
   };
   window.dispatchEvent(new CustomEvent<ShareCard>('cn-share', { detail: card }));
 }
@@ -648,7 +645,7 @@ export function ContestsPage({ me }: { me: Me }) {
     addEventListener('cn-share', on); return () => removeEventListener('cn-share', on);
   }, []);
   // A shared link (#/soon/contests/<id>) opens that contest once the list has loaded.
-  const linked = useRef(Number(/^#\/soon\/contests\/(\d+)$/.exec(location.hash)?.[1] ?? 0));
+  const linked = useRef(Number(/^#\/(?:soon\/contests|c)\/(\d+)$/.exec(location.hash)?.[1] ?? 0));
 
   // The status follows the clock on the page: the moment a contest's closing time passes it moves to
   // «المنتهية» (and off the prizes page), and the moment it opens it becomes «قائمة» — then the server

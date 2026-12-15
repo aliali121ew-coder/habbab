@@ -1181,3 +1181,5 @@ dialog.cn-sharesheet .fb span { background: #1877f2; }
 dialog.cn-sharesheet .dl span { background: linear-gradient(135deg, #7c5cff, #4f46e5); }
 dialog.cn-sharesheet .ln span { background: color-mix(in srgb, currentColor 12%, transparent); color: inherit; }
 :root[data-theme="dark"] dialog.cn-sharesheet { background: #1e2036; color: #f1f2f8; }
+dialog.cn-sharesheet .pic { aspect-ratio: auto; min-height: 280px; }
+dialog.cn-sharesheet .pic img { height: auto; object-fit: contain; }

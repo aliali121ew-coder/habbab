@@ -4,22 +4,25 @@ import { Check, Download, Link2, X } from 'lucide-react';
 // What the share card shows; ContestsPage fills it from the contest.
 export interface ShareCard {
   id: number; title: string; subtitle: string; category: string; color: string;
-  status: string; when: string; prize: string | null; points: string | null;
-  image: string | null; foundation: string; text: string;
+  status: string; prize: string | null; image: string | null; foundation: string; text: string;
+  // The countdown: to the start while it is soon, to the end while it is open.
+  deadline: number; soon: boolean; dateLine: string; progress: number;
 }
 
-// The link that opens this contest in the app: #/soon/contests/<id>.
-export const contestLink = (id: number) => `${location.origin}${location.pathname}#/soon/contests/${id}`;
+// The short link that opens this contest in the app: #/c/<id>.
+export const contestLink = (id: number) => `${location.origin}/#/c/${id}`;
 
 const FONT = '"Noto Kufi Arabic Variable", "Noto Kufi Arabic", sans-serif';
-const W = 1080, H = 1350;
+const W = 1080, MAX_H = 1800;
+// Keeps numbers like 15-12-2026 left-to-right inside Arabic text.
+export const ltr = (t: string) => `⁦${t}⁩`;
 
 const loadImage = (src: string) => new Promise<HTMLImageElement>((ok, fail) => {
   const img = new Image();
   img.onload = () => ok(img); img.onerror = fail; img.src = src;
 });
 
-function round(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+function round(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number | number[]) {
   ctx.beginPath(); ctx.roundRect(x, y, w, h, r);
 }
 
@@ -36,91 +39,115 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, max: number, limit: n
   return out;
 }
 
-// The whole contest card drawn as one picture (1080×1350, the size social apps show in full).
+// The contest card as it looks in the app — photo, title, prize, the time left at the moment of
+// sharing, the chips and the «شارك الآن» button with the link — drawn as one 1080×1350 picture.
 async function drawCard(card: ShareCard, link: string): Promise<Blob> {
-  await Promise.all([700, 500].map((w) => document.fonts.load(`${w} 40px ${FONT}`).catch(() => null)));
+  await Promise.all([800, 700, 500].map((w) => document.fonts.load(`${w} 40px ${FONT}`).catch(() => null)));
+  // Content is drawn first on a tall sheet; the page and the white card go under it once its
+  // height is known, so a long title never squeezes the button.
   const cv = document.createElement('canvas');
-  cv.width = W; cv.height = H;
+  cv.width = W; cv.height = MAX_H;
   const ctx = cv.getContext('2d')!;
   ctx.direction = 'rtl';
   ctx.textAlign = 'right';
+  const center = (fn: () => void) => { ctx.textAlign = 'center'; fn(); ctx.textAlign = 'right'; };
 
-  // Background: deep night blue fading into the category colour.
-  const bg = ctx.createLinearGradient(0, 0, W, H);
-  bg.addColorStop(0, '#171a2e'); bg.addColorStop(0.55, '#2a2457'); bg.addColorStop(1, card.color);
-  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  const cx = 40, cy = 36, cw = W - 80;
 
-  // The contest photo across the top, fading into the card.
-  const photoH = 620;
+  // The photo across the top of the card, fading into white.
+  const photoH = 540;
+  ctx.save(); round(ctx, cx, cy, cw, photoH, [56, 56, 0, 0]); ctx.clip();
   const img = card.image ? await loadImage(card.image).catch(() => null) : null;
   if (img) {
-    const s = Math.max(W / img.width, photoH / img.height);
-    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, photoH); ctx.clip();
-    ctx.drawImage(img, (W - img.width * s) / 2, (photoH - img.height * s) / 2, img.width * s, img.height * s);
-    ctx.restore();
+    const s = Math.max(cw / img.width, photoH / img.height);
+    ctx.drawImage(img, cx + (cw - img.width * s) / 2, cy + (photoH - img.height * s) / 2, img.width * s, img.height * s);
   } else {
-    const glow = ctx.createRadialGradient(W * 0.3, 220, 20, W * 0.3, 220, 520);
-    glow.addColorStop(0, `${card.color}cc`); glow.addColorStop(1, 'transparent');
-    ctx.fillStyle = glow; ctx.fillRect(0, 0, W, photoH);
-    // Rings with a trophy, as on the cards without a photo.
-    ctx.strokeStyle = 'rgba(255,255,255,.14)'; ctx.lineWidth = 3;
-    for (const r of [150, 230, 310]) { ctx.beginPath(); ctx.arc(W / 2, 330, r, 0, Math.PI * 2); ctx.stroke(); }
-    ctx.textAlign = 'center'; ctx.font = `180px ${FONT}`; ctx.fillText('🏆', W / 2, 400); ctx.textAlign = 'right';
+    const g = ctx.createLinearGradient(0, cy, W, cy + photoH);
+    g.addColorStop(0, '#2a2457'); g.addColorStop(1, card.color);
+    ctx.fillStyle = g; ctx.fillRect(cx, cy, cw, photoH);
+    ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = 3;
+    for (const r of [130, 200, 270]) { ctx.beginPath(); ctx.arc(W / 2, cy + 250, r, 0, Math.PI * 2); ctx.stroke(); }
+    center(() => { ctx.font = `170px ${FONT}`; ctx.fillText('🏆', W / 2, cy + 310); });
   }
-  const fade = ctx.createLinearGradient(0, photoH - 300, 0, photoH + 10);
-  fade.addColorStop(0, 'rgba(23,26,46,0)'); fade.addColorStop(1, '#1d1d3d');
-  ctx.fillStyle = fade; ctx.fillRect(0, photoH - 300, W, 310);
-  ctx.fillStyle = '#1d1d3d'; ctx.fillRect(0, photoH + 8, W, 2);
+  const fade = ctx.createLinearGradient(0, cy + photoH - 220, 0, cy + photoH);
+  fade.addColorStop(0, 'rgba(255,255,255,0)'); fade.addColorStop(1, '#fff');
+  ctx.fillStyle = fade; ctx.fillRect(cx, cy + photoH - 220, cw, 220);
+  ctx.restore();
 
-  // Category and status chips on the photo.
-  ctx.font = `700 34px ${FONT}`;
-  const chip = (text: string, x: number, fill: string, color: string) => {
-    const w = ctx.measureText(text).width + 56;
-    round(ctx, x - w, 48, w, 68, 34); ctx.fillStyle = fill; ctx.fill();
-    ctx.fillStyle = color; ctx.fillText(text, x - 28, 94);
-    return x - w - 14;
-  };
-  const next = chip(card.category, W - 48, 'rgba(255,255,255,.92)', card.color);
-  chip(card.status, next, 'rgba(23,26,46,.7)', '#fff');
+  // Title, subtitle and prize.
+  let y = cy + photoH - 10;
+  ctx.fillStyle = '#151b2c'; ctx.font = `800 70px ${FONT}`;
+  for (const line of wrap(ctx, card.title, cw - 120, 2)) { y += 84; ctx.fillText(line, cx + cw - 60, y); }
+  ctx.fillStyle = '#6b7280'; ctx.font = `500 34px ${FONT}`;
+  y += 54; ctx.fillText(wrap(ctx, card.subtitle, cw - 120, 1)[0] ?? '', cx + cw - 60, y);
+  if (card.prize) {
+    ctx.fillStyle = '#b7791f'; ctx.font = `800 44px ${FONT}`;
+    y += 70; ctx.fillText(`🎁 ${ltr(card.prize)}`, cx + cw - 60, y);
+  }
 
-  // Title and subtitle.
-  let y = photoH + 20;
-  ctx.fillStyle = '#fff';
-  ctx.font = `800 76px ${FONT}`;
-  for (const line of wrap(ctx, card.title, W - 120, 2)) { y += 96; ctx.fillText(line, W - 60, y); }
-  ctx.font = `500 38px ${FONT}`;
-  ctx.fillStyle = 'rgba(255,255,255,.78)';
-  for (const line of wrap(ctx, card.subtitle, W - 120, 2)) { y += 58; ctx.fillText(line, W - 60, y); }
+  // The countdown box, red when less than a day is left, as on the card.
+  const left = Math.max(0, card.deadline - Date.now());
+  const urgent = !card.soon && left < 86_400_000;
+  const bx = cx + 50, bw = cw - 100, by = y + 36, bh = 280;
+  round(ctx, bx, by, bw, bh, 36);
+  ctx.fillStyle = urgent ? '#fdeef1' : '#f3f1fd'; ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = urgent ? '#f2a3b1' : '#d9d3fb'; ctx.stroke();
+  ctx.font = `800 36px ${FONT}`; ctx.fillStyle = urgent ? '#e0384f' : '#5b45d6';
+  ctx.fillText(urgent ? '⚠ أوشكت على الانتهاء!' : card.soon ? '⏳ تبدأ بعد' : '⏳ تنتهي بعد', bx + bw - 34, by + 62);
+  const sec = Math.floor(left / 1000);
+  const units: [number, string][] = [[sec % 60, 'ثانية'], [Math.floor(sec / 60) % 60, 'دقيقة'], [Math.floor(sec / 3600) % 24, 'ساعة'], [Math.floor(sec / 86400), 'يوم']];
+  const gap = 18, tw = (bw - 68 - gap * 3) / 4, ty = by + 92;
+  units.forEach(([val, label], i) => {
+    const x = bx + bw - 34 - (i + 1) * tw - i * gap;
+    round(ctx, x, ty, tw, 128, 26); ctx.fillStyle = '#fff'; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = urgent ? '#f6c5ce' : '#e4e0fb'; ctx.stroke();
+    center(() => {
+      ctx.font = `800 52px ${FONT}`; ctx.fillStyle = i === 0 && urgent ? '#e0384f' : '#151b2c';
+      ctx.fillText(String(val).padStart(2, '0'), x + tw / 2, ty + 70);
+      ctx.font = `600 26px ${FONT}`; ctx.fillStyle = '#6b7280'; ctx.fillText(label, x + tw / 2, ty + 110);
+    });
+  });
+  const py = by + bh - 42;
+  round(ctx, bx + 34, py, bw - 68, 14, 7); ctx.fillStyle = urgent ? '#f8d3da' : '#e4e0fb'; ctx.fill();
+  const pw = Math.max(14, ((bw - 68) * Math.min(100, card.progress)) / 100);
+  round(ctx, bx + bw - 34 - pw, py, pw, 14, 7); ctx.fillStyle = urgent ? '#f0566c' : '#7c5cff'; ctx.fill();
 
-  // Facts: date, prize, points — white tiles.
-  y += 44;
-  const facts = [['الموعد', card.when], card.prize ? ['الجائزة', card.prize] : null, card.points ? ['النقاط', card.points] : null]
-    .filter(Boolean) as string[][];
-  const gap = 20, tw = (W - 120 - gap * (facts.length - 1)) / facts.length;
-  facts.forEach(([label, value], i) => {
-    const x = W - 60 - (i + 1) * tw - i * gap;
-    round(ctx, x, y, tw, 150, 28); ctx.fillStyle = '#fff'; ctx.fill();
-    ctx.textAlign = 'center';
-    ctx.font = `600 30px ${FONT}`; ctx.fillStyle = '#6b7280'; ctx.fillText(label, x + tw / 2, y + 52);
-    ctx.font = `800 ${facts.length > 2 ? 38 : 44}px ${FONT}`; ctx.fillStyle = '#171a2e';
-    ctx.fillText(value, x + tw / 2, y + 112, tw - 24);
-    ctx.textAlign = 'right';
+  // Chips: status, category, the date and time.
+  let x = cx + cw - 50;
+  const chipY = by + bh + 30;
+  ctx.font = `700 30px ${FONT}`;
+  for (const [text, color] of [[card.status, '#16a34a'], [card.category, card.color], [card.dateLine, '#475569']] as [string, string][]) {
+    const w = ctx.measureText(text).width + 48;
+    if (x - w < cx + 40) break;
+    round(ctx, x - w, chipY, w, 62, 31); ctx.fillStyle = '#f1f3f9'; ctx.fill();
+    ctx.fillStyle = color; ctx.fillText(text, x - 24, chipY + 43);
+    x -= w + 14;
+  }
+
+  // «شارك الآن» with the link, as the card's button.
+  const fy = chipY + 92, fh = 150;
+  const ch = fy + fh + 44 - cy, H = cy + ch + 64;
+  round(ctx, cx + 50, fy, cw - 100, fh, 34); ctx.fillStyle = '#151b2c'; ctx.fill();
+  center(() => {
+    ctx.fillStyle = '#fff'; ctx.font = `800 42px ${FONT}`; ctx.fillText('شارك الآن', W / 2, fy + fh / 2 - 4);
+    ctx.direction = 'ltr'; ctx.fillStyle = '#f2c14e'; ctx.font = `600 26px ${FONT}`;
+    ctx.fillText(link.replace(/^https?:\/\//, ''), W / 2, fy + fh / 2 + 40, cw - 160);
+    ctx.direction = 'rtl';
+    ctx.fillStyle = '#64748b'; ctx.font = `600 28px ${FONT}`; ctx.fillText(card.foundation, W / 2, H - 22);
   });
 
-  // Footer: the call to join with the link, and the foundation's name.
-  const fy = H - 190;
-  round(ctx, 60, fy, W - 120, 130, 34);
-  ctx.fillStyle = 'rgba(255,255,255,.14)'; ctx.fill();
-  ctx.fillStyle = '#f2c14e'; ctx.font = `800 40px ${FONT}`;
-  ctx.fillText('شارك الآن عبر الرابط', W - 100, fy + 58);
-  ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.font = `500 26px ${FONT}`;
-  ctx.direction = 'ltr'; ctx.textAlign = 'left';
-  ctx.fillText(link.replace(/^https?:\/\//, ''), 100, fy + 100, W - 200);
-  ctx.direction = 'rtl'; ctx.textAlign = 'right';
-  ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.font = `600 28px ${FONT}`;
-  ctx.fillText(card.foundation, W - 60, H - 30);
-
-  return new Promise((ok, fail) => cv.toBlob((b) => (b ? ok(b) : fail(new Error('تعذّر إنشاء الصورة'))), 'image/png'));
+  const out = document.createElement('canvas');
+  out.width = W; out.height = H;
+  const o = out.getContext('2d')!;
+  const bg = o.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#eef0fb'); bg.addColorStop(1, '#e2e6f7');
+  o.fillStyle = bg; o.fillRect(0, 0, W, H);
+  o.save();
+  o.shadowColor = 'rgba(40,40,110,.18)'; o.shadowBlur = 50; o.shadowOffsetY = 18;
+  o.beginPath(); o.roundRect(cx, cy, cw, ch, 56); o.fillStyle = '#fff'; o.fill();
+  o.restore();
+  o.drawImage(cv, 0, 0);
+  return new Promise((ok, fail) => out.toBlob((b) => (b ? ok(b) : fail(new Error('تعذّر إنشاء الصورة'))), 'image/png'));
 }
 
 const WhatsApp = () => (
@@ -149,7 +176,7 @@ export function ShareSheet({ card, onClose }: { card: ShareCard; onClose: () => 
     return () => { if (u) URL.revokeObjectURL(u); };
   }, [card, link]);
 
-  const message = `${card.text}\n\n🔗 للمشاركة: ${link}`;
+  const message = `${card.text}\n${link}`;
   const file = blob ? new File([blob], `مسابقة-${card.id}.png`, { type: 'image/png' }) : null;
   const save = () => {
     if (!url) return;
