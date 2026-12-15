@@ -5,6 +5,7 @@ import { requireRole } from '../lib/auth';
 import { all, auditDetail, auditInsertedStmt, auditStmt, batch, diff, fid, first, stmt } from '../lib/db';
 import { fail, idParam, readJson } from '../lib/http';
 import { notifyStmt } from './notifications';
+import { normalizeName } from '../lib/text';
 
 // طلبات المساعدة. The foundation's own requests only.
 //  * The manager sees and manages them all, assigns each to a delegate, and opens or closes the
@@ -29,15 +30,15 @@ export interface RequestRow {
   id: number; kind: string; title: string; details: string | null; name: string; phone: string;
   province: string; area: string | null; landmark: string | null; members: number; priority: string; lat: number | null; lng: number | null;
   status: string; delegate_id: number | null; source: string; created_at: string;
-  delivered_at: string | null; delivered_note: string | null;
+  delivered_at: string | null; delivered_note: string | null; family_id: number | null;
 }
-export const REQUEST_COLUMNS = 'id, kind, title, details, name, phone, province, area, landmark, members, priority, lat, lng, status, delegate_id, source, created_at, delivered_at, delivered_note';
+export const REQUEST_COLUMNS = 'id, kind, title, details, name, phone, province, area, landmark, members, priority, lat, lng, status, delegate_id, source, created_at, delivered_at, delivered_note, family_id';
 
 export const shapeRequest = (r: RequestRow) => ({
   id: r.id, kind: r.kind, title: r.title, details: r.details ?? '', name: r.name, phone: r.phone,
   province: r.province, area: r.area ?? '', landmark: r.landmark ?? '', members: r.members, priority: r.priority, lat: r.lat, lng: r.lng,
   status: r.status, delegateId: r.delegate_id, source: r.source, createdAt: r.created_at,
-  deliveredAt: r.delivered_at, deliveredNote: r.delivered_note ?? '',
+  deliveredAt: r.delivered_at, deliveredNote: r.delivered_note ?? '', familyId: r.family_id ?? null,
 });
 
 async function load(c: Ctx, id: number) {
@@ -251,16 +252,48 @@ requests.patch('/:id/deliver', async (c) => {
   if (current.status === 'delivered') fail(409, 'تم تسليم هذا الطلب مسبقاً');
   if (current.status === 'rejected') fail(409, 'لا يمكن تسليم طلب مرفوض');
   const now = new Date().toISOString();
+  const today = now.slice(0, 10);
+  // The family joins «العوائل المتعففة»: its existing file (same phone or same name) gets the delivery
+  // as a visit; otherwise a new file is opened from the request, under the request's delegate.
+  const headNorm = normalizeName(current.name);
+  const existing = await first<{ id: number; name: string }>(c,
+    `SELECT id, name FROM families WHERE foundation_id = ? AND deleted_at IS NULL AND (phone = ? OR head_norm = ?) ORDER BY id LIMIT 1`,
+    fid(c), current.phone, headNorm);
+  const delegate = current.delegate_id !== null
+    ? await first<{ full_name: string }>(c, 'SELECT full_name FROM users WHERE id = ? AND foundation_id = ?', current.delegate_id, fid(c))
+    : null;
+  let familyId = existing?.id ?? null;
+  if (!familyId) {
+    const category = current.priority === 'high' ? 'critical' : current.priority === 'medium' ? 'intensive' : 'stable';
+    const address = [current.province, current.area, current.landmark].filter(Boolean).join(' – ');
+    const notes = `أُضيفت من طلب مساعدة: ${current.title}${current.details ? ` — ${current.details}` : ''}`.slice(0, 1000);
+    const [created] = await batch(c, [
+      stmt(c, `INSERT INTO families (foundation_id, file_no, name, head_name, head_norm, phone, category, social_status, region, address,
+                 housing, rent, income, delegate_id, ent_salary, ent_aid, ent_medicine, ent_checkups, notes, created_by)
+               VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, NULL, 0, NULL, ?, 0, 0, 0, 0, ?, ?) RETURNING id`,
+        fid(c), `tmp-${crypto.randomUUID()}`, `عائلة ${current.name}`, current.name, headNorm, current.phone, category,
+        current.area || current.province, address || null, current.delegate_id, notes, c.get('user').id),
+    ]);
+    familyId = (created.results[0] as { id: number }).id;
+    await batch(c, [
+      stmt(c, 'UPDATE families SET file_no = ? WHERE id = ? AND foundation_id = ?', `FM-${4000 + familyId}`, familyId, fid(c)),
+      stmt(c, `INSERT INTO family_members (foundation_id, family_id, name, relation, age, gender, status, chronic, phone, notes, sort)
+               VALUES (?, ?, ?, 'رب الأسرة', 0, NULL, '', NULL, ?, NULL, 0)`, fid(c), familyId, current.name, current.phone),
+      auditStmt(c, 'create', 'family', familyId, auditDetail(`عائلة ${current.name}`, undefined, 'من طلب مساعدة')),
+    ]);
+  }
   const [updated] = await batch(c, [
-    stmt(c, `UPDATE help_requests SET status = 'delivered', delivered_at = ?, delivered_by = ?, delivered_note = ?, updated_at = ?
+    stmt(c, `UPDATE help_requests SET status = 'delivered', delivered_at = ?, delivered_by = ?, delivered_note = ?, family_id = ?, updated_at = ?
              WHERE id = ? AND foundation_id = ? RETURNING ${REQUEST_COLUMNS}`,
-      now, c.get('user').id, note, now, id, fid(c)),
+      now, c.get('user').id, note, familyId, now, id, fid(c)),
+    stmt(c, `INSERT INTO family_visits (foundation_id, family_id, visited_on, delegate_name, note, created_by) VALUES (?, ?, ?, ?, ?, ?)`,
+      fid(c), familyId, today, delegate?.full_name ?? null, `تسليم طلب مساعدة (${current.title}): ${note}`.slice(0, 1000), c.get('user').id),
     auditStmt(c, 'deliver', 'help_request', id, auditDetail(`${current.title} — ${current.name}`, undefined, note)),
     ...(current.delegate_id !== null
       ? [notifyStmt(c, current.delegate_id, 'request_delivered', 'تم تسليم المساعدة', `${current.name}: ${note}`, '#/soon/requests')]
       : []),
   ]);
-  return c.json(shapeRequest(updated.results[0] as RequestRow));
+  return c.json({ ...shapeRequest(updated.results[0] as RequestRow), familyCreated: !existing });
 });
 
 requests.delete('/:id', async (c) => {

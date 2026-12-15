@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, Printer, X } from 'lucide-react';
+import { downloadPdf } from '../../components/pdfDownload';
+import { Check, Download, Printer, X } from 'lucide-react';
 import { api, type GridRow, type SubscriberDetail } from '../../api';
 import { MONTH_NAMES, formatNumber, isPaid, today } from '../../format';
 import { FoundationStamp } from './FoundationStamp';
@@ -306,9 +307,9 @@ export function PrintSheetModal({
             </button>
           </div>
           <div className="pmt-actions">
-            <button type="button" className="btn primary print-trigger-btn" onClick={() => window.print()}>
-              <Printer size={17} aria-hidden />
-              <span>طباعة الكشف</span>
+            <button type="button" className="btn primary print-trigger-btn" onClick={() => void downloadPdf({ name: `كشف اشتراكات ${row.full_name} - ${year}`, sheets: '.print-modal-overlay .official-sheet' }).then((ok) => { if (ok) onClose(); })}>
+              <Download size={17} aria-hidden />
+              <span>تحميل PDF</span>
             </button>
           </div>
         </header>

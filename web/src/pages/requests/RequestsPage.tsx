@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import {
-  AlertTriangle, ArrowRight, BriefcaseMedical, CheckCircle2, ChevronLeft, Clock, FileText, Filter, HandHeart,
+  AlertTriangle, ArrowRight, BriefcaseMedical, CheckCircle2, ChevronLeft, Clock, FileText, Filter, HandHeart, HeartHandshake,
   Lock, MapPin, Paperclip, Pencil, Phone, Pill, Plus, Search, ShoppingBasket, Sofa, Trash2, Type, User, Users, Wallet,
   Crosshair, CalendarClock, ClipboardCheck, Copy, Link2, List, Map as MapIcon, Navigation, PackageCheck, RefreshCw, Share2, UserCheck, type LucideIcon,
 } from 'lucide-react';
@@ -53,7 +53,7 @@ export interface Request {
   id: number; kind: Kind; title: string; details: string; name: string; phone: string;
   province: string; area: string; landmark: string; members: number; priority: Priority;
   lat: number | null; lng: number | null; status: Status; createdAt: string;
-  delegateId: number | null; source: 'staff' | 'public'; deliveredAt: string | null; deliveredNote: string;
+  delegateId: number | null; source: 'staff' | 'public'; deliveredAt: string | null; deliveredNote: string; familyId?: number | null; familyCreated?: boolean;
 }
 type Role = 'admin' | 'delegate';
 export interface Delegate { id: number; name: string }
@@ -488,6 +488,13 @@ function RequestDetail({ r, busy, error, role, delegates, onBack, onMap, onAssig
           <h2><PackageCheck size={18} /> تم تسليم المساعدة</h2>
           <p>{r.deliveredNote}</p>
           {r.deliveredAt && <small className="rq-help">{when(r.deliveredAt)}</small>}
+          {r.familyId && (
+            <a className="rq-family-link" href={`#/families/${r.familyId}`}>
+              <HeartHandshake size={17} aria-hidden />
+              <span><b>{r.familyCreated === false ? 'سُجّل التسليم في ملف العائلة' : 'أُضيفت إلى العوائل المتعففة'}</b><small>فتح ملف العائلة</small></span>
+              <ChevronLeft size={16} aria-hidden />
+            </a>
+          )}
         </section>
       )}
 
@@ -503,7 +510,7 @@ function RequestDetail({ r, busy, error, role, delegates, onBack, onMap, onAssig
             onClick={() => onDeliver(handed.trim())}>
             <PackageCheck size={18} /> تم التسليم
           </button>
-          <small className="rq-help">يختفي الطلب من الخريطة ويصل إشعار للمندوب{r.delegateId ? '' : ' (عند إسناده)'}.</small>
+          <small className="rq-help">يختفي الطلب من الخريطة ويصل إشعار للمندوب{r.delegateId ? '' : ' (عند إسناده)'}، وتُضاف العائلة إلى «العوائل المتعففة».</small>
         </section>
       )}
 

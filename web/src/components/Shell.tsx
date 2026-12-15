@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
-  Archive, Building2, Check, ChevronLeft, ChevronUp, HeartHandshake, KeyRound, MapPinned, HeartPulse, LayoutDashboard, LogOut, Megaphone, Menu, Moon, Palette as PaletteIcon, Receipt, Sun, User, Users, UsersRound, X, type LucideIcon,
+  Archive, Building2, Check, ChevronLeft, ChevronUp, HeartHandshake, KeyRound, MapPinned, HeartPulse, LayoutDashboard, LogOut, Megaphone, Menu, Moon, Palette as PaletteIcon, Receipt, Search, Sun, User, Users, UsersRound, X, type LucideIcon,
 } from 'lucide-react';
 import { api, type Feature, type Me, type Role } from '../api';
 import { hasFeature, SOON_FEATURE } from '../features';
@@ -139,8 +139,34 @@ export async function enterFoundation(foundationId: number) {
   location.reload();
 }
 
+// Whether a menu item is the page being shown (shared by the side menu and the desktop tabs).
+function navActive(item: NavItem, route: ReturnType<typeof useRoute>, me: Me): boolean {
+  const onFamilies = route === 'families' || route === 'family-detail';
+  const onExpenses = route === 'expenses' || route === 'expenses-ledger';
+  const onBoxes = route === 'boxes' || route === 'box-detail';
+  const onPatients = route === 'patients' || route === 'patient-detail';
+  const isActive = item.id.startsWith('soon:')
+    ? route === item.id || (item.id === 'soon:donations' && typeof route === 'string' && (route === 'donors' || route.startsWith('donor:')))
+    : item.id === 'ads'
+    ? route === 'ads'
+    : item.id === 'home'
+    ? route === 'home'
+    : item.id === 'families'
+    ? onFamilies
+    : item.id === 'boxes'
+    ? onBoxes
+    : item.id === 'expenses'
+      ? onExpenses || (me.role === 'accountant' && !onFamilies && !onBoxes)
+      : item.id === 'patients'
+        ? onPatients || (me.role === 'health' && !onFamilies)
+        : item.id === 'subscribers'
+          ? me.role === 'delegate' && !onFamilies
+          : route === 'delegates' || typeof route === 'number' || (typeof route === 'string' && route.startsWith('list:'));
+  return isActive;
+}
+
 const greeting = () => (new Date().getHours() < 12 ? 'صباح الخير' : 'مساء الخير');
-const todayLabel = () => new Intl.DateTimeFormat('ar-IQ-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
+const todayLabel = () =>new Intl.DateTimeFormat('ar-IQ-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
 const shortBrandName = (name?: string) => {
   const clean = (name ?? '').trim();
   if (!clean) return 'مؤسسة أحباب الحسين';
@@ -336,27 +362,7 @@ export function Shell({ me, onSignedOut, children }: Props) {
               <div key={group.id} className="rail-group">
                 <div className="rail-section">{group.label}</div>
           {items.map((item) => {
-            const onFamilies = route === 'families' || route === 'family-detail';
-            const onExpenses = route === 'expenses' || route === 'expenses-ledger';
-            const onBoxes = route === 'boxes' || route === 'box-detail';
-            const onPatients = route === 'patients' || route === 'patient-detail';
-            const isActive = item.id.startsWith('soon:')
-              ? route === item.id || (item.id === 'soon:donations' && typeof route === 'string' && (route === 'donors' || route.startsWith('donor:')))
-              : item.id === 'ads'
-              ? route === 'ads'
-              : item.id === 'home'
-              ? route === 'home'
-              : item.id === 'families'
-              ? onFamilies
-              : item.id === 'boxes'
-              ? onBoxes
-              : item.id === 'expenses'
-                ? onExpenses || (me.role === 'accountant' && !onFamilies && !onBoxes)
-                : item.id === 'patients'
-                  ? onPatients || (me.role === 'health' && !onFamilies)
-                  : item.id === 'subscribers'
-                    ? me.role === 'delegate' && !onFamilies
-                    : route === 'delegates' || typeof route === 'number' || (typeof route === 'string' && route.startsWith('list:'));
+            const isActive = navActive(item, route, me);
             return (
               <a
                 key={item.id}
@@ -438,6 +444,14 @@ export function Shell({ me, onSignedOut, children }: Props) {
             <strong>{greeting()}</strong>
             <small>{todayLabel()}</small>
           </div>
+          {/* Computers (1024px and wider): the user with the foundation and date, quick search
+              and the main pages as tabs. Hidden on phones and tablets. */}
+          <div className="desk-who">
+            <span className="desk-logo" aria-hidden><img src={brand.logo ?? drawerLogoUrl} alt="" /></span>
+            <strong className="desk-org">{shortBrandName(brand.name || me.foundation_name)}</strong>
+          </div>
+          <DeskSearch me={me} />
+          <DeskTabs me={me} route={route} />
           {/* Phones: an empty space that keeps the buttons at the far side; each page shows its
               own name inside the page, not in the top bar. */}
           <span className="topbar-title" aria-hidden />
@@ -479,5 +493,68 @@ export function Shell({ me, onSignedOut, children }: Props) {
         <BottomNav me={me} route={route} />
       </div>
     </div>
+  );
+}
+
+// ── Desktop top bar ──────────────────────────────────────────────
+// Three main pages as tabs (الرئيسية، العوائل، المندوبين), for whoever may open them.
+const DESK_TABS = ['home', 'subscribers', 'families', 'delegates'];
+const DESK_LABEL: Record<string, string> = { home: 'الرئيسية', families: 'العوائل', delegates: 'المندوبين' };
+const deskItems = (me: Me) => DESK_TABS
+  .map((id) => NAV.find((item) => item.id === id && item.roles.includes(me.role) && hasFeature(me, item.feature)))
+  .filter((item): item is NavItem => !!item)
+  .slice(0, 6);
+
+function DeskTabs({ me, route }: { me: Me; route: ReturnType<typeof useRoute> }) {
+  const items = deskItems(me);
+  if (items.length < 2) return null;
+  return (
+    <nav className="desk-tabs" aria-label="الصفحات الرئيسية">
+      {items.map((item) => {
+        const on = navActive(item, route, me);
+        return <a key={item.id} href={item.href} className={on ? 'on' : undefined} aria-current={on ? 'page' : undefined}>{DESK_LABEL[item.id] ?? item.label}</a>;
+      })}
+    </nav>
+  );
+}
+
+// «البحث السريع في النظام»: finds a page of the system by its name and opens it (Enter opens the first).
+function DeskSearch({ me }: { me: Me }) {
+  const [q, setQ] = useState('');
+  const [open, setOpen] = useState(false);
+  const [roomy, setRoomy] = useState(() => window.matchMedia('(min-width: 1440px)').matches);
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 1440px)');
+    const onChange = () => setRoomy(media.matches);
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+  }, []);
+  const needle = q.trim();
+  const found = needle
+    ? NAV.filter((item) => item.roles.includes(me.role) && hasFeature(me, item.feature) && item.label.includes(needle)).slice(0, 6)
+    : [];
+  const go = (href: string) => { location.hash = href.slice(1); setQ(''); setOpen(false); };
+  const submit = (event: FormEvent) => { event.preventDefault(); if (found[0]) go(found[0].href); };
+  return (
+    <form className="desk-search" role="search" onSubmit={submit} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setOpen(false); }}>
+      <Search size={16} aria-hidden />
+      <input
+        type="search"
+        value={q}
+        onChange={(event) => { setQ(event.target.value); setOpen(true); }}
+        onFocus={() => setOpen(true)}
+        placeholder={roomy ? 'البحث السريع في النظام...' : 'بحث سريع...'}
+        aria-label="البحث السريع في صفحات النظام"
+      />
+      {open && needle && (
+        <ul className="desk-search-list">
+          {found.length === 0 ? <li className="desk-search-none">لا صفحة بهذا الاسم</li> : found.map((item) => (
+            <li key={item.id}>
+              <button type="button" onClick={() => go(item.href)}><item.icon size={16} aria-hidden />{item.label}</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </form>
   );
 }

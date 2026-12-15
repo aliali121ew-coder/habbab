@@ -7,10 +7,12 @@ import { OfflineBar } from './components/OfflineBar';
 import { InstallBanner } from './components/InstallBanner';
 import { queuedPayments, syncPayments } from './paymentQueue';
 import { Login } from './pages/Login';
+import { DevAutoLogin, IS_LOCAL } from './pages/DevAutoLogin';
 import { ChangePassword } from './pages/ChangePassword';
 import { useRoute } from './route';
 import { hasFeature, routeFeature } from './features';
 import { BrandingProvider } from './branding';
+import { SettingsTrail } from './components/SettingsTrail';
 import type { Feature, Role } from './api';
 
 // The page a role lands on by default needs this feature (the manager's home needs none).
@@ -26,6 +28,7 @@ const pages = {
   delegates: () => import('./pages/delegates/DelegatesPage'),
   soon: () => import('./pages/ComingSoonPage'),
   reports: () => import('./pages/reports/ReportsPage'),
+  contests: () => import('./pages/contests/ContestsPage'),
   home: () => import('./pages/home/HomePage'),
   expenses: () => import('./pages/expenses/ExpensesPage'),
   ledger: () => import('./pages/expenses/ExpensesLedgerPage'),
@@ -41,7 +44,7 @@ const pages = {
   patients: () => import('./pages/patients/PatientsPage'),
   subscribers: () => import('./pages/subscribers/SubscribersPage'),
   system: () => import('./pages/system/SystemPage'),
-  settings: () => import('./pages/settings/SettingsPage'),
+  settings: () => import('./pages/settings/SettingsHub'),
   activity: () => import('./pages/activity/ActivityPage'),
   worship: () => import('./pages/worship/WorshipPage'),
   requests: () => import('./pages/requests/RequestsPage'),
@@ -57,6 +60,7 @@ const SettingsPage = lazy(() => pages.settings().then((m) => ({ default: m.Setti
 const DelegatesPage = lazy(() => pages.delegates().then((m) => ({ default: m.DelegatesPage })));
 const ComingSoonPage = lazy(() => pages.soon().then((m) => ({ default: m.ComingSoonPage })));
 const ReportsPage = lazy(() => pages.reports().then((m) => ({ default: m.ReportsPage })));
+const ContestsPage = lazy(() => pages.contests().then((m) => ({ default: m.ContestsPage })));
 const HomePage = lazy(() => pages.home().then((m) => ({ default: m.HomePage })));
 const DonorsPage = lazy(() => pages.donors().then((m) => ({ default: m.DonorsPage })));
 const DonorPage = lazy(() => pages.donor().then((m) => ({ default: m.DonorPage })));
@@ -246,7 +250,11 @@ export function App() {
   }
   if (status === 'loading') return <div className="boot" aria-busy="true"><span className="boot-star" /></div>;
   if (status === 'error') return <StateMessage kind="error" title="تعذّر تحميل التطبيق" onRetry={load} />;
-  if (status === 'login' || !me) return <><InstallBanner /><Login onDone={load} /></>;
+  if (status === 'login' || !me) {
+    const page = <><InstallBanner /><Login onDone={load} /></>;
+    // On localhost the login page is skipped (being redesigned); the live site is unchanged.
+    return IS_LOCAL ? <DevAutoLogin onDone={load} fallback={page} /> : page;
+  }
   if (me.must_change_password) {
     return (
       <ChangePassword
@@ -266,6 +274,7 @@ export function App() {
     <BrandingProvider name={me.foundation_name} foundationId={me.foundation_id}>
     <Shell me={me} onSignedOut={() => { clearLocalRecords(); setMe(null); setStatus('login'); }}>
       <OfflineBar userId={me.id} currency={me.currency} />
+      <SettingsTrail />
       <PageErrorBoundary resetKey={String(route)}>
       <Suspense fallback={<div className="page-loading" aria-busy="true"><span className="boot-star" /></div>}>
       {route === 'system' && me.is_system
@@ -292,6 +301,8 @@ export function App() {
         ? <WorshipPage />
         : route === 'soon:reports' && me.role === 'admin'
         ? <ReportsPage me={me} />
+        : route === 'soon:contests' && me.role === 'admin'
+        ? <ContestsPage me={me} />
         : typeof route === 'string' && route.startsWith('soon:') && me.role === 'admin'
         ? <ComingSoonPage slug={route.slice(5)} />
         : route === 'family-detail' && (me.role === 'admin' || me.role === 'delegate')

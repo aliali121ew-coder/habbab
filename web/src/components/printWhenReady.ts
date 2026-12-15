@@ -1,17 +1,16 @@
-// Prints once the sheet's pictures (logo, stamp) have loaded, so they never come out as broken
-// images; gives up waiting after a few seconds and prints anyway. Returns a cancel function.
-export function printWhenReady(sheetSelector: string, wait = 4000): () => void {
+import { downloadPdf } from './pdfDownload';
+
+// Saves a print-only sheet as a PDF once its pictures (logo, stamp) have loaded, instead of opening
+// the print dialog. Fires «afterprint» when finished, so the callers that wait for it tidy up as
+// before. Returns a cancel function.
+export function printWhenReady(sheetSelector: string, _wait = 4000, name?: string): () => void {
   let cancelled = false;
   const start = window.setTimeout(async () => {
-    const images = [...document.querySelectorAll<HTMLImageElement>(`${sheetSelector} img`)];
-    const loaded = Promise.all(images.map((image) => (image.complete
-      ? Promise.resolve()
-      : new Promise<void>((resolve) => {
-        image.addEventListener('load', () => resolve(), { once: true });
-        image.addEventListener('error', () => resolve(), { once: true });
-      }))));
-    await Promise.race([loaded, new Promise((resolve) => window.setTimeout(resolve, wait))]);
-    if (!cancelled) window.print();
+    if (cancelled) return;
+    const first = document.querySelector<HTMLElement>(sheetSelector);
+    const title = name ?? first?.querySelector('h1, h2, h3')?.textContent?.trim() ?? document.title;
+    await downloadPdf({ name: title, sheets: sheetSelector, render: true });
+    if (!cancelled) window.dispatchEvent(new Event('afterprint'));
   }, 50);
   return () => {
     cancelled = true;

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Printer, X } from 'lucide-react';
+import { downloadPdf } from '../../components/pdfDownload';
+import { Download, Printer, X } from 'lucide-react';
 import { api, type PrintRow } from '../../api';
 import { MONTH_NAMES, formatNumber, isPaid, today } from '../../format';
 import { phonesLine, useBranding } from '../../branding';
@@ -341,9 +342,9 @@ export function RegisterPrintModal({ year, cutoff, status, delegateId, delegateN
             </button>
           </div>
           <div className="pmt-actions">
-            <button type="button" className="btn primary print-trigger-btn" disabled={!report} onClick={() => window.print()}>
-              <Printer size={17} aria-hidden />
-              <span>طباعة السجل</span>
+            <button type="button" className="btn primary print-trigger-btn" disabled={!report} onClick={() => void downloadPdf({ name: `سجل المشتركين - ${delegateName || 'كل المندوبين'} - ${year}`, sheets: '.print-modal-overlay .reg-sheet' }).then((ok) => { if (ok) onClose(); })}>
+              <Download size={17} aria-hidden />
+              <span>تحميل PDF</span>
             </button>
             {canSend && delegateId === null && (
               <button type="button" className="btn whatsapp-btn" disabled title="افتح سجل مندوب واحد لإرسال سجله إليه">

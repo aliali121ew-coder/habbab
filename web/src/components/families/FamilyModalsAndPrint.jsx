@@ -102,219 +102,105 @@ export function AddFamilyModal({ open, onClose, onCreate }) {
     onClose();
   };
 
+  const rentShown = housing === 'إيجار' || housing === 'سكن مشترك';
+  const total = parseAmount(salary) + parseAmount(aid);
+  const PRIORITY = [
+    { key: 'critical', label: 'حرجة', hint: 'تحتاج تدخلاً عاجلاً' },
+    { key: 'intensive', label: 'متوسطة', hint: 'متابعة شهرية' },
+    { key: 'stable', label: 'جيدة', hint: 'وضع مستقر' },
+  ];
+  const field = (label, control, opts = {}) => (
+    <label className={`afm-field${opts.wide ? ' wide' : ''}`}>
+      <span>{label}{opts.required && <b aria-hidden> *</b>}</span>
+      {control}
+      {opts.hint && <small>{opts.hint}</small>}
+    </label>
+  );
+  const money = (value, set) => (
+    <div className="afm-money">
+      <input type="text" inputMode="numeric" dir="ltr" value={formatWithCommas(value)} onChange={(e) => set(toDigits(e.target.value))} placeholder="0" />
+      <em>د.ع</em>
+    </div>
+  );
+
   return (
-    <dialog
-      ref={dialogRef}
-      onClose={onClose}
-      className="m-auto w-[min(640px,calc(100vw-24px))] overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/55 backdrop:backdrop-blur-xs"
-    >
-      <div className="flex items-center justify-between border-b border-slate-200/70 bg-gradient-to-l from-blue-600/8 via-indigo-50/40 to-white px-6 py-4">
-        <div className="flex items-center gap-3">
-          <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-bl from-blue-600 to-indigo-600 text-white shadow-sm">
-            <HeartHandshake className="h-5 w-5" />
-          </span>
-          <div>
-            <h2 className="text-base font-bold text-slate-900">إضافة عائلة جديدة</h2>
-            <p className="text-xs text-slate-500">ربط العائلة بالمندوب وتحديد الاستحقاقات الشهرية</p>
-          </div>
+    <dialog ref={dialogRef} onClose={onClose} className="afm" aria-labelledby="afm-title">
+      <header className="afm-head">
+        <span className="afm-head-art" aria-hidden />
+        <span className="afm-head-ic" aria-hidden><HeartHandshake /></span>
+        <div className="afm-head-t">
+          <h2 id="afm-title">إضافة عائلة جديدة</h2>
+          <p>ربط العائلة بالمندوب وتحديد الاستحقاقات الشهرية</p>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="إغلاق"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200/80 bg-white text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
+        <div className="afm-head-sum" aria-live="polite">
+          <small>الاستحقاق الشهري</small>
+          <b dir="ltr">{formatWithCommas(total) || '0'} <em>د.ع</em></b>
+        </div>
+        <button type="button" onClick={onClose} aria-label="إغلاق" className="afm-x"><X /></button>
+      </header>
 
       <form onSubmit={handleSubmit}>
-        <div className="max-h-[72dvh] space-y-5 overflow-y-auto p-6">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <label className="block sm:col-span-2">
-              <span className="mb-1.5 block text-xs font-semibold text-slate-600">اسم العائلة *</span>
-              <input
-                type="text"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="مثال: عائلة الأرملة نادية سالم العزاوي"
-                className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 text-sm text-slate-900 transition focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-3 focus:ring-blue-500/15"
-              />
-            </label>
-
-            <label className="block sm:col-span-2">
-              <span className="mb-1.5 block text-xs font-semibold text-slate-600">اسم رب الأسرة الرباعي</span>
-              <input
-                type="text"
-                value={headName}
-                onChange={(e) => setHeadName(e.target.value)}
-                placeholder="مثال: نادية سالم حميد العزاوي"
-                className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 text-sm text-slate-900 transition focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-3 focus:ring-blue-500/15"
-              />
-              <span className="mt-1 block text-[11px] text-slate-500">يُستخدم لمعرفة إن كانت العائلة مسجّلة عند مؤسسة أخرى.</span>
-            </label>
-
-            <div className="sm:col-span-2">
-              <span className="mb-1.5 block text-xs font-semibold text-slate-600">درجة الأولوية</span>
-              <div className="grid grid-cols-3 gap-2">
-                {[
-                  { key: 'critical', label: 'حرجة', active: 'border-rose-500 bg-rose-500/10 text-rose-700' },
-                  { key: 'intensive', label: 'متوسطة', active: 'border-amber-500 bg-amber-500/10 text-amber-700' },
-                  { key: 'stable', label: 'جيدة', active: 'border-emerald-500 bg-emerald-500/10 text-emerald-700' },
-                ].map((opt) => (
-                  <button
-                    key={opt.key}
-                    type="button"
-                    onClick={() => setCategory(opt.key)}
-                    className={`h-10 rounded-xl border text-xs font-bold transition ${
-                      category === opt.key
-                        ? opt.active
-                        : 'border-slate-200 bg-slate-50/70 text-slate-600 hover:bg-slate-100'
-                    }`}
-                  >
-                    {opt.label}
+        <div className="afm-body">
+          <section className="afm-card tone-a">
+            <h3><span aria-hidden><User /></span>بيانات العائلة</h3>
+            {field('اسم العائلة', <input type="text" required value={name} onChange={(e) => setName(e.target.value)} placeholder="مثال: عائلة الأرملة نادية سالم العزاوي" />, { required: true, wide: true })}
+            {field('اسم رب الأسرة الرباعي', <input type="text" value={headName} onChange={(e) => setHeadName(e.target.value)} placeholder="مثال: نادية سالم حميد العزاوي" />, { wide: true, hint: 'يُستخدم لمعرفة إن كانت العائلة مسجّلة عند مؤسسة أخرى.' })}
+            {field('رقم الهاتف', <input type="tel" inputMode="tel" dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="07xx xxx xxxx" className="num" />, { wide: true })}
+            <div className="afm-field wide">
+              <span>درجة الأولوية</span>
+              <div className="afm-prio" role="radiogroup" aria-label="درجة الأولوية">
+                {PRIORITY.map((o) => (
+                  <button key={o.key} type="button" role="radio" aria-checked={category === o.key} className={`p-${o.key}`} onClick={() => setCategory(o.key)}>
+                    <i aria-hidden />{o.label}<small>{o.hint}</small>
                   </button>
                 ))}
               </div>
             </div>
+          </section>
 
-            {!isDelegate && (
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-semibold text-slate-600">المندوب المسؤول</span>
-              <select
-                value={delegateId}
-                onChange={(e) => setDelegateId(e.target.value)}
-                className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold"
-              >
-                {delegatesList.map((d) => (
-                  <option key={d.id} value={d.id}>{d.name}{d.region ? ` (${d.region})` : ''}</option>
-                ))}
+          <section className="afm-card tone-b">
+            <h3><span aria-hidden><ClipboardCheck /></span>الحالة والسكن</h3>
+            {!isDelegate && field('المندوب المسؤول', (
+              <select value={delegateId} onChange={(e) => setDelegateId(e.target.value)}>
+                {delegatesList.map((d) => <option key={d.id} value={d.id}>{d.name}{d.region ? ` (${d.region})` : ''}</option>)}
               </select>
-            </label>
-            )}
-
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-semibold text-slate-600">الحالة الاجتماعية</span>
-              <select
-                value={socialStatus}
-                onChange={(e) => setSocialStatus(e.target.value)}
-                className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold"
-              >
+            ), { wide: true })}
+            {field('الحالة الاجتماعية', (
+              <select value={socialStatus} onChange={(e) => setSocialStatus(e.target.value)}>
                 <option value="أرملة وأيتام">أرملة وأيتام</option>
                 <option value="مريض مزمن">مريض مزمن</option>
                 <option value="كبار سن وعاجز">كبار سن وعاجز</option>
                 <option value="متعففة / دخل محدود">متعففة / دخل محدود</option>
               </select>
-            </label>
-
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-semibold text-slate-600">المنطقة *</span>
-              <input
-                type="text"
-                required
-                value={region}
-                onChange={(e) => setRegion(e.target.value)}
-                className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs"
-              />
-            </label>
-
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-semibold text-slate-600">نوع السكن</span>
-              <select
-                value={housing}
-                onChange={(e) => setHousing(e.target.value)}
-                className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold"
-              >
+            ), { wide: true })}
+            {field('المنطقة', <input type="text" required value={region} onChange={(e) => setRegion(e.target.value)} />, { required: true })}
+            {field('نوع السكن', (
+              <select value={housing} onChange={(e) => setHousing(e.target.value)}>
                 <option value="إيجار">إيجار</option>
                 <option value="ملك بسيط">ملك بسيط</option>
                 <option value="سكن مشترك">سكن مشترك</option>
                 <option value="تجاوز / كرفان">تجاوز / كرفان</option>
               </select>
-            </label>
+            ))}
+            {rentShown && field('مبلغ الإيجار الشهري', money(rent, setRent), { wide: true })}
+          </section>
 
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-semibold text-slate-600">رقم الهاتف</span>
-              <input
-                type="tel"
-                inputMode="tel"
-                dir="ltr"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="07xx xxx xxxx"
-                className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-bold tabular-nums"
-              />
-            </label>
-
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-semibold text-slate-600">الراتب الشهري (د.ع)</span>
-              <input
-                type="text"
-                inputMode="numeric"
-                dir="ltr"
-                value={formatWithCommas(salary)}
-                onChange={(e) => setSalary(toDigits(e.target.value))}
-                placeholder="0"
-                className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-bold tabular-nums"
-              />
-            </label>
-
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-semibold text-slate-600">المساعدات الشهرية (د.ع)</span>
-              <input
-                type="text"
-                inputMode="numeric"
-                dir="ltr"
-                value={formatWithCommas(aid)}
-                onChange={(e) => setAid(toDigits(e.target.value))}
-                placeholder="0"
-                className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-bold tabular-nums"
-              />
-            </label>
-
-            {(housing === 'إيجار' || housing === 'سكن مشترك') && (
-              <label className="block sm:col-span-2">
-                <span className="mb-1.5 block text-xs font-semibold text-slate-600">مبلغ الإيجار الشهري (د.ع)</span>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  dir="ltr"
-                  value={formatWithCommas(rent)}
-                  onChange={(e) => setRent(toDigits(e.target.value))}
-                  placeholder="0"
-                  className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-bold tabular-nums"
-                />
-              </label>
-            )}
-
-            <label className="block sm:col-span-2">
-              <span className="mb-1.5 block text-xs font-semibold text-slate-600">ملاحظات الحالة</span>
-              <textarea
-                rows={2}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="وصف الوضع المعيشي والاحتياجات..."
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs"
-              />
-            </label>
-          </div>
+          <section className="afm-card tone-c">
+            <h3><span aria-hidden><Wallet /></span>الاستحقاقات الشهرية</h3>
+            {field('الراتب الشهري', money(salary, setSalary), { wide: true })}
+            {field('المساعدات الشهرية', money(aid, setAid), { wide: true })}
+            <div className="afm-total wide">
+              <span>المجموع الشهري</span>
+              <b dir="ltr">{formatWithCommas(total) || '0'} <em>د.ع</em></b>
+            </div>
+            {field('ملاحظات الحالة', <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="وصف الوضع المعيشي والاحتياجات..." />, { wide: true })}
+          </section>
         </div>
 
-        <footer className="flex items-center justify-end gap-2.5 border-t border-slate-200/70 bg-slate-50/70 px-6 py-4">
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex h-10 items-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-600 transition hover:bg-slate-100"
-          >
-            إلغاء
-          </button>
-          <button
-            type="submit"
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-gradient-to-l from-blue-600 to-indigo-600 px-5 text-xs font-semibold text-white shadow-[0_6px_16px_-6px_rgba(37,99,235,0.65)] transition hover:brightness-105"
-          >
-            <Check className="h-4 w-4" aria-hidden />
-            <span>حفظ العائلة</span>
-          </button>
+        <footer className="afm-foot">
+          <p><Calendar aria-hidden />يُفتح الملف اليوم ويُسجَّل أول كشف باسم المندوب.</p>
+          <button type="button" onClick={onClose} className="afm-cancel">إلغاء</button>
+          <button type="submit" className="afm-save"><Check aria-hidden /><span>حفظ العائلة</span></button>
         </footer>
       </form>
     </dialog>

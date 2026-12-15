@@ -66,6 +66,49 @@ collections.use('*', requireRole('admin', 'delegate'));
 
 // Built from summary tables (about 15 rows at any register size, plus 4 per delegate), and
 // the patients count, which reads each prescription once.
+// «سجل المندوبين» on the computer home: a log of payments only. One row per delegate per day
+// they collected (newest first), with the day's total and count, the delegate's living and
+// deceased subscribers, and the payment before that day. Admin only; the last twelve months,
+// read through idx_tx_type_month_id; 10 rows a page, `more` says whether another page exists.
+collections.get('/payments-log', requireRole('admin'), async (c) => {
+  // With ?from=YYYY-MM-DD&to=YYYY-MM-DD: every payment in those days (up to 200), from the home
+  // table's date filter. Without: the latest ten of the past year.
+  const isDay = (v: string | undefined): v is string => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
+  const qFrom = c.req.query('from');
+  const qTo = c.req.query('to');
+  const ranged = isDay(qFrom) && isDay(qTo);
+  const page = ranged ? 0 : Math.max(0, Math.min(500, Number(c.req.query('page') ?? 0) || 0));
+  const size = ranged ? 200 : 10;
+  const from = ranged ? (qFrom <= qTo ? qFrom : qTo) : '0000-00-00';
+  const to = ranged ? (qFrom <= qTo ? qTo : qFrom) : '9999-12-31';
+  const since = ranged ? from.slice(0, 7) : new Date(Date.now() - 365 * 86_400_000).toISOString().slice(0, 7);
+  const until = ranged ? to.slice(0, 7) : '9999-12';
+  const rows = await all<{
+    delegate_id: number; tx_date: string; amount: number; count: number; full_name: string; avatar_key: string | null;
+    alive: number; deceased: number; previous: string | null;
+  }>(
+    c,
+    `SELECT g.delegate_id, g.tx_date, g.amount, g.count, u.full_name, u.avatar_key,
+       COALESCE(t.subs_alive, 0) AS alive, COALESCE(t.subs_deceased, 0) AS deceased,
+       (SELECT MAX(y.tx_date) FROM transactions y
+         WHERE y.delegate_id = g.delegate_id AND y.type = 'delegate_receipt' AND y.deleted_at IS NULL AND y.tx_date < g.tx_date) AS previous
+     FROM (
+       SELECT x.delegate_id, x.tx_date, SUM(x.amount) AS amount, COUNT(*) AS count, MAX(x.id) AS last_id
+       FROM transactions x
+       WHERE x.foundation_id = ? AND x.type = 'delegate_receipt' AND x.month >= ? AND x.month <= ?
+         AND x.tx_date >= ? AND x.tx_date <= ? AND x.deleted_at IS NULL AND x.delegate_id IS NOT NULL
+       GROUP BY x.delegate_id, x.tx_date
+     ) g
+     JOIN users u ON u.id = g.delegate_id AND u.foundation_id = ?
+     LEFT JOIN delegate_totals t ON t.delegate_id = g.delegate_id
+     ORDER BY g.tx_date DESC, g.last_id DESC
+     LIMIT ? OFFSET ?`,
+    fid(c), since, until, from, to, fid(c), size + 1, page * size,
+  );
+  const items = await Promise.all(rows.slice(0, size).map(async ({ avatar_key, ...row }) => ({ ...row, avatar_url: await avatarUrl(c, avatar_key) })));
+  return c.json({ items, more: rows.length > size, page });
+});
+
 collections.get('/overview', async (c) => {
   const year = parseOrFail(zYear, c.req.query('year'));
   const delegateId = scopedDelegate(c, optionalId(c.req.query('delegate')));

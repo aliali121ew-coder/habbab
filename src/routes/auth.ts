@@ -78,6 +78,25 @@ auth.post('/login', async (c) => {
   return c.json({ id: user.id, full_name: user.full_name, role: user.role, must_change_password: user.must_change_password === 1 });
 });
 
+// Local development only: sign straight in as the first active admin, so the app opens without the
+// login page while it is being redesigned. Refused unless the worker runs with ENVIRONMENT=development
+// (.dev.vars; the live site is "production") and the request comes to localhost.
+auth.post('/dev-login', async (c) => {
+  const host = new URL(c.req.url).hostname;
+  if (c.env.ENVIRONMENT !== 'development' || !['localhost', '127.0.0.1', '[::1]'].includes(host)) fail(404, 'غير موجود');
+  const user = await first<UserRow>(
+    c,
+    `SELECT u.id, u.full_name, u.role, u.foundation_id, f.status AS foundation_status, f.features AS foundation_features,
+       u.is_system, u.password_hash, u.token_version, u.active, u.must_change_password, u.failed_logins, u.locked_until
+     FROM users u JOIN foundations f ON f.id = u.foundation_id
+     WHERE u.role = 'admin' AND u.active = 1 AND (f.status = 'active' OR u.is_system = 1)
+     ORDER BY u.username = 'admin' DESC, u.id LIMIT 1`,
+  );
+  if (!user) fail(404, 'لا يوجد مدير فعّال في القاعدة المحلية');
+  await startSession(c, { ...user, features: parseFeatures(user.foundation_features) }, { remember: true });
+  return c.json({ id: user.id, full_name: user.full_name, role: user.role, must_change_password: false });
+});
+
 auth.post('/logout', async (c) => {
   const claims = await readSessionClaims(c);
   if (claims) {

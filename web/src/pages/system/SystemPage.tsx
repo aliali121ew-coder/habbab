@@ -199,7 +199,12 @@ function EditFeaturesModal({ foundation, onClose, onSaved }: { foundation: Found
 
 // ── Main System Control Center ──
 export function SystemPage({ me }: { me: Me }) {
-  const [tab, setTab] = useState<SystemTab>('overview');
+  const [tab, setTab] = useState<SystemTab>(() => {
+    // The settings hub opens a chosen tab (pages, backups…) through this one-time hint.
+    const asked = sessionStorage.getItem('ahbab:system-tab') as SystemTab | null;
+    sessionStorage.removeItem('ahbab:system-tab');
+    return asked ?? 'overview';
+  });
   const [refreshing, setRefreshing] = useState(false);
   const [toast, setToast] = useState<{ text: string; tone: 'ok' | 'warn' | 'err' } | null>(null);
 

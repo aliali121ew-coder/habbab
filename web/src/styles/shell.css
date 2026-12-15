@@ -866,3 +866,134 @@ html.theme-switching, html.theme-switching *, html.theme-switching *::before, ht
     border-bottom: 0;
   }
 }
+
+/* Desktop top bar (1024px and wider), after the approved dashboard picture: a white strip with the
+   user, the foundation and the date, the bell and quick search, and the main pages as tabs. */
+.desk-who, .desk-search, .desk-tabs { display: none; }
+@media (min-width: 1024px) {
+  .topbar {
+    justify-content: flex-start !important; gap: 16px; padding: 10px 24px !important; pointer-events: auto !important;
+    background: var(--surface) !important; border-block-end: 1px solid var(--line) !important;
+    box-shadow: 0 1px 2px rgb(15 23 42 / 4%) !important;
+  }
+  .topbar-greet, .topbar-title, .topbar-card .topbar-avatar { display: none !important; }
+  .desk-who { order: 1; flex: none; display: flex; align-items: center; gap: 12px; min-width: 0; padding-inline-end: 16px; border-inline-end: 1px solid var(--line); }
+  .desk-logo {
+    flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; overflow: hidden;
+    background: var(--surface-2); border: 1px solid var(--line);
+  }
+  .desk-logo img { width: 100%; height: 100%; object-fit: contain; }
+  .topbar .desk-org { font-size: .9rem !important; font-weight: 600 !important; color: var(--ink-2) !important; white-space: nowrap; }
+
+  .topbar-card {
+    order: 2; display: flex !important; align-items: center; gap: 2px; padding: 0 !important;
+    background: transparent !important; border: 0 !important; box-shadow: none !important;
+    -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  }
+  .topbar-card .icon-btn { width: 40px; height: 40px; color: var(--ink-2); }
+
+  .desk-search {
+    order: 3; position: relative; display: flex; align-items: center; gap: 8px; flex: 1 1 300px; max-width: 340px; min-width: 150px;
+    height: 42px; padding-inline: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink-3);
+  }
+  .desk-search:focus-within { border-color: var(--bar-active); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bar-active) 16%, transparent); }
+  .desk-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: .86rem; }
+  .desk-search-list {
+    position: absolute; inset-block-start: calc(100% + 6px); inset-inline: 0; z-index: 40; margin: 0; padding: 6px; list-style: none;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 16px 32px -16px rgb(15 23 42 / 35%);
+  }
+  .desk-search-list button {
+    display: flex; align-items: center; gap: 8px; width: 100%; min-height: 38px; padding: 0 10px; border: 0; border-radius: 9px;
+    background: transparent; color: var(--ink); font: inherit; font-size: .86rem; text-align: start; cursor: pointer;
+  }
+  .desk-search-list button:is(:hover, :focus-visible) { background: var(--surface-2); outline: 0; }
+  .desk-search-none { padding: 8px 10px; font-size: .82rem; color: var(--ink-3); }
+
+  .desk-tabs {
+    order: 4; flex: 0 1 auto; display: flex; gap: 2px; margin-inline-start: auto; min-width: 0; padding: 4px; overflow-x: auto; scrollbar-width: none;
+    background: var(--surface-2); border: 1px solid var(--line); border-radius: 13px;
+  }
+  .desk-tabs::-webkit-scrollbar { display: none; }
+  .desk-tabs a {
+    flex: none; display: grid; place-items: center; min-height: 36px; padding: 0 16px; border-radius: 10px;
+    color: var(--ink-2); font-size: .88rem; font-weight: 600; text-decoration: none; white-space: nowrap;
+  }
+  .desk-tabs a:hover { color: var(--ink); }
+  .desk-tabs a.on { background: var(--surface); color: var(--ink); font-weight: 800; box-shadow: 0 1px 3px rgb(15 23 42 / 10%); }
+  .desk-tabs a:focus-visible { outline: 2px solid var(--bar-active); outline-offset: 1px; }
+}
+@media (min-width: 1024px) and (max-width: 1439px) {
+  .desk-tabs a { padding: 0 11px; font-size: .84rem; }
+}
+@media (min-width: 1024px) and (max-width: 1439px) {
+}
+/* Desktop bar balance: the search sits centred in the free space between the buttons and the tabs
+   (no lopsided gap), and the search, tabs and logo share one 44px height. */
+@media (min-width: 1024px) {
+  .desk-search { height: 44px; flex: 0 1 440px; max-width: 440px; margin-inline: auto; }
+  .desk-tabs { margin-inline-start: 0; }
+  .desk-tabs a { min-height: 34px; }
+}
+/* The bell, palette and light/dark buttons sit at the far end of the bar, after the tabs. */
+@media (min-width: 1024px) {
+  .topbar-card { order: 5; }
+}
+/* Donations, aid, help requests and charity boxes follow the app like every other page: their
+   cards are the same frosted glass (tinted glass at night), and the donations/aid accent — once a
+   fixed green — is the chosen palette's colour. The home chart keeps green, which there means income. */
+@media screen {
+  .stage .dd:not(.hd-flow) {
+    --dd-green: color-mix(in srgb, var(--bar-active) 88%, #000);
+    --dd-green-2: color-mix(in srgb, var(--bar-active) 80%, #fff);
+    --dd-mint: color-mix(in srgb, var(--bar-active) 10%, var(--surface));
+    --dd-mint-2: color-mix(in srgb, var(--bar-active) 22%, var(--surface));
+    --dd-card: var(--surface);
+    --dd-ink: var(--ink);
+    --dd-ink-2: var(--ink-2);
+    --dd-ink-3: var(--ink-3);
+    --dd-line: var(--line);
+    --dd-soft: color-mix(in srgb, var(--bar-active) 5%, var(--surface));
+  }
+  :root[data-theme="dark"] .stage .dd:not(.hd-flow) {
+    --dd-green: var(--bar-active);
+    --dd-green-2: color-mix(in srgb, var(--bar-active) 70%, #fff);
+    --dd-mint: color-mix(in srgb, var(--bar-active) 16%, transparent);
+    --dd-mint-2: color-mix(in srgb, var(--bar-active) 26%, transparent);
+    --dd-soft: rgb(255 255 255 / 5%);
+    --dd-card: var(--surface);
+    --dd-ink: var(--ink);
+    --dd-ink-2: var(--ink-2);
+    --dd-ink-3: var(--ink-3);
+    --dd-line: var(--line);
+  }
+  .stage .dd:not(.hd-flow) .dd-card-hero {
+    background: linear-gradient(160deg, color-mix(in srgb, var(--bar-active) 88%, #fff), var(--bar-active) 45%, color-mix(in srgb, var(--bar-active) 78%, #000)) !important;
+    box-shadow: 0 18px 36px -22px var(--bar-active) !important;
+  }
+
+  .stage :is(.dd:not(.hd-flow) .dd-card:not(.dd-card-hero), .dd-mcard, .ar-item, .ar-source, .rq-box, .rq-window:not(.st-open), .rq-empty, .rq-card, .yl-panel) {
+    background: var(--glass) !important;
+    background-image: linear-gradient(180deg, color-mix(in srgb, var(--surface) 30%, transparent), transparent 60%) !important;
+    -webkit-backdrop-filter: blur(14px) saturate(1.5);
+    backdrop-filter: blur(14px) saturate(1.5);
+    border-color: var(--glass-line) !important;
+    box-shadow: inset 0 1px 0 var(--glass-edge), 0 6px 18px -12px color-mix(in srgb, var(--bar-active) 18%, rgb(15 23 42 / 22%)) !important;
+  }
+  /* The boxes' figure tiles keep their own soft colour glow, over glass instead of white. */
+  .stage .yl-kpi {
+    background-color: var(--glass) !important;
+    -webkit-backdrop-filter: blur(14px) saturate(1.5);
+    backdrop-filter: blur(14px) saturate(1.5);
+    border-color: var(--glass-line) !important;
+  }
+  :root[data-theme="dark"] .stage :is(.dd:not(.hd-flow) .dd-card:not(.dd-card-hero), .dd-mcard, .ar-item, .ar-source, .rq-box, .rq-window:not(.st-open), .rq-empty, .rq-card, .yl-panel) {
+    background: var(--glass) !important;
+    background-image: linear-gradient(180deg, color-mix(in srgb, var(--bar-active) 12%, transparent), transparent 55%) !important;
+    border-color: var(--glass-line) !important;
+    box-shadow: inset 0 1px 0 var(--glass-edge), 0 8px 20px -14px rgb(0 0 0 / 55%) !important;
+  }
+  :root[data-theme="dark"] .stage .yl-kpi { background-color: var(--glass) !important; border-color: var(--glass-line) !important; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .stage :is(.dd-card, .dd-mcard, .ar-item, .ar-source, .rq-box, .rq-window, .rq-empty, .rq-card, .yl-panel, .yl-kpi) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+}

@@ -52,7 +52,7 @@ function parse(hash: string): Route {
   if (/^#\/families\/\d+$/.test(hash)) return 'family-detail';
   const apply = /^#\/apply\/([A-Za-z0-9_-]{8,40})$/.exec(hash);
   if (apply) return `apply:${apply[1]}`;
-  const soon = /^#\/soon\/([a-z-]+)$/.exec(hash);
+  const soon = /^#\/soon\/([a-z-]+)(?:\/\d+)?$/.exec(hash);
   if (soon) return `soon:${soon[1]}`;
   const list = /^#\/delegates\/(\d+)\/list(?:\/(?:paid|unpaid|overdue))?$/.exec(hash);
   if (list) return `list:${Number(list[1])}`;

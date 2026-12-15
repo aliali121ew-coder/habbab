@@ -42,6 +42,11 @@
 @import './navigation.css' layer(base);
 @import './requests-desktop.css' layer(base);
 @import './phone-bars.css' layer(base);
+@import './ads.css' layer(base);
+@import './reports.css' layer(base);
+@import './settings-hub.css' layer(base);
+@import './families-add.css' layer(base);
+@import './contests.css' layer(base);
 
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);

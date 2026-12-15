@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { Printer, X } from 'lucide-react';
+import { downloadPdf } from '../../components/pdfDownload';
+import { Download, X } from 'lucide-react';
 import { phonesLine, useBranding } from '../../branding';
 import { formatNumber, today } from '../../format';
 import { FoundationStamp } from '../subscribers/FoundationStamp';
@@ -97,9 +98,9 @@ export function ExpensesPrintModal({ title, isMonth, items, filterNote, currency
             <span>{isMonth ? 'شهر' : 'المدة'} <bdi>{monthTitle}</bdi> • القيود: <bdi>{formatNumber(items.length)}</bdi>{filterNote && <> • {filterNote}</>} • صفحة واحدة</span>
           </div>
           <div className="pmt-actions">
-            <button type="button" className="btn primary print-trigger-btn" onClick={() => window.print()}>
-              <Printer size={17} aria-hidden />
-              <span>طباعة السجل</span>
+            <button type="button" className="btn primary print-trigger-btn" onClick={() => void downloadPdf({ name: title, sheets: '.print-modal-overlay .reg-sheet' }).then((ok) => { if (ok) onClose(); })}>
+              <Download size={17} aria-hidden />
+              <span>تحميل PDF</span>
             </button>
             <button type="button" className="icon-btn print-close-btn" aria-label="إغلاق" onClick={onClose}>
               <X size={20} aria-hidden />
