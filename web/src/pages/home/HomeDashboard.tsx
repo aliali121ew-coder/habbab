@@ -149,7 +149,7 @@ export function HomeDashboard({ me, overview, month, collected, spent, items, do
                 <span className="hd-mv-icon" aria-hidden><Receipt size={20} /></span>
                 <div>
                   <h2 id="hd-moves-title" className="hd-h2">آخر الحركات المالية</h2>
-                  <small>{moves.length > 0 ? <>{moves.length} حركة · <bdi dir="ltr">{formatNumber(moves.reduce((s, m) => s + m.amount, 0))}</bdi> {unit}</> : MONTH_NAMES[month]}</small>
+                  <small className="hd-mv-meta">{moves.length > 0 ? <><span className="is-count">{moves.length} حركة</span><span className="is-sum"><bdi dir="ltr">−{formatNumber(moves.reduce((s, m) => s + m.amount, 0))}</bdi> {unit}</span></> : MONTH_NAMES[month]}</small>
                 </div>
                 <a href="#/expenses">الكل <ChevronLeft size={13} aria-hidden /></a>
               </div>
@@ -167,10 +167,13 @@ export function HomeDashboard({ me, overview, month, collected, spent, items, do
                       <span className="hd-mv-mark" aria-hidden><Receipt size={16} /></span>
                       <span className="hd-mv-what">
                         <b>{CATEGORY_BY_ID.get(m.category)?.label ?? m.category}</b>
-                        <small>{m.beneficiary_name ?? 'المؤسسة'}{m.details ? <> · {m.details}</> : null}</small>
+                        <small className="hd-mv-sub">{m.beneficiary_name ?? 'المؤسسة'}{m.details ? <> · {m.details}</> : null}</small>
+                        <small className="hd-mv-kind">صرف</small>
                       </span>
-                      <span className="hd-mv-date"><bdi dir="ltr">{showDate(m.spent_on)}</bdi></span>
-                      <span className="hd-mv-amount"><bdi dir="ltr">−{formatNumber(m.amount)}</bdi> <small>{unit}</small></span>
+                      <span className="hd-mv-cell is-who"><small>المستفيد</small><b>{m.beneficiary_name ?? 'المؤسسة'}</b></span>
+                      <span className="hd-mv-cell is-note"><small>التفاصيل</small><b>{m.details || '—'}</b></span>
+                      <span className="hd-mv-date"><small className="hd-mv-lbl">التاريخ</small><bdi dir="ltr">{showDate(m.spent_on)}</bdi></span>
+                      <span className="hd-mv-amount"><small className="hd-mv-lbl">المبلغ</small><span><bdi dir="ltr">−{formatNumber(m.amount)}</bdi> <small>{unit}</small></span></span>
                     </li>
                   ))}
                 </ol>

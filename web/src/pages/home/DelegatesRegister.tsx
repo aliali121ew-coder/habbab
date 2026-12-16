@@ -92,7 +92,44 @@ function RowDialog({ row, unit, onClose }: { row: LogRow; unit: string; onClose:
   );
 }
 
+// The register's rates come alive when the user scrolls down to the table: the bars grow and the
+// percentages count up from 0, once. Before then they wait (a class on the box holds the bars).
+function useSeen<T extends Element>() {
+  const ref = useRef<T>(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || seen) return;
+    if (!('IntersectionObserver' in window)) { setSeen(true); return; }
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) { setSeen(true); io.disconnect(); }
+    }, { threshold: 0.2 });
+    io.observe(el);
+    return () => io.disconnect();
+  });
+  return [ref, seen] as const;
+}
+
+function CountUp({ to, run, delay = 0 }: { to: number; run: boolean; delay?: number }) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (!run) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setN(to); return; }
+    let frame = 0;
+    const start = performance.now() + delay;
+    const tick = (now: number) => {
+      const t = Math.min(1, Math.max(0, (now - start) / 900));
+      setN(Math.round(to * (1 - Math.pow(1 - t, 3))));
+      if (t < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [run, to, delay]);
+  return <>{n}</>;
+}
+
 export function DelegatesRegister({ unit }: { unit: string }) {
+  const [boxRef, seen] = useSeen<HTMLDivElement>();
   const phone = usePhone();
   const [open, setOpen] = useState<LogRow | null>(null);
   const [range, setRange] = useState<Range | null>(null);
@@ -151,7 +188,7 @@ export function DelegatesRegister({ unit }: { unit: string }) {
             ))}
           </ul>
         ) : <>
-          <div className="hd-reg-box">
+          <div className={`hd-reg-box${seen ? ' is-seen' : ''}`} ref={boxRef}>
             <table className="hd-reg-table">
               <thead>
                 <tr>
@@ -180,7 +217,7 @@ export function DelegatesRegister({ unit }: { unit: string }) {
                     <td>
                       <span className="hd-reg-rate" data-band={bandOf(rateOf(row))}>
                         <span className="hd-reg-rate-bar"><span style={{ width: `${rateOf(row)}%` }} /></span>
-                        <b>{rateOf(row)}%</b>
+                        <b><CountUp to={rateOf(row)} run={seen} delay={i * 45 + 150} />%</b>
                       </span>
                       <small className="hd-reg-muted-sm">{formatNumber(row.count)} من {formatNumber(row.alive)}</small>
                     </td>

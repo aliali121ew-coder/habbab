@@ -707,3 +707,13 @@
 
 .rd-vs { display: block; margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); font-size: 11.5px; color: var(--ink-3); }
 .rd-vs bdi { font-weight: 700; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+/* The period switch's box («هذا الشهر / الربع / السنة» and the date) takes the theme-colour wash of
+   the home cards (light mode). */
+:root:not([data-theme="dark"]) .rd-head-ctl {
+  background-color: var(--surface);
+  background-image:
+    radial-gradient(120% 80% at 100% 0%, color-mix(in srgb, var(--fp-primary) 15%, transparent), transparent 65%),
+    linear-gradient(180deg, color-mix(in srgb, var(--fp-primary) 7%, transparent), transparent 60%);
+  border-color: color-mix(in srgb, var(--fp-primary) 14%, var(--line));
+}

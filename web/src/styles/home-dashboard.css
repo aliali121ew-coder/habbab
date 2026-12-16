@@ -955,3 +955,135 @@ dialog.hd-reg-dlg::backdrop { background: rgb(10 14 30 / 50%); backdrop-filter: 
 :root[data-theme="dark"] .hd-reg-dlg-amount b { color: #fff; }
 :root[data-theme="dark"] dialog.hd-reg-dlg { border: 1px solid rgb(255 255 255 / 12%); box-shadow: 0 30px 80px -10px rgb(0 0 0 / 70%); }
 :root[data-theme="dark"] .hd-reg-dlg-rate .hd-reg-rate-bar { background: rgb(255 255 255 / 10%); }
+@media (max-width: 767.98px) {
+  /* The register's date button and two figures: no colour, just a card with a light border. */
+  .hd-reg-head .hd-range-pill,
+  .hd-reg-head .hd-reg-stats > span,
+  .hd-reg-head .hd-reg-stats > span + span { background: transparent; border: 1px solid var(--fp-border); color: var(--fp-ink); }
+  .hd-reg-head .hd-range-pill svg { color: var(--fp-ink-3); }
+  .hd-reg-head .hd-reg-stats b, .hd-reg-head .hd-reg-stats > span + span b { color: var(--fp-ink); }
+  .hd-reg-head .hd-reg-stats small { color: var(--fp-ink-3); }
+  :root[data-theme="dark"] .stage .hd-reg-head .hd-range-pill,
+  :root[data-theme="dark"] .stage .hd-reg-head .hd-reg-stats > span,
+  :root[data-theme="dark"] .stage .hd-reg-head .hd-reg-stats > span + span { background: transparent; border-color: rgb(255 255 255 / 10%); color: var(--fp-ink); }
+  :root[data-theme="dark"] .hd-reg-head .hd-reg-stats > span + span b { color: var(--fp-ink); }
+}
+
+/* Alerts that need attention (not a tick): the card breathes — its colour rises and fades softly,
+   and the icon swells a little with it, so the alert draws the eye without being loud. */
+.hd-notice:not(.tone-success) { position: relative; overflow: hidden; isolation: isolate; }
+.hd-notice:not(.tone-success)::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
+  background: linear-gradient(to left, color-mix(in srgb, var(--c) 16%, transparent), color-mix(in srgb, var(--c) 4%, transparent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 25%, transparent);
+  opacity: 0; animation: hd-notice-breathe 2.2s ease-in-out infinite;
+}
+.hd-notice.tone-error::after { animation-delay: .5s; }
+.hd-notice:not(.tone-success) .hd-notice-icon { animation: hd-notice-swell 2.2s ease-in-out infinite; }
+.hd-notice.tone-error .hd-notice-icon { animation-delay: .5s; }
+@keyframes hd-notice-breathe { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+@keyframes hd-notice-swell {
+  0%, 100% { transform: none; box-shadow: 0 0 0 0 color-mix(in srgb, var(--c) 0%, transparent); }
+  50% { transform: scale(1.08); box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 10%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hd-notice:not(.tone-success)::after, .hd-notice:not(.tone-success) .hd-notice-icon { animation: none; }
+}
+
+/* «تحصيل الشهر» and «الوارد والمصروف» (light mode): a soft wash of the theme colour from the top,
+   fading into the card — the same idea the dark mode cards already have. */
+:root:not([data-theme="dark"]) .stage :is(.hd-card.hd-collect, .hd-flow .dd-card, .hd-card.hd-moves, .hd-card.hd-col) {
+  --wash: var(--fp-primary);
+  background-color: var(--fp-card);
+  background-image:
+    radial-gradient(120% 80% at 100% 0%, color-mix(in srgb, var(--wash) 15%, transparent), transparent 65%),
+    linear-gradient(180deg, color-mix(in srgb, var(--wash) 7%, transparent), transparent 60%);
+  border-color: color-mix(in srgb, var(--wash) 14%, var(--fp-border));
+}
+/* «آخر الحركات المالية» and «التنبيهات» use the same theme-colour wash as «تحصيل الشهر» (rule above). */
+/* «سجل المندوبين» (light mode): a light sky-blue wash from the top corner, fading into the card. */
+:root:not([data-theme="dark"]) .stage .hd-card.hd-reg {
+  background-color: var(--fp-card);
+  background-image:
+    radial-gradient(120% 60% at 100% 0%, color-mix(in srgb, #38bdf8 14%, transparent), transparent 65%),
+    linear-gradient(180deg, color-mix(in srgb, #38bdf8 6%, transparent), transparent 45%);
+  border-color: color-mix(in srgb, #38bdf8 18%, var(--fp-border));
+}
+
+/* «آخر الحركات المالية» row: on a computer its details spread across the card in labelled columns —
+   kind, beneficiary, details, date, amount — with light dividers. The phone keeps its compact row. */
+.hd-mv-amount > span { white-space: nowrap; }
+@media (min-width: 768px) {
+  .hd-mv-list li {
+    grid-template-columns: auto minmax(110px, .9fr) minmax(0, 1fr) minmax(0, 1.3fr) auto auto;
+    gap: 0; padding: 12px 14px;
+  }
+  .hd-mv-list li > * + * { padding-inline: 16px; }
+  .hd-mv-list li > :is(.hd-mv-cell, .hd-mv-date, .hd-mv-amount) { border-inline-start: 1px solid color-mix(in srgb, var(--fp-border) 80%, transparent); }
+  .hd-mv-sub { display: none; }
+  .hd-mv-kind {
+    justify-self: start; padding: 1px 8px; border-radius: 999px; font-size: 10.5px !important; font-weight: 700;
+    color: #e11d48 !important; background: rgb(244 63 94 / 9%);
+  }
+  .hd-mv-cell, .hd-mv-date, .hd-mv-amount { display: grid; gap: 3px; min-width: 0; align-content: center; }
+  .hd-mv-cell small, .hd-mv-lbl { font-size: 11px; font-weight: 600; color: var(--fp-ink-3); }
+  .hd-mv-cell b { font-size: 13px; font-weight: 700; color: var(--fp-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hd-mv-date { padding-block: 0; border-radius: 0; background: none; color: var(--fp-ink); font-size: 13px; font-weight: 700; }
+  .hd-mv-amount { justify-items: end; text-align: end; font-size: 16px; }
+  .hd-mv-amount .hd-mv-lbl { font-weight: 600; }
+}
+@media (max-width: 767.98px) {
+  .hd-mv-cell, .hd-mv-kind, .hd-mv-lbl { display: none; }
+}
+/* The register's bars wait at zero until the table scrolls into view, then grow (see DelegatesRegister). */
+.hd-reg-box:not(.is-seen) .hd-reg-rate-bar > span { animation-play-state: paused; }
+@media (max-width: 767.98px) {
+  /* «آخر الحركات المالية» on a phone: the title part sits in its own framed box, apart from the list. */
+  .hd-mv-head {
+    padding: 10px 12px; border-radius: 16px;
+    background: rgb(255 255 255 / 70%); border: 1px solid color-mix(in srgb, var(--fp-primary) 16%, var(--fp-border));
+    box-shadow: 0 4px 12px -10px rgb(15 23 42 / 30%);
+  }
+  :root[data-theme="dark"] .stage .hd-mv-head { background: rgb(255 255 255 / 5%); border-color: var(--glass-line); box-shadow: none; }
+}
+@media (max-width: 767.98px) {
+  /* «آخر الحركات المالية» on a phone: one mother card; its title is a band across the card's top,
+     joined to it like a dialog header, in the same light theme-colour wash; the moves sit below. */
+  .stage .hd-card.hd-moves { padding: 0; overflow: hidden; gap: 0; }
+  .stage .hd-card.hd-moves .hd-mv-head {
+    margin: 0; padding: 12px 14px; border-radius: 0; border: 0; box-shadow: none;
+    border-bottom: 1px solid color-mix(in srgb, var(--fp-primary) 16%, var(--fp-border));
+    background-color: color-mix(in srgb, var(--fp-primary) 6%, var(--fp-card));
+    background-image:
+      radial-gradient(120% 120% at 100% 0%, color-mix(in srgb, var(--fp-primary) 16%, transparent), transparent 70%);
+  }
+  .stage .hd-card.hd-moves > :not(.hd-mv-head) { margin: 12px; }
+  :root[data-theme="dark"] .stage .hd-card.hd-moves .hd-mv-head { background: rgb(255 255 255 / 5%); border-bottom-color: var(--glass-line); }
+}
+
+/* «آخر الحركات المالية» title: the count and total. On a computer they read as one line; on a phone
+   the title is bolder with an accent bar, and the two figures sit under it as small chips. */
+.hd-mv-meta .is-sum::before { content: " · "; }
+@media (max-width: 767.98px) {
+  .hd-mv-head > div { gap: 6px; }
+  .hd-mv-head .hd-h2 { position: relative; font-size: 16.5px; font-weight: 800; padding-inline-start: 10px; }
+  .hd-mv-head .hd-h2::before {
+    content: ""; position: absolute; inset-inline-start: 0; top: 15%; bottom: 15%; width: 3.5px; border-radius: 4px;
+    background: linear-gradient(180deg, var(--fp-primary), color-mix(in srgb, var(--fp-primary) 40%, #22d3ee));
+  }
+  .hd-mv-meta { display: flex; flex-wrap: wrap; gap: 6px; }
+  .hd-mv-meta .is-sum::before { content: none; }
+  .hd-mv-meta > span {
+    display: inline-flex; align-items: center; gap: 3px; padding: 2px 9px; border-radius: 999px;
+    font-size: 11.5px; font-weight: 700; line-height: 1.6; white-space: nowrap;
+  }
+  .hd-mv-meta .is-count { color: var(--fp-primary); background: color-mix(in srgb, var(--fp-primary) 10%, transparent); border: 1px solid color-mix(in srgb, var(--fp-primary) 20%, transparent); }
+  .hd-mv-meta .is-sum { color: #e11d48; background: rgb(244 63 94 / 8%); border: 1px solid rgb(244 63 94 / 18%); }
+  :root[data-theme="dark"] .hd-mv-meta .is-count { color: var(--fp-ink); }
+  :root[data-theme="dark"] .hd-mv-meta .is-sum { color: #fb7185; }
+}
+@media (max-width: 767.98px) {
+  /* The count and total chips under the title are removed on a phone. */
+  .hd-mv-meta { display: none; }
+  .hd-mv-head > div { align-self: center; }
+}
