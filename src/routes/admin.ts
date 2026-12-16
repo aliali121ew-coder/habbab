@@ -146,7 +146,7 @@ users.get('/', async (c) => {
   const hideSystem = c.get('user').system ? '' : 'AND is_system = 0 ';
   const rows = await all<{ id: number }>(
     c,
-    `SELECT id, username, full_name, role, active FROM users WHERE foundation_id = ? ${hideSystem}AND id < ? ORDER BY id DESC LIMIT ${PAGE_SIZE}`,
+    `SELECT id, username, full_name, role, active, can_contests, can_awards FROM users WHERE foundation_id = ? ${hideSystem}AND id < ? ORDER BY id DESC LIMIT ${PAGE_SIZE}`,
     fid(c), cursor,
   );
   return c.json({ items: rows, next: nextCursor(rows) });
@@ -175,6 +175,8 @@ users.patch('/:id', async (c) => {
     role: zRole.optional(),
     active: z.boolean().optional(),
     password: zPassword.optional(),
+    can_contests: z.boolean().optional(),
+    can_awards: z.boolean().optional(),
   }));
   if (id === c.get('user').id && (body.active === false || (body.role && body.role !== 'admin'))) {
     fail(422, 'لا يمكنك تعطيل حسابك أو تغيير دورك');
@@ -185,6 +187,8 @@ users.patch('/:id', async (c) => {
   if (body.full_name !== undefined) { set.push('full_name = ?'); params.push(body.full_name); }
   if (body.role !== undefined) { set.push('role = ?'); params.push(body.role); }
   if (body.active !== undefined) { set.push('active = ?'); params.push(body.active ? 1 : 0); }
+  if (body.can_contests !== undefined) { set.push('can_contests = ?'); params.push(body.can_contests ? 1 : 0); }
+  if (body.can_awards !== undefined) { set.push('can_awards = ?'); params.push(body.can_awards ? 1 : 0); }
   if (body.password !== undefined) {
     set.push('password_hash = ?', 'must_change_password = 1');
     params.push(await hashPassword(body.password));
@@ -192,11 +196,11 @@ users.patch('/:id', async (c) => {
   if (!set.length) fail(422, 'لا توجد تعديلات');
   // Any security-relevant change ends the user's existing sessions at next refresh.
   set.push('token_version = token_version + 1', 'failed_logins = 0', 'locked_until = NULL');
-  const current = await first<{ full_name: string; role: string; active: number; is_system: number }>(c,
-    'SELECT full_name, role, active, is_system FROM users WHERE id = ? AND foundation_id = ?', id, fid(c));
+  const current = await first<{ full_name: string; role: string; active: number; is_system: number; can_contests: number; can_awards: number }>(c,
+    'SELECT full_name, role, active, is_system, can_contests, can_awards FROM users WHERE id = ? AND foundation_id = ?', id, fid(c));
   if (!current || (current.is_system === 1 && !c.get('user').system)) fail(404, 'المستخدم غير موجود');
-  const { password, active, ...rest } = body;
-  const changes = diff(current, { ...rest, ...(active === undefined ? {} : { active: active ? 1 : 0 }), ...(password ? { password: 'x' } : {}) }, ['password']);
+  const { password, active, can_contests: cc, can_awards: ca, ...rest } = body;
+  const changes = diff(current, { ...rest, ...(active === undefined ? {} : { active: active ? 1 : 0 }), ...(cc === undefined ? {} : { can_contests: cc ? 1 : 0 }), ...(ca === undefined ? {} : { can_awards: ca ? 1 : 0 }), ...(password ? { password: 'x' } : {}) }, ['password']);
 
   await batch(c, [
     stmt(c, `UPDATE users SET ${set.join(', ')} WHERE id = ? AND foundation_id = ?`, ...params, id, fid(c)),

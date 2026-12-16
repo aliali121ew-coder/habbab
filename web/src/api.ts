@@ -21,6 +21,9 @@ export interface Me {
   features: Feature[];
   /** مدير النظام */
   is_system: boolean;
+  /** May open contests / hand prizes over: always for a manager, otherwise as the manager granted. */
+  can_contests?: boolean;
+  can_awards?: boolean;
 }
 
 export interface MonthTotal {

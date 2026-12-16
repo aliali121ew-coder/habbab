@@ -6,6 +6,7 @@ import {
 import { api, type Me } from '../../api';
 import { compressBrandImage } from '../../image';
 import { ShareSheet, ltr, type ShareCard } from './ShareSheet';
+import { AwardsPage, useMyAwards } from './Awards';
 import { formatNumber } from '../../format';
 import { PhonePageTitle } from '../../components/PhonePageTitle';
 
@@ -13,7 +14,7 @@ import { PhonePageTitle } from '../../components/PhonePageTitle';
  *  and the season's numbers, six category cards, the contest cards (a khatma's 30 parts to reserve,
  *  countdowns, progress rings), the latest activity, the hall of fame, the leaderboard and prizes. */
 
-type Category = 'visit' | 'quran' | 'culture' | 'social' | 'humane' | 'other';
+export type Category = 'visit' | 'quran' | 'culture' | 'social' | 'humane' | 'other';
 type Status = 'live' | 'soon' | 'ended';
 interface Part { id: number; juz: number; name: string; done: boolean }
 interface Contest {
@@ -55,18 +56,18 @@ const CATS: { id: Category; label: string; hint: string; color: string; Icon: ty
   { id: 'humane', label: 'العمل الإنساني', hint: 'تطوع وخدمة العوائل', color: '#e08a1e', Icon: HeartHandshake },
   { id: 'other', label: 'متنوعة', hint: 'مسابقات أخرى', color: '#7a5af8', Icon: Star },
 ];
-const CAT = Object.fromEntries(CATS.map((c) => [c.id, c])) as Record<Category, (typeof CATS)[number]>;
+export const CAT = Object.fromEntries(CATS.map((c) => [c.id, c])) as Record<Category, (typeof CATS)[number]>;
 const GOLD = '#e0a526';
 const ST_LABEL: Record<Status, string> = { live: 'متاحة الآن', soon: 'قريباً', ended: 'انتهت' };
 const AV = ['#17946b', '#2a7de1', '#e0457b', '#e08a1e', '#6d4ee6', '#c47a3e'];
-const n = (v: number) => formatNumber(Math.round(v));
+export const n = (v: number) => formatNumber(Math.round(v));
 const initial = (name: string) => name.trim().replace(/^(أم|ابو|أبو)\s+/, '').charAt(0) || '؟';
 const colorOf = (name: string) => AV[[...name].reduce((t, ch) => t + ch.charCodeAt(0), 0) % AV.length];
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const v = (vars: Record<string, string | number>) => vars as CSSProperties;
 
 // The kinds of reward a contest can give, each with its icon and an example for the prize field.
-type PrizeKind = 'money' | 'travel' | 'device' | 'certificate' | 'gift';
+export type PrizeKind = 'money' | 'travel' | 'device' | 'certificate' | 'gift';
 const PRIZES: { id: PrizeKind; label: string; Icon: typeof Gift; hint: string }[] = [
   { id: 'money', label: 'مالية', Icon: Banknote, hint: '250,000 د.ع' },
   { id: 'travel', label: 'سفر', Icon: Plane, hint: 'رحلة زيارة إلى كربلاء' },
@@ -74,8 +75,8 @@ const PRIZES: { id: PrizeKind; label: string; Icon: typeof Gift; hint: string }[
   { id: 'certificate', label: 'شهادة', Icon: Award, hint: 'شهادة تقديرية' },
   { id: 'gift', label: 'هدية', Icon: Gift, hint: 'مصحف مذهّب' },
 ];
-const prizeIcon = (k: { prizeKind?: PrizeKind | null }) => PRIZES.find((p) => p.id === k.prizeKind)?.Icon ?? Gift;
-const prizeLabel = (k: { prizeKind?: PrizeKind | null }) => PRIZES.find((p) => p.id === k.prizeKind)?.label;
+export const prizeIcon = (k: { prizeKind?: PrizeKind | null }) => PRIZES.find((p) => p.id === k.prizeKind)?.Icon ?? Gift;
+export const prizeLabel = (k: { prizeKind?: PrizeKind | null }) => PRIZES.find((p) => p.id === k.prizeKind)?.label;
 
 // Contests run on Baghdad time (UTC+3): their opening and closing moments as timestamps, and a time
 // of day written the Iraqi way («8:30 م»).
@@ -120,7 +121,7 @@ function shareContest(k: Contest, foundation: string) {
   window.dispatchEvent(new CustomEvent<ShareCard>('cn-share', { detail: card }));
 }
 
-function confetti() {
+export function confetti() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const host = document.createElement('div');
   host.className = 'cn-confetti';
@@ -401,8 +402,8 @@ const TRACKS: { id: TrackId; title: string; hint: string; color: string; Icon: t
   { id: 'deleg', title: 'المندوبين الأكثر نشاطاً', hint: 'المساعدات المسلَّمة والتبرعات والمسابقات', color: '#e9a23b', Icon: IdCard, unit: 'نقطة' },
 ];
 // Long numbers in a typed prize get thousands separators: «250000» → «250,000».
-const money = (text: string) => text.replace(/\d[\d,]{3,}/g, (m) => Number(m.replace(/,/g, '')).toLocaleString('en-US'));
-const initials = (name: string) => {
+export const money = (text: string) => text.replace(/\d[\d,]{3,}/g, (m) => Number(m.replace(/,/g, '')).toLocaleString('en-US'));
+export const initials = (name: string) => {
   const w = name.trim().replace(/^(أم|ابو|أبو)\s+/, '').split(/\s+/).filter(Boolean);
   return ((w[0]?.charAt(0) ?? '') + (w[1]?.charAt(0) ?? '')) || '؟';
 };
@@ -622,6 +623,8 @@ function KhatmaPage({ k, onBack, onFree, onPart, onDelete }: { k: Contest; onBac
 
 export function ContestsPage({ me }: { me: Me }) {
   const isAdmin = me.role === 'admin';
+  // opening contests (and their picture) is the manager's, or any account the manager granted it
+  const canAdd = isAdmin || !!me.can_contests;
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState('');
   const [cat, setCat] = useState<Category>('visit');
@@ -637,6 +640,8 @@ export function ContestsPage({ me }: { me: Me }) {
   const [people, setPeople] = useState<Contest | null>(null);
   const [khList, setKhList] = useState(false);
   const [doneOpen, setDoneOpen] = useState(false);
+  // How many of this account's own prizes wait to be handed over — shown as a number on «الجوائز المكتملة».
+  const myAwards = useMyAwards(doneOpen);
   const setParts = (k: Contest | null) => { setKhatma(k ? k.id : null); window.scrollTo({ top: 0 }); };
   // «ختمة قرآنية» opens the khatma itself (the open one, else the next, else the latest) instead of a list.
   const pickCat = (id: Category) => {
@@ -741,34 +746,8 @@ export function ContestsPage({ me }: { me: Me }) {
   };
 
   if (doneOpen) {
-    // «الجوائز المكتملة»: contests that ended with a prize, and who won each one.
-    const won = contests.filter((k) => k.status === 'ended' && k.prize && !justEnded(k));
-    return (
-      <div className="cn">
-        <header className="kh-head">
-          <button type="button" className="kh-back" onClick={() => { setDoneOpen(false); window.scrollTo({ top: 0 }); }} aria-label="رجوع إلى المسابقات"><ArrowRight size={22} aria-hidden /></button>
-          <h1>الجوائز المكتملة</h1>
-        </header>
-        <div className="cn-page tr">
-          {data && won.length === 0 && <div className="cn-card cn-empty"><Gift size={30} aria-hidden /><b>لا توجد جوائز مكتملة بعد</b><small className="cn-muted">تظهر هنا جائزة كل مسابقة عند انتهائها مع اسم الفائز.</small></div>}
-          {won.map((k, i) => {
-            const c = CAT[k.category];
-            const w = data?.fame.find((f) => f.contest === k.title);
-            return (
-              <article key={k.id} className="cn-card dz" style={v({ '--c': c.color, animationDelay: `${i * 0.06}s` })}>
-                <span className="dz-gift"><Gift size={26} aria-hidden /></span>
-                <div className="dz-t">
-                  <b>{money(k.prize ?? '')}</b>
-                  <small>{k.title} · {c.label} · انتهت {k.endsOn}</small>
-                  {w ? <span className="dz-win"><span className="tr-av sm">{initials(w.name)}</span><span><em>الفائز</em>{w.name}</span><i>{n(w.points)} نقطة</i></span>
-                    : <span className="dz-none">لم يُحدَّد فائز — لا مشاركات بنقاط</span>}
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      </div>
-    );
+    // «الجوائز»: «قيد التسليم» and «المسلَّمة», handed over by scanning the winner's code.
+    return <AwardsPage me={me} onBack={() => { setDoneOpen(false); window.scrollTo({ top: 0 }); }} />;
   }
   if (catOpen && !khatma) {
     return (
@@ -789,7 +768,7 @@ export function ContestsPage({ me }: { me: Me }) {
               <div className="cn-card cn-empty">
                 <Trophy size={30} aria-hidden />
                 <b>لا توجد مسابقات {tab === 'live' ? 'متاحة الآن' : tab === 'soon' ? 'قريبة' : 'منتهية'} هنا</b>
-                {isAdmin && tab !== 'ended' && <button type="button" className="cn-btn p" onClick={() => setAdding(true)}><Plus size={16} aria-hidden />مسابقة جديدة</button>}
+                {canAdd && tab !== 'ended' && <button type="button" className="cn-btn p" onClick={() => setAdding(true)}><Plus size={16} aria-hidden />مسابقة جديدة</button>}
               </div>
             )}
             {shown.map((k, i) => {
@@ -810,7 +789,7 @@ export function ContestsPage({ me }: { me: Me }) {
                   </div>
                   <div className="ck-over">
                     {k.status !== 'ended' && <button type="button" onClick={() => shareContest(k, me.foundation_name)} aria-label={`نشر ${k.title}`} title="نشر المسابقة"><Share2 size={16} aria-hidden /></button>}
-                    {isAdmin && (
+                    {canAdd && (
                       <label className={picBusy === k.id ? 'busy' : ''} title={k.image ? 'تغيير الصورة' : 'إضافة صورة'}>
                         <Camera size={16} aria-hidden /><span className="sr">{picBusy === k.id ? 'جارٍ الرفع…' : k.image ? 'تغيير الصورة' : 'إضافة صورة'}</span>
                         <input type="file" accept="image/*" hidden disabled={picBusy === k.id} onChange={(e) => { setPic(k, e.target.files?.[0]); e.target.value = ''; }} />
@@ -873,7 +852,7 @@ export function ContestsPage({ me }: { me: Me }) {
     return <div className="cn"><Tracks only="give" data={data} contests={contests} me={me} onKhatma={setParts} onEntry={(k) => setEntry({ contest: k })} onBack={() => { setInteract(false); window.scrollTo({ top: 0 }); }} />{dialogs}</div>;
   }
   if (khList && !khatma) {
-    return <>{<KhatmaList list={contests.filter((k) => k.kind === 'juz')} isAdmin={isAdmin} onOpen={setParts} onNew={() => setAdding(true)} onBack={() => { setKhList(false); window.scrollTo({ top: 0 }); }} />}{dialogs}</>;
+    return <>{<KhatmaList list={contests.filter((k) => k.kind === 'juz')} isAdmin={canAdd} onOpen={setParts} onNew={() => setAdding(true)} onBack={() => { setKhList(false); window.scrollTo({ top: 0 }); }} />}{dialogs}</>;
   }
   if (khatma) {
     return <><KhatmaPage k={khatma} onBack={() => setParts(null)} onFree={(juz) => setEntry({ contest: khatma, juz })} onPart={(p) => setPart({ contest: khatma, part: p })} onDelete={isAdmin ? () => remove(khatma).then((ok) => ok && setParts(null)) : undefined} />{dialogs}</>;
@@ -891,8 +870,8 @@ export function ContestsPage({ me }: { me: Me }) {
         <div className="cn-hero-t">
           <span className="cn-pill"><Sparkles size={13} aria-hidden /> الموسم الحالي · {live.length ? `${live.length} مسابقات متاحة` : 'لا مسابقات متاحة'}</span>
           <div className="cn-hero-btns">
-            {isAdmin && <button type="button" className="cn-btn w" onClick={() => setAdding(true)}><Plus size={17} aria-hidden />مسابقة جديدة</button>}
-            <button type="button" className="cn-btn g" onClick={() => { setDoneOpen(true); window.scrollTo({ top: 0 }); }}><Gift size={17} aria-hidden />الجوائز المكتملة</button>
+            {canAdd && <button type="button" className="cn-btn w" onClick={() => setAdding(true)}><Plus size={17} aria-hidden />مسابقة جديدة</button>}
+            <button type="button" className="cn-btn g" onClick={() => { setDoneOpen(true); window.scrollTo({ top: 0 }); }}><Gift size={17} aria-hidden />الجوائز المكتملة{myAwards.length > 0 && <span className="aw-badge" aria-label={`${myAwards.length} جوائز لك`}>{myAwards.length}</span>}</button>
           </div>
           <div className="cn-season">
             <div><b><Count value={season.live} /></b><small>مسابقات متاحة</small></div>
@@ -906,11 +885,11 @@ export function ContestsPage({ me }: { me: Me }) {
 
       {/* Computer: «مسابقة جديدة» before the page switch and «الجوائز المكتملة» after it (the phone keeps them in the season card). */}
       <div className="cn-capbar">
-        {isAdmin && <button type="button" className="cn-btn p cn-capbar-b" onClick={() => setAdding(true)}><Plus size={17} aria-hidden />مسابقة جديدة</button>}
+        {canAdd && <button type="button" className="cn-btn p cn-capbar-b" onClick={() => setAdding(true)}><Plus size={17} aria-hidden />مسابقة جديدة</button>}
         <Capsule label="صفحات المسابقات" value={page} onChange={setPage} options={[
           { id: 'contests', label: 'المسابقات', Icon: Trophy }, { id: 'prizes', label: 'الجوائز', Icon: Gift }, { id: 'rank', label: 'الأكثر تفاعلاً', Icon: Medal },
         ]} />
-        <button type="button" className="cn-btn ghost cn-capbar-b" onClick={() => { setDoneOpen(true); window.scrollTo({ top: 0 }); }}><Gift size={17} aria-hidden />الجوائز المكتملة</button>
+        <button type="button" className="cn-btn ghost cn-capbar-b" onClick={() => { setDoneOpen(true); window.scrollTo({ top: 0 }); }}><Gift size={17} aria-hidden />الجوائز المكتملة{myAwards.length > 0 && <span className="aw-badge" aria-label={`${myAwards.length} جوائز لك`}>{myAwards.length}</span>}</button>
       </div>
 
       {error && <p className="cn-error" role="alert">{error}</p>}
@@ -956,7 +935,7 @@ export function ContestsPage({ me }: { me: Me }) {
                     </>}
                   </div>
                   {isAdmin && <button type="button" className="pzc-pic pzc-del" onClick={() => remove(k)} aria-label={`حذف مسابقة ${k.title}`} title="حذف المسابقة"><Trash2 size={16} aria-hidden /></button>}
-                  {isAdmin && (
+                  {canAdd && (
                     <label className={`pzc-pic${picBusy === k.id ? ' busy' : ''}`} title={k.image ? 'تغيير الصورة' : 'إضافة صورة'}>
                       <Camera size={16} aria-hidden /><span className="sr">{picBusy === k.id ? 'جارٍ الرفع…' : k.image ? 'تغيير الصورة' : 'إضافة صورة'}</span>
                       <input type="file" accept="image/*" hidden disabled={picBusy === k.id} onChange={(e) => { setPic(k, e.target.files?.[0]); e.target.value = ''; }} />

@@ -1,9 +1,10 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
+import type { MiddlewareHandler } from 'hono';
 import type { AppEnv } from '../env';
 import { requireRole } from '../lib/auth';
 import { decryptBytes } from '../lib/crypto';
-import { putEncrypted } from './prescriptions';
+import { putEncrypted, signFileLink } from './prescriptions';
 import { all, auditInsertedStmt, auditStmt, batch, fid, first, stmt } from '../lib/db';
 import { fail, idParam, readJson, zDate, zText } from '../lib/http';
 
@@ -12,6 +13,20 @@ import { fail, idParam, readJson, zDate, zText } from '../lib/http';
 // opens or removes a contest. One GET returns the whole page: contests with their totals and
 // khatma parts, the latest activity, the leaderboard (people and delegates) and the hall of fame.
 export const contests = new Hono<AppEnv>();
+
+// A manager may do everything; any other account only what the manager granted it (read fresh, so a
+// grant or its removal counts at once).
+type Grant = 'can_contests' | 'can_awards';
+function requireGrant(grant: Grant): MiddlewareHandler<AppEnv> {
+  return async (c, next) => {
+    const user = c.get('user');
+    if (user.role !== 'admin') {
+      const row = await first<{ ok: number }>(c, `SELECT ${grant} AS ok FROM users WHERE id = ? AND active = 1`, user.id);
+      if (!row?.ok) fail(403, 'ليست لديك صلاحية لهذا الإجراء');
+    }
+    await next();
+  };
+}
 
 interface ContestRow {
   id: number; category: string; title: string; subtitle: string | null; kind: string;
@@ -131,7 +146,7 @@ const zContest = z.object({
   rules: z.string().trim().max(1500).optional().nullable(),
 });
 
-contests.post('/', requireRole('admin'), async (c) => {
+contests.post('/', requireGrant('can_contests'), async (c) => {
   const b = await readJson(c, zContest);
   if (`${b.endsOn}T${b.endTime}` <= `${b.startsOn}T${b.startTime}`) fail(422, 'موعد النهاية يجب أن يكون بعد موعد البداية');
   const [ins] = await batch(c, [
@@ -270,7 +285,7 @@ contests.get('/:id/image', async (c) => {
   });
 });
 
-contests.put('/:id/image', requireRole('admin'), async (c) => {
+contests.put('/:id/image', requireGrant('can_contests'), async (c) => {
   const id = idParam(c.req.param('id'));
   if (Number(c.req.header('content-length') ?? 0) > MAX_IMAGE + 8 * 1024) fail(413, 'حجم الصورة أكبر من 600 كيلوبايت');
   const row = await imageKeyOf(c, id);
@@ -297,7 +312,7 @@ contests.put('/:id/image', requireRole('admin'), async (c) => {
   return c.json({ ok: true });
 });
 
-contests.delete('/:id/image', requireRole('admin'), async (c) => {
+contests.delete('/:id/image', requireGrant('can_contests'), async (c) => {
   const id = idParam(c.req.param('id'));
   const row = await imageKeyOf(c, id);
   if (!row) fail(404, 'المسابقة غير موجودة');
@@ -306,5 +321,108 @@ contests.delete('/:id/image', requireRole('admin'), async (c) => {
     auditStmt(c, 'remove_image', 'contest', id),
   ]);
   if (row.image_key) c.executionCtx.waitUntil(c.env.FILES.delete(row.image_key));
+  return c.json({ ok: true });
+});
+
+// ── «الجوائز»: each finished contest with a prize becomes an award «قيد التسليم»; the manager hands it
+// over by scanning the winner's QR code and confirming, which moves it to «المسلَّمة».
+const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => CODE_ABC[b % 32]).join('');
+// The text inside the winner's QR code: a fixed prefix, then the award's secret code.
+const QR_PREFIX = 'AHBAB-AWARD:';
+const codeOf = (raw: string) => raw.trim().toUpperCase().replace(/^AHBAB-AWARD:/, '').replace(/[^A-Z0-9]/g, '');
+
+// Turn every finished contest with a prize that has no award yet into one, its winner being the account
+// with the most points (read parts only). Runs before the awards are read, so a contest moves here the
+// moment it ends.
+async function syncAwards(c: Parameters<typeof fid>[0]) {
+  const f = fid(c);
+  const due = await all<{ id: number }>(c,
+    `SELECT k.id FROM contests k LEFT JOIN contest_awards a ON a.contest_id = k.id
+      WHERE k.foundation_id = ? AND k.deleted_at IS NULL AND k.prize IS NOT NULL AND TRIM(k.prize) <> '' AND a.id IS NULL
+        AND (k.ends_on || 'T' || COALESCE(NULLIF(k.end_time, ''), '23:59')) < ?`, f, baghdadNow());
+  for (const k of due) {
+    const top = await first<{ uid: number; name: string; points: number }>(c,
+      `SELECT e.created_by uid, COALESCE(u.full_name, MIN(e.name)) name, SUM(e.points) points
+         FROM contest_entries e LEFT JOIN users u ON u.id = e.created_by
+        WHERE e.contest_id = ? AND e.foundation_id = ? AND e.deleted_at IS NULL AND e.done = 1
+        GROUP BY e.created_by HAVING SUM(e.points) > 0 ORDER BY points DESC, MIN(e.id) LIMIT 1`, k.id, f);
+    await stmt(c, `INSERT OR IGNORE INTO contest_awards (foundation_id, contest_id, user_id, name, points, code) VALUES (?, ?, ?, ?, ?, ?)`,
+      f, k.id, top?.uid ?? null, top?.name ?? null, top?.points ?? 0, newCode()).run();
+  }
+}
+
+type AwardRow = {
+  id: number; contest_id: number; title: string; category: string; prize: string; prize_kind: string | null;
+  ends_on: string; end_time: string; user_id: number | null; name: string | null; points: number;
+  status: 'pending' | 'delivered'; delivered_at: string | null; delivered_by_name: string | null; has_image: number;
+};
+const AWARD_SELECT = `SELECT a.id, a.contest_id, k.title, k.category, k.prize, k.prize_kind, k.ends_on, k.end_time, a.user_id, a.name, a.points,
+    a.status, a.delivered_at, d.full_name delivered_by_name, (k.image_key IS NOT NULL) has_image
+  FROM contest_awards a JOIN contests k ON k.id = a.contest_id AND k.deleted_at IS NULL LEFT JOIN users d ON d.id = a.delivered_by`;
+const awardOut = (r: AwardRow) => ({
+  id: r.id, contestId: r.contest_id, title: r.title, category: r.category, prize: r.prize, prizeKind: r.prize_kind,
+  endedOn: r.ends_on, endTime: r.end_time, image: r.has_image ? `/api/contests/${r.contest_id}/image` : null,
+  winner: r.user_id || r.name ? { name: r.name ?? '', points: r.points } : null,
+  status: r.status, deliveredAt: r.delivered_at, deliveredBy: r.delivered_by_name,
+});
+
+contests.get('/awards', async (c) => {
+  await syncAwards(c);
+  const rows = await all<AwardRow>(c, `${AWARD_SELECT} WHERE a.foundation_id = ? ORDER BY COALESCE(a.delivered_at, k.ends_on) DESC, a.id DESC LIMIT 300`, fid(c));
+  return c.json({ awards: rows.map(awardOut) });
+});
+
+// The signed-in person's own prizes still waiting to be handed over, with the code their QR shows.
+contests.get('/awards/mine', async (c) => {
+  await syncAwards(c);
+  const rows = await all<AwardRow & { code: string }>(c,
+    `${AWARD_SELECT.replace('SELECT a.id,', 'SELECT a.code, a.id,')} WHERE a.foundation_id = ? AND a.user_id = ? AND a.status = 'pending' ORDER BY k.ends_on DESC`,
+    fid(c), c.get('user').id);
+  return c.json({ awards: rows.map((r) => ({ ...awardOut(r), qr: QR_PREFIX + r.code, code: r.code })) });
+});
+
+const ROLE_AR: Record<string, string> = { admin: 'مدير', accountant: 'محاسب', delegate: 'مندوب', health: 'قسم صحي' };
+// The manager scans a winner's code: the award and the winner's details, read fresh from their account.
+contests.post('/awards/scan', requireGrant('can_awards'), async (c) => {
+  const b = await readJson(c, z.object({ code: z.string().trim().min(4).max(80) }));
+  const code = codeOf(b.code);
+  const row = await first<AwardRow & { code: string }>(c,
+    `${AWARD_SELECT.replace('SELECT a.id,', 'SELECT a.code, a.id,')} WHERE a.foundation_id = ? AND a.code = ?`, fid(c), code);
+  if (!row) fail(404, 'الرمز غير صحيح أو لا يخص جائزة في هذه المؤسسة');
+  const u = row.user_id ? await first<{ full_name: string; phone: string | null; address: string | null; role: string; avatar_key: string | null }>(c,
+    'SELECT full_name, phone, address, role, avatar_key FROM users WHERE id = ? AND foundation_id = ?', row.user_id, fid(c)) : null;
+  const past = row.user_id ? await first<{ contests: number; entries: number }>(c,
+    `SELECT COUNT(DISTINCT e.contest_id) contests, COUNT(*) entries FROM contest_entries e JOIN contests k ON k.id = e.contest_id AND k.deleted_at IS NULL
+      WHERE e.foundation_id = ? AND e.created_by = ? AND e.deleted_at IS NULL AND e.contest_id <> ?`, fid(c), row.user_id, row.contest_id) : null;
+  return c.json({
+    award: { ...awardOut(row), code: row.code },
+    person: u ? {
+      name: u.full_name, phone: u.phone, address: u.address, role: ROLE_AR[u.role] ?? u.role,
+      // every account in the app belongs to a foundation's staff (manager, accountant, delegate, health)
+      inside: u.role in ROLE_AR,
+      avatar: u.avatar_key ? await signFileLink(c, u.avatar_key) : null,
+      pastContests: past?.contests ?? 0, pastEntries: past?.entries ?? 0,
+    } : null,
+  });
+});
+
+// Hand the prize over: only with the winner's own code, and only once.
+contests.post('/awards/:aid/deliver', requireGrant('can_awards'), async (c) => {
+  const aid = idParam(c.req.param('aid'));
+  const b = await readJson(c, z.object({ code: z.string().trim().min(4).max(80) }));
+  const row = await first<{ code: string; status: string; user_id: number | null; title: string }>(c,
+    `SELECT a.code, a.status, a.user_id, k.title FROM contest_awards a JOIN contests k ON k.id = a.contest_id
+      WHERE a.id = ? AND a.foundation_id = ? AND k.deleted_at IS NULL`, aid, fid(c));
+  if (!row) fail(404, 'الجائزة غير موجودة');
+  if (row.code !== codeOf(b.code)) fail(409, 'الرمز لا يطابق هذه الجائزة');
+  if (!row.user_id) fail(409, 'لا يوجد فائز لهذه الجائزة');
+  if (row.status === 'delivered') fail(409, 'سُلِّمت هذه الجائزة من قبل');
+  const [res] = await batch(c, [
+    stmt(c, `UPDATE contest_awards SET status = 'delivered', delivered_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), delivered_by = ?
+      WHERE id = ? AND foundation_id = ? AND status = 'pending'`, c.get('user').id, aid, fid(c)),
+    auditStmt(c, 'deliver', 'contest_award', aid),
+  ]);
+  if (!res.meta.changes) fail(409, 'سُلِّمت هذه الجائزة من قبل');
   return c.json({ ok: true });
 });

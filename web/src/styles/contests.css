@@ -1568,7 +1568,7 @@ dialog.cn-del footer .cn-btn { width: 100%; }
 /* Computer: the «روّاد العطاء» band rises out of the page background — its top is see-through and the
    violet fades in, so the box has no hard top edge; the box itself drops its line and shadow. */
 @media (min-width: 768px) {
-  .cn .tr-box { background: transparent; border-color: transparent; box-shadow: none; border-radius: 0 0 26px 26px; }
+  :root:not([data-theme="dark"]) .cn .tr-box { background: transparent; border-color: transparent; box-shadow: none; border-radius: 0 0 26px 26px; }
   .cn .tr-box .tr-hero {
     background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, #40368c 55%, transparent) 22%, #40368c 42%,
       color-mix(in srgb, var(--cn-acc) 85%, #40368c) 58%, color-mix(in srgb, var(--cn-acc) 28%, var(--cn-card, #fff)) 76%, var(--cn-card, #fff) 94%);
@@ -1592,7 +1592,11 @@ dialog.cn-del footer .cn-btn { width: 100%; }
   .cn .tr-box .tr-hero { background: #f6eedf; }
   .cn .tr-box .tr-hero svg.s1, .cn .tr-box .tr-hero svg.s2 { color: rgb(201 150 43 / 10%); }
   .cn .tr-box { background: var(--cn-card, #fff); border-radius: 26px; }
-  :root[data-theme="dark"] .cn .tr-box .tr-hero { background: #2a2520; }
+  /* Night keeps the phone's band: dark fading into the card, white stars, the card's own line and shadow. */
+  :root[data-theme="dark"] .cn .tr-box .tr-hero {
+    background: linear-gradient(180deg, #171a2e 0%, #2a2457 30%, color-mix(in srgb, var(--cn-acc) 75%, #2a2457) 52%, color-mix(in srgb, var(--cn-acc) 28%, var(--cn-card, #fff)) 72%, var(--cn-card, #fff) 92%);
+  }
+  :root[data-theme="dark"] .cn .tr-box .tr-hero svg.s1, :root[data-theme="dark"] .cn .tr-box .tr-hero svg.s2 { color: rgb(255 255 255 / 6%); }
 }
 
 /* Computer: the beige at half strength, fading down into white; the figure tiles go white to match. */
@@ -1602,3 +1606,351 @@ dialog.cn-del footer .cn-btn { width: 100%; }
   }
   :root:not([data-theme="dark"]) .cn .tr-box .tr-stats span { background: #fff; border: 1px solid color-mix(in srgb, #e6d3ac 55%, transparent); }
 }
+
+/* ───────── «الجوائز»: قيد التسليم / المسلَّمة, the winner's QR and the hand-over ───────── */
+.aw { display: flex; flex-direction: column; gap: 14px; }
+.aw-scan-bar { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; border: 0; border-radius: 22px; cursor: pointer; font: inherit; text-align: start; color: #fff;
+  background: linear-gradient(135deg, #5b45d6, #7c5cf0 55%, #9b7bff); box-shadow: 0 16px 32px -18px rgb(91 69 214 / 80%); transition: transform .2s; }
+.aw-scan-bar:hover { transform: translateY(-2px); }
+.aw-scan-bar .ic { width: 48px; height: 48px; flex: none; display: grid; place-items: center; border-radius: 16px; background: rgb(255 255 255 / 18%); }
+.aw-scan-bar .t { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.aw-scan-bar b { font-size: 16px; font-weight: 800; }
+.aw-scan-bar small { font-size: 12px; color: rgb(255 255 255 / 80%); line-height: 1.6; }
+.aw-scan-bar .go { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 50%; background: #fff; color: #5b45d6; }
+
+.aw-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 18px; background: var(--cn-card, #fff); border: 1px solid var(--line); }
+.aw-seg button { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 10px; border: 0; border-radius: 14px; background: none; font: inherit; font-size: 14px; font-weight: 800; color: var(--ink-3); cursor: pointer; transition: background .2s, color .2s; }
+.aw-seg button i { font-style: normal; min-width: 22px; padding: 1px 7px; border-radius: 99px; font-size: 11.5px; background: var(--line); color: var(--ink-2, #475569); }
+.aw-seg button.on { color: #fff; background: linear-gradient(135deg, #5b45d6, #7c5cf0); box-shadow: 0 8px 18px -10px rgb(91 69 214 / 80%); }
+.aw-seg button.on i { background: rgb(255 255 255 / 25%); color: #fff; }
+
+.aw-list { display: grid; gap: 12px; }
+@media (min-width: 900px) { .aw-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1400px) { .aw-list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.aw-card { position: relative; display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 14px; padding: 12px; border-radius: 22px; background: var(--cn-card, #fff); border: 1px solid var(--line);
+  box-shadow: 0 10px 24px -20px rgb(15 23 42 / 45%); animation: cn-rise .45s ease both; }
+.aw-card.sk { min-height: 150px; background: linear-gradient(90deg, var(--line), transparent, var(--line)); background-size: 200% 100%; animation: aw-sk 1.2s linear infinite; }
+@keyframes aw-sk { to { background-position: -200% 0; } }
+.aw-pic { position: relative; border-radius: 16px; overflow: hidden; min-height: 128px; background: linear-gradient(150deg, color-mix(in srgb, var(--c) 22%, #fff), color-mix(in srgb, var(--c) 8%, #fff)); }
+.aw-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.aw-pic-ic { position: absolute; inset: 0; display: grid; place-items: center; color: var(--c); }
+.aw-st { position: absolute; inset-inline: 6px; bottom: 6px; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 4px 6px; border-radius: 99px; font-size: 10.5px; font-weight: 800; backdrop-filter: blur(6px); }
+.aw-st.pending { background: rgb(255 247 230 / 92%); color: #b45309; }
+.aw-st.delivered { background: rgb(232 250 240 / 92%); color: #047857; }
+.aw-body { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0; }
+.aw-kind { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 99px; font-size: 11px; font-weight: 800; color: var(--c); background: color-mix(in srgb, var(--c) 12%, transparent); }
+.aw-prize { font-size: 19px; font-weight: 800; color: var(--ink); line-height: 1.4; overflow-wrap: anywhere; }
+.aw-meta { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--ink-3); line-height: 1.6; }
+.aw-meta svg { flex: none; color: var(--c); }
+.aw-win { display: flex; align-items: center; gap: 9px; width: 100%; margin-top: 3px; padding: 7px 10px; border-radius: 14px; background: color-mix(in srgb, #6d4ee6 6%, transparent); }
+.aw-win .av { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 50%; font-size: 12.5px; font-weight: 800; color: #fff; background: linear-gradient(135deg, #6d4ee6, #9b7bff); }
+.aw-win .nm { flex: 1; min-width: 0; display: grid; font-size: 13.5px; font-weight: 800; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aw-win .nm em { font-style: normal; font-size: 10.5px; font-weight: 600; color: var(--ink-3); }
+.aw-win .pts { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 800; color: #6d4ee6; white-space: nowrap; }
+.aw-none { margin: 4px 0 0; font-size: 12.5px; color: var(--ink-3); }
+.aw-done { display: flex; align-items: center; gap: 6px; margin: 2px 0 0; font-size: 12px; font-weight: 700; color: #047857; }
+.aw-go { display: inline-flex; align-items: center; gap: 7px; margin-top: 4px; padding: 9px 16px; border: 0; border-radius: 14px; font: inherit; font-size: 13.5px; font-weight: 800; cursor: pointer; color: #fff;
+  background: linear-gradient(135deg, #f59e0b, #d97706); box-shadow: 0 10px 20px -12px rgb(217 119 6 / 80%); }
+@media (max-width: 420px) { .aw-card { grid-template-columns: 92px minmax(0, 1fr); gap: 11px; } .aw-pic { min-height: 112px; } .aw-prize { font-size: 17px; } }
+
+/* The winner's own card on the contests page. */
+.aw-mine { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0 0 4px; padding: 13px 14px; border: 1px solid rgb(242 193 78 / 55%); border-radius: 22px; cursor: pointer; font: inherit; text-align: start;
+  color: #4a3410; background: linear-gradient(135deg, #fff7e0, #ffe9b3); box-shadow: 0 14px 28px -18px rgb(201 150 43 / 70%); animation: cn-rise .5s ease both; }
+.aw-mine .ic { width: 46px; height: 46px; flex: none; display: grid; place-items: center; border-radius: 15px; color: #fff; background: linear-gradient(145deg, #f2c14e, #c9962b); box-shadow: 0 0 0 4px rgb(242 193 78 / 25%); }
+.aw-mine .t { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.aw-mine b { font-size: 14.5px; font-weight: 800; }
+.aw-mine small { font-size: 12px; color: #7a5a1c; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aw-mine .go { display: inline-flex; align-items: center; gap: 5px; flex: none; padding: 8px 12px; border-radius: 12px; font-size: 12.5px; font-weight: 800; color: #fff; background: #151b2c; }
+@media (max-width: 420px) { .aw-mine .go { padding: 8px; font-size: 0; gap: 0; } }
+@media (min-width: 1181px) {
+  .cn:has(> .cn-top) > .aw-mine { grid-column: 1 / -1; grid-row: 3; }
+  .cn:has(> .cn-top):has(> .aw-mine) > :is(.cn-cats, .cn-page) { grid-row: 4; }
+}
+
+/* Sheets: the winner's details (as in the delegate sheet) and the winner's QR code. */
+dialog.aw-sheet, dialog.aw-scan {
+  height: fit-content; max-height: calc(100dvh - 24px); overflow: auto; margin: auto; inset: 0; position: fixed;
+  width: min(420px, calc(100vw - 24px)); padding: 0; border: 0; border-radius: 28px; background: #fff; color: #151b2c;
+  box-shadow: 0 40px 80px -30px rgb(20 20 60 / 60%); animation: cn-del-in .24s cubic-bezier(.2, .9, .3, 1.15);
+}
+dialog.aw-sheet[open], dialog.aw-scan[open] { display: block; }
+dialog.aw-sheet::backdrop, dialog.aw-scan::backdrop { background: rgb(10 14 30 / 55%); backdrop-filter: blur(4px); }
+.aw-sheet-top { position: relative; display: grid; justify-items: center; gap: 4px; padding: 22px 20px 20px; color: #fff; text-align: center;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--c) 70%, #5b8def), color-mix(in srgb, var(--c) 55%, #1e2a5a)); }
+.aw-sheet-top .x { position: absolute; top: 12px; inset-inline-end: 12px; width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 50%; cursor: pointer; color: #fff; background: rgb(255 255 255 / 22%); }
+.aw-sheet-top h3 { margin: 6px 0 0; font-size: 20px; font-weight: 800; }
+.aw-sheet-top small { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: rgb(255 255 255 / 85%); }
+.aw-av { width: 84px; height: 84px; display: grid; place-items: center; overflow: hidden; border-radius: 50%; border: 4px solid #fff; font-size: 26px; font-weight: 800; color: var(--c);
+  background: #fff; box-shadow: 0 12px 24px -12px rgb(0 0 0 / 50%); }
+.aw-av img { width: 100%; height: 100%; object-fit: cover; }
+.aw-trophy { width: 64px; height: 64px; display: grid; place-items: center; border-radius: 22px; color: #fff; background: linear-gradient(145deg, #f2c14e, #c9962b); box-shadow: 0 0 0 6px rgb(255 255 255 / 18%); }
+.aw-sheet-body { display: grid; gap: 12px; padding: 16px; }
+.aw-prize-row { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 18px; background: color-mix(in srgb, #f2c14e 14%, #fff); border: 1px solid rgb(242 193 78 / 40%); color: #7a5a1c; }
+.aw-prize-row > span:not(.ic):not(.pts) { flex: 1; display: grid; min-width: 0; }
+.aw-prize-row em { font-style: normal; font-size: 11.5px; font-weight: 700; color: #9a7428; }
+.aw-prize-row b { font-size: 19px; font-weight: 800; color: #151b2c; overflow-wrap: anywhere; }
+.aw-prize-row .ic { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 13px; color: #fff; background: linear-gradient(145deg, #f2c14e, #c9962b); }
+.aw-prize-row .pts { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 99px; font-size: 12px; font-weight: 800; color: #6d4ee6; background: #fff; white-space: nowrap; }
+.aw-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.aw-facts .f { display: grid; align-content: start; gap: 3px; min-width: 0; padding: 11px 12px; border-radius: 16px; background: #f5f7fb; border: 1px solid #eceff5; }
+.aw-facts .f.wide { grid-column: 1 / -1; }
+.aw-facts .f > span { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 700; color: #64748b; }
+.aw-facts .f b, .aw-facts .f a { font-size: 14.5px; font-weight: 800; color: #151b2c; overflow-wrap: anywhere; text-decoration: none; }
+.aw-facts .f a { color: #2563eb; justify-self: start; }
+.aw-facts .f small { font-size: 11.5px; color: #64748b; }
+.aw-facts .f b.none { color: #94a3b8; font-weight: 700; }
+.aw-facts .f b.in { color: #047857; }
+.aw-facts .f b.out { color: #b45309; }
+.aw-confirm { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 15px; border: 0; border-radius: 18px; font: inherit; font-size: 16px; font-weight: 800; color: #fff; cursor: pointer;
+  background: linear-gradient(135deg, #10b981, #059669); box-shadow: 0 14px 26px -14px rgb(5 150 105 / 80%); }
+.aw-confirm:disabled { opacity: .7; cursor: default; }
+.aw-err { margin: 0; padding: 9px 12px; border-radius: 12px; font-size: 13px; font-weight: 700; color: #b91c1c; background: #fef2f2; }
+.aw-done.big { justify-content: center; padding: 12px; border-radius: 16px; font-size: 13.5px; background: #ecfdf5; }
+.aw-qr { display: grid; place-items: center; justify-self: center; width: min(260px, 70vw); aspect-ratio: 1; padding: 12px; border-radius: 22px; background: #fff; border: 1px solid #e5e8ee; box-shadow: 0 16px 30px -22px rgb(15 23 42 / 55%); }
+.aw-qr img { width: 100%; height: 100%; image-rendering: pixelated; }
+.aw-qr .wait { font-size: 13px; color: #64748b; }
+.aw-code { margin: 0; text-align: center; font-size: 20px; font-weight: 800; letter-spacing: 3px; color: #151b2c; }
+.aw-hint { margin: 0; text-align: center; font-size: 12.5px; line-height: 1.8; color: #64748b; }
+.aw-others { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.aw-others button { padding: 5px 12px; border: 1px solid #e5e8ee; border-radius: 99px; font: inherit; font-size: 12px; font-weight: 700; background: #fff; color: #475569; cursor: pointer; }
+.aw-others button.on { color: #fff; background: #151b2c; border-color: #151b2c; }
+
+/* The scanner. */
+dialog.aw-scan { width: min(440px, calc(100vw - 24px)); padding: 14px; background: #0f1424; color: #fff; }
+.aw-scan header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.aw-scan h3 { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 16px; font-weight: 800; }
+.aw-scan .x { width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 50%; color: #fff; background: rgb(255 255 255 / 12%); cursor: pointer; }
+.aw-cam { position: relative; aspect-ratio: 1; overflow: hidden; border-radius: 22px; background: #000; }
+.aw-cam video { width: 100%; height: 100%; object-fit: cover; }
+.aw-frame { position: absolute; inset: 16%; }
+.aw-frame i { position: absolute; width: 34px; height: 34px; border: 4px solid #f2c14e; }
+.aw-frame i:nth-child(1) { top: 0; left: 0; border-width: 4px 0 0 4px; border-radius: 12px 0 0 0; }
+.aw-frame i:nth-child(2) { top: 0; right: 0; border-width: 4px 4px 0 0; border-radius: 0 12px 0 0; }
+.aw-frame i:nth-child(3) { bottom: 0; left: 0; border-width: 0 0 4px 4px; border-radius: 0 0 0 12px; }
+.aw-frame i:nth-child(4) { bottom: 0; right: 0; border-width: 0 4px 4px 0; border-radius: 0 0 12px 0; }
+.aw-frame b { position: absolute; inset-inline: 6px; top: 0; height: 3px; border-radius: 3px; background: linear-gradient(90deg, transparent, #f2c14e, transparent); box-shadow: 0 0 14px #f2c14e; animation: aw-line 2s ease-in-out infinite; }
+@keyframes aw-line { 50% { top: calc(100% - 3px); } }
+@media (prefers-reduced-motion: reduce) { .aw-frame b { animation: none; top: 50%; } dialog.aw-sheet, dialog.aw-scan { animation: none; } }
+.aw-cam-err { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; margin: 0; padding: 24px; text-align: center; font-size: 13.5px; line-height: 1.8; color: #cbd5e1; }
+.aw-cam-busy { position: absolute; inset-inline: 0; bottom: 12px; margin: auto; width: fit-content; padding: 7px 14px; border-radius: 99px; font-size: 12.5px; font-weight: 700; background: rgb(0 0 0 / 65%); }
+.aw-scan-note { margin: 10px 0; text-align: center; font-size: 13px; color: #cbd5e1; }
+.aw-scan-note .bad { color: #fca5a5; font-weight: 700; }
+.aw-type { display: flex; gap: 8px; }
+.aw-type input { flex: 1; min-width: 0; padding: 11px 14px; border: 1px solid rgb(255 255 255 / 18%); border-radius: 14px; font: inherit; font-size: 16px; font-weight: 800; letter-spacing: 2px; text-align: center; color: #fff; background: rgb(255 255 255 / 8%); }
+.aw-type-link { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; padding: 10px; border: 0; border-radius: 14px; font: inherit; font-size: 13px; font-weight: 700; color: #e2e8f0; background: rgb(255 255 255 / 8%); cursor: pointer; }
+
+/* Night. */
+:root[data-theme="dark"] .aw-pic { background: linear-gradient(150deg, color-mix(in srgb, var(--c) 30%, #1b2133), color-mix(in srgb, var(--c) 10%, #161b2b)); }
+:root[data-theme="dark"] .aw-st.pending { background: rgb(60 40 10 / 85%); color: #fbbf24; }
+:root[data-theme="dark"] .aw-st.delivered { background: rgb(6 60 40 / 85%); color: #6ee7b7; }
+:root[data-theme="dark"] .aw-win { background: rgb(255 255 255 / 5%); }
+:root[data-theme="dark"] .aw-win .pts { color: #b4a2ff; }
+:root[data-theme="dark"] .aw-done { color: #6ee7b7; }
+:root[data-theme="dark"] .aw-mine { color: #fde68a; background: linear-gradient(135deg, #2c2414, #3a2c10); border-color: rgb(242 193 78 / 35%); }
+:root[data-theme="dark"] .aw-mine small { color: #e5c98a; }
+:root[data-theme="dark"] .aw-mine .go { background: #f2c14e; color: #1a1408; }
+:root[data-theme="dark"] dialog.aw-sheet { background: #141a2e; color: #e8ecf6; }
+:root[data-theme="dark"] .aw-prize-row { background: rgb(242 193 78 / 10%); color: #fde68a; }
+:root[data-theme="dark"] .aw-prize-row em { color: #e5c98a; }
+:root[data-theme="dark"] .aw-prize-row b, :root[data-theme="dark"] .aw-code { color: #f1f4fb; }
+:root[data-theme="dark"] .aw-prize-row .pts { background: rgb(255 255 255 / 8%); color: #b4a2ff; }
+:root[data-theme="dark"] .aw-facts .f { background: rgb(255 255 255 / 5%); border-color: rgb(255 255 255 / 7%); }
+:root[data-theme="dark"] .aw-facts .f b { color: #f1f4fb; }
+:root[data-theme="dark"] .aw-facts .f a { color: #93c5fd; }
+:root[data-theme="dark"] .aw-facts .f b.in { color: #6ee7b7; }
+:root[data-theme="dark"] .aw-facts .f b.out { color: #fbbf24; }
+:root[data-theme="dark"] .aw-facts .f > span, :root[data-theme="dark"] .aw-facts .f small, :root[data-theme="dark"] .aw-hint { color: #a3acc2; }
+:root[data-theme="dark"] .aw-done.big { background: rgb(16 185 129 / 12%); }
+:root[data-theme="dark"] .aw-others button { background: rgb(255 255 255 / 6%); border-color: rgb(255 255 255 / 10%); color: #cbd5e1; }
+:root[data-theme="dark"] .aw-others button.on { background: #f2c14e; color: #1a1408; }
+
+/* The number of the account's own prizes waiting, on «الجوائز المكتملة». */
+.aw-badge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-inline-start: 2px; padding: 0 6px; border-radius: 99px; font-size: 11.5px; font-weight: 800; line-height: 1;
+  color: #fff; background: #e0384f; box-shadow: 0 0 0 2px #fff, 0 4px 10px -4px rgb(224 56 79 / 80%); }
+:root[data-theme="dark"] .aw-badge { box-shadow: 0 0 0 2px #141a2e, 0 4px 10px -4px rgb(224 56 79 / 80%); }
+/* The winner's own prize card stands out, with its code button. */
+.aw-card.mine { border-color: rgb(242 193 78 / 70%); box-shadow: 0 0 0 3px rgb(242 193 78 / 18%), 0 12px 26px -18px rgb(201 150 43 / 70%); }
+.aw-go.mine { background: linear-gradient(135deg, #151b2c, #2a3150); box-shadow: 0 10px 20px -12px rgb(21 27 44 / 70%); }
+:root[data-theme="dark"] .aw-go.mine { color: #1a1408; background: linear-gradient(135deg, #f2c14e, #c9962b); }
+
+/* Prize card, tidied: the picture across the top with its status, then the prize and its kind on one
+   line, the contest and the date each on their own line, the winner, and a full-width button. */
+.aw-card { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0; overflow: hidden; }
+.aw-pic { min-height: 0; height: 132px; border-radius: 0; }
+.aw-pic-ic svg { width: 38px; height: 38px; }
+.aw-st { inset-inline: auto; inset-inline-start: 10px; top: 10px; bottom: auto; padding: 5px 11px; font-size: 11.5px; white-space: nowrap; box-shadow: 0 4px 12px -6px rgb(0 0 0 / 35%); }
+.aw-body { gap: 9px; padding: 14px 14px 14px; }
+.aw-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; }
+.aw-prize { font-size: 21px; line-height: 1.35; }
+.aw-kind { flex: none; }
+.aw-meta { display: grid; gap: 4px; width: 100%; }
+.aw-meta span { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12.5px; color: var(--ink-3); }
+.aw-meta span:first-child { font-size: 13.5px; font-weight: 700; color: var(--ink); }
+.aw-meta svg { flex: none; color: var(--c); }
+.aw-win { margin-top: 0; padding: 9px 12px; }
+.aw-win .av { width: 36px; height: 36px; }
+.aw-none { margin: 0; padding: 10px 12px; width: 100%; border-radius: 14px; background: color-mix(in srgb, var(--ink-3, #64748b) 8%, transparent); }
+.aw-done { width: 100%; }
+.aw-go { justify-content: center; width: 100%; margin-top: 0; padding: 12px 16px; font-size: 14.5px; }
+@media (max-width: 420px) { .aw-card { grid-template-columns: minmax(0, 1fr); gap: 0; } .aw-pic { min-height: 0; height: 120px; } .aw-prize { font-size: 19px; } }
+:root[data-theme="dark"] .aw-none { background: rgb(255 255 255 / 5%); }
+
+/* No text on the picture: the kind and the status sit together under it. */
+.aw-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.aw-chips .aw-st { position: static; display: inline-flex; padding: 3px 10px; font-size: 11px; box-shadow: none; backdrop-filter: none; }
+.aw-chips .aw-st.pending { background: #fff4e0; color: #b45309; }
+.aw-chips .aw-st.delivered { background: #e7f8ef; color: #047857; }
+:root[data-theme="dark"] .aw-chips .aw-st.pending { background: rgb(245 158 11 / 14%); color: #fbbf24; }
+:root[data-theme="dark"] .aw-chips .aw-st.delivered { background: rgb(16 185 129 / 14%); color: #6ee7b7; }
+
+/* Prize card, final: the picture beside the details (no text on it); the winner and the button run the
+   card's full width underneath, so names and labels are never cut. */
+.aw-card { grid-template-columns: 108px minmax(0, 1fr); gap: 12px 14px; padding: 12px; }
+.aw-pic { height: auto; min-height: 118px; border-radius: 16px; align-self: stretch; }
+.aw-pic-ic svg { width: 32px; height: 32px; }
+.aw-body { gap: 6px; padding: 2px 0 0; justify-content: center; }
+.aw-prize { font-size: 20px; }
+.aw-meta span:first-child { font-size: 13px; }
+.aw-meta span { font-size: 12px; }
+.aw-foot { grid-column: 1 / -1; display: grid; gap: 8px; }
+.aw-foot .aw-go { width: 100%; }
+@media (max-width: 420px) { .aw-card { grid-template-columns: 96px minmax(0, 1fr); } .aw-pic { min-height: 108px; } .aw-prize { font-size: 18px; } }
+
+/* Shorter prize card: tighter spacing, a smaller picture, and the winner and the button side by side. */
+.aw-card { gap: 10px 12px; padding: 10px; border-radius: 20px; }
+.aw-pic { min-height: 96px; border-radius: 14px; }
+.aw-body { gap: 3px; padding: 0; }
+.aw-chips { flex-wrap: nowrap; gap: 5px; }
+.aw-chips > span { padding: 2px 8px; font-size: 10.5px; white-space: nowrap; }
+.aw-prize { font-size: 18px; line-height: 1.3; }
+.aw-meta { gap: 1px; }
+.aw-foot { display: flex; align-items: center; gap: 8px; }
+.aw-foot .aw-win { flex: 1; min-width: 0; padding: 6px 10px; }
+.aw-foot .aw-win .av { width: 30px; height: 30px; font-size: 11.5px; }
+.aw-foot .aw-win .nm { font-size: 13px; }
+.aw-foot .aw-go { width: auto; flex: none; padding: 10px 13px; font-size: 13px; border-radius: 13px; }
+.aw-foot .aw-none, .aw-foot .aw-done { flex: 1; padding: 8px 10px; font-size: 12px; }
+.aw-foot:has(.aw-done) { flex-wrap: wrap; }
+.aw-foot:has(.aw-done) .aw-done { flex-basis: 100%; padding: 0 2px; }
+@media (max-width: 420px) { .aw-card { grid-template-columns: 88px minmax(0, 1fr); } .aw-pic { min-height: 92px; } .aw-prize { font-size: 17px; } }
+
+/* Prize card lines: the kind and the status on one line, then the contest name, the prize value, and
+   each other detail on its own line. Text sizes follow the screen width and never wrap. */
+.aw-body { gap: 4px; min-width: 0; }
+.aw-chips { display: flex; flex-wrap: nowrap; gap: 5px; max-width: 100%; }
+.aw-chips > span { flex: none; white-space: nowrap; padding: 2px 8px; font-size: clamp(10px, 2.7vw, 11.5px); }
+.aw-body > .aw-title, .aw-body > .aw-prize, .aw-line { display: block; width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aw-title { font-size: clamp(13px, 3.6vw, 15px); font-weight: 800; color: var(--ink); line-height: 1.5; }
+.aw-body > .aw-prize { font-size: clamp(16px, 4.6vw, 20px); line-height: 1.35; overflow-wrap: normal; }
+.aw-line { display: flex !important; align-items: center; gap: 6px; font-size: clamp(11px, 3vw, 12.5px); color: var(--ink-3); line-height: 1.6; }
+.aw-line svg { flex: none; color: var(--c); }
+.aw-foot .aw-win .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: clamp(12px, 3.3vw, 13.5px); }
+.aw-foot .aw-go { white-space: nowrap; font-size: clamp(12px, 3.2vw, 13.5px); }
+.aw-win .nm em { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.aw-win .nm em svg { color: #6d4ee6; }
+
+/* The winner's QR code as a prize ticket: a plain header, the prize stub, a perforation, then the code. */
+dialog.aw-ticket {
+  height: fit-content; max-height: calc(100dvh - 24px); overflow: auto; margin: auto; inset: 0; position: fixed;
+  width: min(360px, calc(100vw - 28px)); padding: 16px; border: 0; border-radius: 26px; background: #f4f6fb; color: #151b2c;
+  box-shadow: 0 40px 80px -30px rgb(20 20 60 / 60%); animation: cn-del-in .24s cubic-bezier(.2, .9, .3, 1.15);
+}
+dialog.aw-ticket[open] { display: block; }
+dialog.aw-ticket::backdrop { background: rgb(10 14 30 / 55%); backdrop-filter: blur(4px); }
+.aw-tk-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.aw-tk-head .ic { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 11px; color: #fff; background: linear-gradient(135deg, #5b45d6, #7c5cf0); }
+.aw-tk-head h3 { flex: 1; margin: 0; font-size: 16px; font-weight: 800; }
+.aw-tk-head .x { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border: 0; border-radius: 50%; cursor: pointer; color: #475569; background: #fff; box-shadow: 0 2px 8px -4px rgb(15 23 42 / 30%); }
+.aw-tk-tabs { display: flex; gap: 6px; margin-bottom: 12px; overflow-x: auto; scrollbar-width: none; }
+.aw-tk-tabs button { flex: none; padding: 6px 12px; border: 1px solid #e3e7ef; border-radius: 99px; font: inherit; font-size: 12px; font-weight: 700; color: #475569; background: #fff; cursor: pointer; white-space: nowrap; }
+.aw-tk-tabs button.on { color: #fff; background: #5b45d6; border-color: #5b45d6; }
+.aw-tk { position: relative; border-radius: 22px; background: #fff; box-shadow: 0 14px 30px -22px rgb(15 23 42 / 55%); }
+.aw-tk-prize { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
+.aw-tk-prize .ic { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 14px; color: #fff; background: linear-gradient(145deg, #f2c14e, #c9962b); }
+.aw-tk-prize .t { display: grid; min-width: 0; }
+.aw-tk-prize em { font-style: normal; font-size: 11.5px; font-weight: 700; color: #9a7428; }
+.aw-tk-prize b { font-size: clamp(18px, 5vw, 21px); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aw-tk-prize small { display: flex; align-items: center; gap: 4px; font-size: 12px; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aw-tk-prize small svg { flex: none; color: var(--c); }
+/* the perforation: a dashed line with two notches cut into the ticket's sides */
+.aw-tk-cut { position: relative; height: 0; margin: 0 18px; border-top: 2px dashed #e3e7ef; }
+.aw-tk-cut::before, .aw-tk-cut::after { content: ""; position: absolute; top: -11px; width: 20px; height: 20px; border-radius: 50%; background: #f4f6fb; }
+.aw-tk-cut::before { right: -29px; } .aw-tk-cut::after { left: -29px; }
+.aw-tk-qr { display: grid; place-items: center; width: min(210px, 62vw); aspect-ratio: 1; margin: 16px auto 8px; }
+.aw-tk-qr img { width: 100%; height: 100%; image-rendering: pixelated; }
+.aw-tk-qr .wait { font-size: 13px; color: #64748b; }
+.aw-tk-code { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 0 16px 16px; }
+.aw-tk-code span { font-size: 11.5px; font-weight: 700; color: #94a3b8; }
+.aw-tk-code b { font-size: 17px; font-weight: 800; letter-spacing: 2.5px; }
+.aw-tk-hint { display: flex; align-items: flex-start; gap: 6px; margin: 12px 4px 0; font-size: 12px; line-height: 1.7; color: #64748b; }
+.aw-tk-hint svg { flex: none; margin-top: 2px; color: #059669; }
+@media (prefers-reduced-motion: reduce) { dialog.aw-ticket { animation: none; } }
+:root[data-theme="dark"] dialog.aw-ticket { background: #0f1424; color: #e8ecf6; }
+:root[data-theme="dark"] .aw-tk-head .x { background: rgb(255 255 255 / 8%); color: #cbd5e1; box-shadow: none; }
+:root[data-theme="dark"] .aw-tk-tabs button { background: rgb(255 255 255 / 6%); border-color: rgb(255 255 255 / 10%); color: #cbd5e1; }
+:root[data-theme="dark"] .aw-tk { background: #1a2034; }
+:root[data-theme="dark"] .aw-tk-prize em { color: #e5c98a; }
+:root[data-theme="dark"] .aw-tk-prize small, :root[data-theme="dark"] .aw-tk-hint { color: #a3acc2; }
+:root[data-theme="dark"] .aw-tk-cut { border-color: rgb(255 255 255 / 10%); }
+:root[data-theme="dark"] .aw-tk-cut::before, :root[data-theme="dark"] .aw-tk-cut::after { background: #0f1424; }
+/* the QR keeps its own white square at night so every scanner reads it */
+:root[data-theme="dark"] .aw-tk-qr { padding: 10px; border-radius: 16px; background: #fff; }
+:root[data-theme="dark"] .aw-tk-tabs button.on { color: #fff; background: #6d4ee6; border-color: #6d4ee6; }
+
+/* The winner's receipt card, Islamic style: a deep-green head with an eight-point-star pattern, a gold
+   inner frame, the foundation's logo and name, then the prize and that prize's own code. */
+dialog.aw-isl { width: min(350px, calc(100vw - 28px)); padding: 14px; background: #f3efe4; }
+.aw-isl-x { position: absolute; top: 22px; left: 22px; z-index: 2; width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid rgb(229 201 138 / 45%); border-radius: 50%; cursor: pointer; color: #f3e2b5; background: rgb(0 0 0 / 22%); }
+.aw-isl-card { position: relative; overflow: hidden; border-radius: 22px; background: #fffdf7; box-shadow: 0 16px 34px -24px rgb(15 47 38 / 70%); }
+.aw-isl-card::after { content: ""; position: absolute; inset: 6px; border: 1.5px solid rgb(201 162 74 / 55%); border-radius: 17px; pointer-events: none; }
+.aw-isl-head {
+  position: relative; display: grid; justify-items: center; gap: 4px; padding: 22px 16px 16px; text-align: center; color: #f3e2b5;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'%3E%3Cg fill='none' stroke='%23e5c98a' stroke-opacity='.16' stroke-width='1'%3E%3Crect x='12' y='12' width='20' height='20'/%3E%3Crect x='12' y='12' width='20' height='20' transform='rotate(45 22 22)'/%3E%3Ccircle cx='22' cy='22' r='4'/%3E%3C/g%3E%3C/svg%3E"),
+    radial-gradient(120% 90% at 50% 0%, #1d6b54, #0f3f32 70%);
+}
+.aw-isl-head::after { content: ""; position: absolute; inset: auto 0 -1px; height: 14px; background: radial-gradient(10px 9px at 50% 100%, #fffdf7 98%, transparent) 0 0 / 22px 14px repeat-x; }
+.aw-isl-logo { width: 62px; height: 62px; display: grid; place-items: center; overflow: hidden; border-radius: 50%; color: #c9a24a; background: #fffdf7; border: 2px solid #c9a24a; box-shadow: 0 0 0 4px rgb(201 162 74 / 22%); }
+.aw-isl-logo img { width: 100%; height: 100%; object-fit: cover; }
+.aw-isl-name { margin-top: 4px; font-family: "Reem Kufi", "Noto Kufi Arabic Variable", sans-serif; font-size: clamp(16px, 4.6vw, 19px); font-weight: 700; color: #e9cf8e; line-height: 1.4; }
+.aw-isl-orn { display: flex; align-items: center; gap: 8px; font-size: 11px; color: #c9a24a; }
+.aw-isl-orn i { width: 46px; height: 1px; background: linear-gradient(90deg, transparent, #c9a24a, transparent); }
+.aw-isl-head h3 { margin: 0 0 6px; font-size: 12.5px; font-weight: 700; color: #d9e8e1; letter-spacing: .3px; }
+.aw-isl-prize { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 12px; padding: 14px 22px 12px; }
+.aw-isl-prize .ic { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 14px; color: #fff; background: linear-gradient(145deg, #e3b955, #b88a2a); box-shadow: 0 6px 14px -8px #b88a2a; }
+.aw-isl-prize .t { display: grid; min-width: 0; }
+.aw-isl-prize em { font-style: normal; font-size: 11.5px; font-weight: 700; color: #9a7428; }
+.aw-isl-prize b { font-size: clamp(19px, 5.4vw, 23px); font-weight: 800; color: #0f2f26; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aw-isl-prize small { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 6px 10px; border-radius: 10px; font-size: 12px; font-weight: 700; color: #1d5a47; background: rgb(29 107 84 / 8%); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aw-isl-prize small svg { flex: none; color: var(--c); }
+.aw-isl-cut { position: relative; height: 0; margin: 4px 22px 0; border-top: 2px dashed rgb(201 162 74 / 45%); }
+.aw-isl-cut::before, .aw-isl-cut::after { content: ""; position: absolute; top: -11px; width: 20px; height: 20px; border-radius: 50%; background: #f3efe4; }
+.aw-isl-cut::before { right: -33px; } .aw-isl-cut::after { left: -33px; }
+.aw-isl-qr { position: relative; display: grid; place-items: center; width: min(196px, 58vw); aspect-ratio: 1; margin: 18px auto 6px; padding: 10px; border-radius: 14px; background: #fff; }
+.aw-isl-qr img { width: 100%; height: 100%; image-rendering: pixelated; }
+.aw-isl-qr .wait { font-size: 13px; color: #64748b; }
+.aw-isl-qr .cn { position: absolute; width: 18px; height: 18px; border: 2.5px solid #c9a24a; }
+.aw-isl-qr .tl { top: -4px; left: -4px; border-width: 2.5px 0 0 2.5px; border-radius: 8px 0 0 0; }
+.aw-isl-qr .tr { top: -4px; right: -4px; border-width: 2.5px 2.5px 0 0; border-radius: 0 8px 0 0; }
+.aw-isl-qr .bl { bottom: -4px; left: -4px; border-width: 0 0 2.5px 2.5px; border-radius: 0 0 0 8px; }
+.aw-isl-qr .br { bottom: -4px; right: -4px; border-width: 0 2.5px 2.5px 0; border-radius: 0 0 8px 0; }
+.aw-isl-code { margin: 0; padding: 4px 16px 20px; text-align: center; }
+.aw-isl-code b { font-size: 17px; font-weight: 800; letter-spacing: 3px; color: #0f2f26; }
+:root[data-theme="dark"] dialog.aw-isl { background: #0c1714; }
+:root[data-theme="dark"] .aw-isl-card { background: #142420; }
+:root[data-theme="dark"] .aw-isl-head::after { background: radial-gradient(10px 9px at 50% 100%, #142420 98%, transparent) 0 0 / 22px 14px repeat-x; }
+:root[data-theme="dark"] .aw-isl-logo { background: #142420; }
+:root[data-theme="dark"] .aw-isl-prize b, :root[data-theme="dark"] .aw-isl-code b { color: #f1ead6; }
+:root[data-theme="dark"] .aw-isl-prize em { color: #e5c98a; }
+:root[data-theme="dark"] .aw-isl-prize small { color: #a9d4c3; background: rgb(255 255 255 / 6%); }
+:root[data-theme="dark"] .aw-isl-cut::before, :root[data-theme="dark"] .aw-isl-cut::after { background: #0c1714; }
+/* bigger logo; the foundation's name in Amiri, the app's calligraphic face for headers */
+.aw-isl-logo { width: 88px; height: 88px; border-width: 2.5px; }
+.aw-isl-name { font-family: "Amiri", "Noto Naskh Arabic", serif; font-size: clamp(19px, 5.4vw, 23px); font-weight: 700; line-height: 1.5; margin-top: 6px; }
+/* the head's lower edge: a straight gold line with a small diamond in its middle (no scallops) */
+.aw-isl-head { border-bottom: 2px solid #c9a24a; }
+.aw-isl-head::after, :root[data-theme="dark"] .aw-isl-head::after {
+  inset: auto auto -8px 50%; width: 13px; height: 13px; transform: translateX(-50%) rotate(45deg);
+  background: #c9a24a; border: 3px solid #fffdf7; border-radius: 2px;
+}
+:root[data-theme="dark"] .aw-isl-head::after { border-color: #142420; }

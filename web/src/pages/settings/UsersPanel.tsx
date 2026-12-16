@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Ban, Check, Crown, KeyRound, Pencil, Search, ShieldCheck, UserPlus, Users, X } from 'lucide-react';
+import { Ban, Check, Crown, KeyRound, Pencil, ScanLine, Search, ShieldCheck, Trophy, UserPlus, Users, X } from 'lucide-react';
 import { api, type Me, type Role } from '../../api';
 
-export interface UserRow { id: number; username: string; full_name: string; role: Role; active: number }
+export interface UserRow { id: number; username: string; full_name: string; role: Role; active: number; can_contests?: number; can_awards?: number }
 
 export const ROLE_LABELS: Record<Role, string> = { admin: 'مدير', accountant: 'محاسب', delegate: 'مندوب', health: 'القسم الصحي' };
 const ROLE_TONES: Record<Role, string> = { admin: '#6d4ee6', accountant: '#b8862d', delegate: '#1f8a66', health: '#e0457b' };
@@ -20,7 +20,7 @@ export async function loadUsers(): Promise<UserRow[]> {
 }
 
 // What each role reaches in the app, as the menu and the server allow it.
-const PERMS: { label: string; cells: ('full' | 'own' | 'view' | 'none')[] }[] = [
+const PERMS: { label: string; cells: ('full' | 'own' | 'view' | 'grant' | 'none')[] }[] = [
   { label: 'الرئيسية والإعلانات والإعدادات', cells: ['full', 'none', 'none', 'none'] },
   { label: 'المندوبون والمشتركون والتحصيل', cells: ['full', 'none', 'own', 'none'] },
   { label: 'العوائل المتعففة', cells: ['full', 'none', 'own', 'none'] },
@@ -29,9 +29,11 @@ const PERMS: { label: string; cells: ('full' | 'own' | 'view' | 'none')[] }[] = 
   { label: 'التبرعات والمساعدات', cells: ['full', 'none', 'none', 'none'] },
   { label: 'طلبات المساعدة على الخريطة', cells: ['full', 'none', 'own', 'none'] },
   { label: 'التقارير وسجل العمليات', cells: ['full', 'none', 'none', 'none'] },
+  { label: 'إنشاء المسابقات', cells: ['full', 'grant', 'grant', 'grant'] },
+  { label: 'تسليم الجوائز', cells: ['full', 'grant', 'grant', 'grant'] },
 ];
 const CELL: Record<string, { text: string; title: string }> = {
-  full: { text: '✓', title: 'كامل' }, own: { text: 'خاص', title: 'ما يخصّه فقط' }, view: { text: 'عرض', title: 'عرض فقط' }, none: { text: '—', title: 'لا يصل' },
+  full: { text: '✓', title: 'كامل' }, own: { text: 'خاص', title: 'ما يخصّه فقط' }, view: { text: 'عرض', title: 'عرض فقط' }, grant: { text: 'بإذن', title: 'إذا منحه المدير' }, none: { text: '—', title: 'لا يصل' },
 };
 
 type Filter = 'all' | 'active' | 'stopped' | 'admins';
@@ -115,6 +117,8 @@ export function UsersPanel({ me }: { me: Me }) {
                         <div className="su-pills">
                           <span className={u.active ? 'ok' : 'bad'}>{u.active ? 'نشط' : 'موقوف'}</span>
                           <span>{ROLE_LABELS[u.role]}</span>
+                          {u.role !== 'admin' && u.can_contests ? <span className="gr">إنشاء المسابقات</span> : null}
+                          {u.role !== 'admin' && u.can_awards ? <span className="gr">تسليم الجوائز</span> : null}
                         </div>
                       </div>
                       <div className="su-acts">
@@ -145,7 +149,7 @@ export function UsersPanel({ me }: { me: Me }) {
               </tbody>
             </table>
           </div>
-          <p className="su-hint">✓ كامل · «خاص» ما يخصّه من مشتركين وعوائل وطلبات · «عرض» يرى ولا يعدّل · — لا يصل. الأقسام المفعّلة لمؤسستك يحدّدها مدير النظام.</p>
+          <p className="su-hint">✓ كامل · «خاص» ما يخصّه من مشتركين وعوائل وطلبات · «عرض» يرى ولا يعدّل · «بإذن» إذا منحه المدير من تعديل الحساب · — لا يصل. الأقسام المفعّلة لمؤسستك يحدّدها مدير النظام.</p>
         </section>
       )}
 
@@ -187,6 +191,8 @@ function EditUser({ user, self, onClose, onSaved }: { user: UserRow; self: boole
   const [name, setName] = useState(user.full_name);
   const [role, setRole] = useState<Role>(user.role);
   const [password, setPassword] = useState('');
+  const [canContests, setCanContests] = useState(!!user.can_contests);
+  const [canAwards, setCanAwards] = useState(!!user.can_awards);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const submit = async (event: FormEvent) => {
@@ -195,6 +201,8 @@ function EditUser({ user, self, onClose, onSaved }: { user: UserRow; self: boole
     if (name.trim() !== user.full_name) body.full_name = name.trim();
     if (role !== user.role) body.role = role;
     if (password) body.password = password;
+    if (canContests !== !!user.can_contests) body.can_contests = canContests;
+    if (canAwards !== !!user.can_awards) body.can_awards = canAwards;
     if (!Object.keys(body).length) { onClose(); return; }
     setBusy(true);
     setError('');
@@ -211,6 +219,14 @@ function EditUser({ user, self, onClose, onSaved }: { user: UserRow; self: boole
         {!self && (
           <div className="field"><span>الدور</span>
             <div className="su-roles">{(Object.keys(ROLE_LABELS) as Role[]).map((r) => <button key={r} type="button" aria-pressed={role === r} onClick={() => setRole(r)} style={{ ['--t' as string]: ROLE_TONES[r] }}>{ROLE_LABELS[r]}</button>)}</div>
+          </div>
+        )}
+        {role !== 'admin' && (
+          <div className="field"><span>صلاحيات إضافية</span>
+            <div className="su-grants">
+              <label><input type="checkbox" checked={canContests} onChange={(e) => setCanContests(e.target.checked)} /><Trophy size={17} aria-hidden /><span><b>إنشاء المسابقات</b><small>يظهر له زر «مسابقة جديدة» وإضافة صورة المسابقة</small></span></label>
+              <label><input type="checkbox" checked={canAwards} onChange={(e) => setCanAwards(e.target.checked)} /><ScanLine size={17} aria-hidden /><span><b>تسليم الجوائز</b><small>يظهر له زر «تسليم جائزة» والكاميرا لقراءة رمز الفائز</small></span></label>
+            </div>
           </div>
         )}
         <label className="field"><span><KeyRound size={14} aria-hidden /> كلمة مرور جديدة (اتركها فارغة لعدم التغيير)</span><input type="password" autoComplete="new-password" dir="ltr" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
