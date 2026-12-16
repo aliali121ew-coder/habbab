@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Download, Link2, X } from 'lucide-react';
+import { useBranding } from '../../branding';
 
 // What the share card shows; ContestsPage fills it from the contest.
 export interface ShareCard {
@@ -13,6 +14,8 @@ export interface ShareCard {
 export const contestLink = (id: number) => `${location.origin}/#/c/${id}`;
 
 const FONT = '"Noto Kufi Arabic Variable", "Noto Kufi Arabic", sans-serif';
+// The foundation's name is written in the letterhead face (Reem Kufi), as on its printed sheets.
+const DECO = '"Reem Kufi", "Noto Kufi Arabic Variable", sans-serif';
 const W = 1080, MAX_H = 1800;
 // Keeps numbers like 15-12-2026 left-to-right inside Arabic text.
 export const ltr = (t: string) => `⁦${t}⁩`;
@@ -41,8 +44,9 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, max: number, limit: n
 
 // The contest card as it looks in the app — photo, title, prize, the time left at the moment of
 // sharing, the chips and the «شارك الآن» button with the link — drawn as one 1080×1350 picture.
-async function drawCard(card: ShareCard, link: string): Promise<Blob> {
+async function drawCard(card: ShareCard, address: string | null): Promise<Blob> {
   await Promise.all([800, 700, 500].map((w) => document.fonts.load(`${w} 40px ${FONT}`).catch(() => null)));
+  await document.fonts.load(`600 40px ${DECO}`).catch(() => null);
   // Content is drawn first on a tall sheet; the page and the white card go under it once its
   // height is known, so a long title never squeezes the button.
   const cv = document.createElement('canvas');
@@ -124,16 +128,26 @@ async function drawCard(card: ShareCard, link: string): Promise<Blob> {
     x -= w + 14;
   }
 
-  // «شارك الآن» with the link, as the card's button.
+  // «شارك الآن» with the foundation's name under it (the link goes in the message, not on the picture).
   const fy = chipY + 92, fh = 150;
   const ch = fy + fh + 44 - cy, H = cy + ch + 64;
   round(ctx, cx + 50, fy, cw - 100, fh, 34); ctx.fillStyle = '#151b2c'; ctx.fill();
   center(() => {
-    ctx.fillStyle = '#fff'; ctx.font = `800 42px ${FONT}`; ctx.fillText('شارك الآن', W / 2, fy + fh / 2 - 4);
-    ctx.direction = 'ltr'; ctx.fillStyle = '#f2c14e'; ctx.font = `600 26px ${FONT}`;
-    ctx.fillText(link.replace(/^https?:\/\//, ''), W / 2, fy + fh / 2 + 40, cw - 160);
-    ctx.direction = 'rtl';
-    ctx.fillStyle = '#64748b'; ctx.font = `600 28px ${FONT}`; ctx.fillText(card.foundation, W / 2, H - 22);
+    ctx.fillStyle = '#fff'; ctx.font = `800 40px ${FONT}`; ctx.fillText('مشاركة المسابقة', W / 2, fy + fh / 2 - 8);
+    // The foundation's name in the letterhead face, gold, between two small diamonds and fine rules.
+    const ny = fy + fh / 2 + 40;
+    ctx.font = `600 34px ${DECO}`;
+    const nameW = Math.min(ctx.measureText(card.foundation).width, cw - 260);
+    const gold = ctx.createLinearGradient(W / 2 - nameW / 2, 0, W / 2 + nameW / 2, 0);
+    gold.addColorStop(0, '#c9962b'); gold.addColorStop(0.5, '#ffe08a'); gold.addColorStop(1, '#c9962b');
+    ctx.fillStyle = gold; ctx.fillText(card.foundation, W / 2, ny, cw - 260);
+    ctx.strokeStyle = 'rgb(242 193 78 / 55%)'; ctx.lineWidth = 2; ctx.fillStyle = '#f2c14e';
+    for (const side of [-1, 1]) {
+      const x0 = W / 2 + side * (nameW / 2 + 18), x1 = x0 + side * 46;
+      ctx.beginPath(); ctx.moveTo(x0, ny - 12); ctx.lineTo(x1, ny - 12); ctx.stroke();
+      ctx.save(); ctx.translate(x1 + side * 10, ny - 12); ctx.rotate(Math.PI / 4); ctx.fillRect(-5, -5, 10, 10); ctx.restore();
+    }
+    if (address) { ctx.fillStyle = '#64748b'; ctx.font = `600 28px ${FONT}`; ctx.fillText(address, W / 2, H - 22, W - 80); }
   });
 
   const out = document.createElement('canvas');
@@ -165,6 +179,7 @@ const Facebook = () => (
 export function ShareSheet({ card, onClose }: { card: ShareCard; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const link = contestLink(card.id);
+  const { address } = useBranding();
   const [blob, setBlob] = useState<Blob | null>(null);
   const [url, setUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -172,9 +187,9 @@ export function ShareSheet({ card, onClose }: { card: ShareCard; onClose: () => 
   useEffect(() => { ref.current?.showModal(); }, []);
   useEffect(() => {
     let u: string | null = null;
-    drawCard(card, link).then((b) => { setBlob(b); u = URL.createObjectURL(b); setUrl(u); }).catch((e: Error) => setErr(e.message));
+    drawCard(card, address).then((b) => { setBlob(b); u = URL.createObjectURL(b); setUrl(u); }).catch((e: Error) => setErr(e.message));
     return () => { if (u) URL.revokeObjectURL(u); };
-  }, [card, link]);
+  }, [card, address]);
 
   const message = `${card.text}\n${link}`;
   const file = blob ? new File([blob], `مسابقة-${card.id}.png`, { type: 'image/png' }) : null;

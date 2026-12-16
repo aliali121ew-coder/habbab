@@ -1087,3 +1087,12 @@ dialog.hd-reg-dlg::backdrop { background: rgb(10 14 30 / 50%); backdrop-filter: 
   .hd-mv-meta { display: none; }
   .hd-mv-head > div { align-self: center; }
 }
+
+/* «سجل المندوبين» (light mode): the column titles take the card's sky wash instead of plain grey. */
+:root:not([data-theme="dark"]) .stage .hd-reg .hd-reg-box { border-color: color-mix(in srgb, #38bdf8 20%, var(--fp-border)); }
+:root:not([data-theme="dark"]) .stage .hd-reg .hd-reg-table th {
+  background: color-mix(in srgb, #38bdf8 10%, var(--fp-card));
+  color: color-mix(in srgb, #0369a1 75%, var(--fp-ink-3));
+  border-bottom: 1px solid color-mix(in srgb, #38bdf8 22%, transparent);
+}
+:root:not([data-theme="dark"]) .stage .hd-reg .hd-reg-table td { border-top-color: color-mix(in srgb, #38bdf8 12%, var(--fp-border)); }

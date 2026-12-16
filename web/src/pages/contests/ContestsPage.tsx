@@ -1,6 +1,6 @@
 import { forwardRef, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import {
-  ArrowRight, Award, ChevronDown, Banknote, BookOpen, Clock, Plane, Smartphone, CalendarDays, Camera, Info, Check, ChevronLeft, Crown, Gift, HandHeart, HeartHandshake, IdCard, Landmark, Lightbulb, Medal, Plus, Share2, Sparkles, Star, Trash2, Trophy, Users, X,
+  ArrowRight, Award, ChevronDown, Banknote, BookOpen, Clock, Plane, Smartphone, CalendarDays, Camera, Info, Check, ChevronLeft, ChevronRight, Crown, Gift, HandHeart, HeartHandshake, IdCard, Landmark, Lightbulb, Medal, Plus, Share2, Sparkles, Star, Trash2, Trophy, Users, X,
   type LucideProps,
 } from 'lucide-react';
 import { api, type Me } from '../../api';
@@ -81,6 +81,8 @@ const prizeLabel = (k: { prizeKind?: PrizeKind | null }) => PRIZES.find((p) => p
 // of day written the Iraqi way («8:30 م»).
 const opensAt = (k: Pick<Contest, 'startsOn' | 'startTime'>) => new Date(`${k.startsOn}T${k.startTime || '00:00'}:00+03:00`).getTime();
 const closesAt = (k: Pick<Contest, 'endsOn' | 'endTime'>) => new Date(`${k.endsOn}T${k.endTime || '23:59'}:59+03:00`).getTime();
+// An ended contest stays on the top slides, marked «انتهت», for a day; after that it lives in «الجوائز المكتملة».
+const justEnded = (k: Contest, now = Date.now()) => k.status === 'ended' && now - closesAt(k) < 86_400_000;
 // Dates are written day-month-year: 1-1-2026.
 const dmy = (d: string) => `${Number(d.slice(8))}-${Number(d.slice(5, 7))}-${d.slice(0, 4)}`;
 const hm = (t?: string) => {
@@ -288,7 +290,8 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
 // On the phone the header is a moving slide show: one slide announcing each open contest (live or
 // coming), sliding by itself every few seconds and by a swipe. With none open, one still card.
 function HeroSlides({ contests, onOpen, foundation }: { contests: Contest[]; onOpen: (k: Contest) => void; foundation: string }) {
-  const open = contests.filter((k) => k.status !== 'ended').sort((a, b) => (a.status === b.status ? 0 : a.status === 'live' ? -1 : 1));
+  const rank: Record<Status, number> = { live: 0, soon: 1, ended: 2 };
+  const open = contests.filter((k) => k.status !== 'ended' || justEnded(k)).sort((a, b) => rank[a.status] - rank[b.status]);
   const [at, setAt] = useState(0);
   const [paused, setPaused] = useState(false);
   const touch = useRef<number | null>(null);
@@ -327,12 +330,15 @@ function HeroSlides({ contests, onOpen, foundation }: { contests: Contest[]; onO
           const c = CAT[k.category];
           const read = k.parts.filter((p) => p.done).length;
           return (
-            <article key={k.id} className="cn-slide" style={v({ '--c': c.color })} aria-hidden={i !== at} aria-label={`${i + 1} من ${count}`}>
-              <span className="cn-orb o1" aria-hidden /><span className="cn-orb o2" aria-hidden />
+            <article key={k.id} className={`cn-slide is-tap${k.image ? ' has-pic' : ''}`} style={v({ '--c': c.color })} aria-hidden={i !== at} aria-label={`${k.title} — ${i + 1} من ${count}`}
+              role="button" tabIndex={i === at ? 0 : -1} onClick={() => onOpen(k)}
+              onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onOpen(k); } }}>
+              {k.image ? <span className="cn-slide-pic" aria-hidden><img className="main" src={k.image} alt="" loading="lazy" decoding="async" /></span>
+                : <><span className="cn-orb o1" aria-hidden /><span className="cn-orb o2" aria-hidden /></>}
               <div className="top">
                 <span className="ic"><c.Icon size={20} aria-hidden /></span>
                 <span className="cat">{c.label}</span>
-                <span className={`cn-st ${k.status}`}>{k.status === 'live' ? 'متاحة الآن' : 'قريباً'}</span>
+                <span className={`cn-st ${k.status}`}>{ST_LABEL[k.status]}</span>
               </div>
               <b className="t">{k.title}</b>
               <small className="s">{k.subtitle || c.hint}</small>
@@ -342,21 +348,26 @@ function HeroSlides({ contests, onOpen, foundation }: { contests: Contest[]; onO
                   <span>{k.kind === 'juz' ? `${read} من 30 جزءاً` : `${n(k.people)} مشارك · ${n(k.points)} نقطة`}</span>
                 </div>
               )}
-              <span className="art" aria-hidden><span className="cn-tr r1" /><span className="cn-tr r2" /><span className="cn-slide-cup big"><c.Icon /></span></span>
+              {!k.image && <span className="art" aria-hidden><span className="cn-tr r1" /><span className="cn-tr r2" /><span className="cn-slide-cup big"><c.Icon /></span></span>}
+              {k.image && <b className="ft-name">{k.title}</b>}
               <div className="ft">
-                {k.prize && <span className="prize"><Gift size={14} aria-hidden />{money(k.prize)}</span>}
-                <button type="button" className="cn-btn g sm" tabIndex={i === at ? 0 : -1} onClick={() => shareContest(k, foundation)} aria-label={`نشر ${k.title}`}><Share2 size={15} aria-hidden />نشر</button>
-                <button type="button" className="cn-btn w sm" tabIndex={i === at ? 0 : -1} onClick={() => onOpen(k)}>
-                  {k.status === 'soon' ? 'التفاصيل' : k.kind === 'juz' ? 'احجز جزءاً' : 'شارك الآن'}
-                </button>
+                {k.prize && (k.image
+                  // Picture slide: only the kind of prize (هدية مالية، سفر…), not its full wording.
+                  ? (() => { const I = prizeIcon(k); return <span className="prize"><I size={14} aria-hidden />{k.prizeKind === 'money' || (!k.prizeKind && /^\d[\d,٬\s]*(د\.ع)?$/.test(k.prize.trim())) ? 'هدية مالية' : prizeLabel(k) ?? 'هدية'}</span>; })()
+                  : <span className="prize"><Gift size={14} aria-hidden />{money(k.prize)}</span>)}
+                {k.image && <span className={`cn-st ${k.status} ft-st`}>{ST_LABEL[k.status]}</span>}
+                {k.status !== 'ended' && <button type="button" className="cn-btn g sm" tabIndex={i === at ? 0 : -1} onClick={(e) => { e.stopPropagation(); shareContest(k, foundation); }} aria-label={`نشر ${k.title}`}><Share2 size={15} aria-hidden />نشر</button>}
               </div>
             </article>
           );
         })}
       </div>
       {count > 1 && (
-        <div className="cn-dots" role="tablist">
-          {open.map((k, i) => <button key={k.id} type="button" role="tab" aria-selected={i === at} aria-label={`الشريحة ${i + 1}`} className={i === at ? 'on' : ''} onClick={() => go(i)} />)}
+        <div className="cn-dots">
+          {/* Two arrows around the dots: in Arabic, the right one goes back and the left one goes forward. */}
+          <button type="button" className="cn-arrow" aria-label="الشريحة السابقة" onClick={() => go(at - 1)}><ChevronRight size={16} aria-hidden /></button>
+          <span className="cn-dots-in" role="tablist">{open.map((k, i) => <button key={k.id} type="button" role="tab" aria-selected={i === at} aria-label={`الشريحة ${i + 1}`} className={i === at ? 'on' : ''} onClick={() => go(i)} />)}</span>
+          <button type="button" className="cn-arrow" aria-label="الشريحة التالية" onClick={() => go(at + 1)}><ChevronLeft size={16} aria-hidden /></button>
         </div>
       )}
     </section>
@@ -683,14 +694,17 @@ export function ContestsPage({ me }: { me: Me }) {
   const prizes = contests.filter((k) => k.prize && k.status !== 'ended').sort((a, b) => (a.status === 'live' ? 0 : 1) - (b.status === 'live' ? 0 : 1) || a.endsOn.localeCompare(b.endsOn));
   const secTitle = `مسابقات ${CAT[cat].label}`;
 
+  const [del, setDel] = useState<{ k: Contest; resolve: (yes: boolean) => void } | null>(null);
   const remove = async (k: Contest) => {
-    if (!confirm(`حذف مسابقة «${k.title}»؟`)) return false;
+    // Asked in the page's own delete window (not the browser's confirm box), then deleted with its prize.
+    if (!(await new Promise<boolean>((resolve) => setDel({ k, resolve })))) return false;
     try { await api(`/contests/${k.id}`, { method: 'DELETE' }); reload(); return true; } catch (e) { alert((e as Error).message); return false; }
   };
 
   const khatma = khatmaId ? contests.find((k) => k.id === khatmaId) ?? null : null;
   const dialogs = (
     <>
+      {del && <DeleteContest k={del.k} onAnswer={(yes) => { del.resolve(yes); setDel(null); }} />}
       {adding && <NewContest onClose={() => setAdding(false)} onSaved={(c) => { setAdding(false); setCat(c.category); setTab(c.status); setCatOpen(true); reload(); confetti(); }} />}
       {people && <PeopleSheet k={people} me={me} onClose={() => setPeople(null)} onJoin={() => { const k = people; setPeople(null); if (k.kind === 'juz') setParts(k); else setEntry({ contest: k }); }} />}
       {entry && <EntryForm contest={entry.contest} juz={entry.juz} me={me} onClose={() => setEntry(null)} onSaved={() => { setEntry(null); reload(); confetti(); }} />}
@@ -698,11 +712,13 @@ export function ContestsPage({ me }: { me: Me }) {
       {part && <PartDialog {...part} onClose={() => setPart(null)} onSaved={(done) => { setPart(null); reload(); if (done) confetti(); }} />}
     </>
   );
-  const openContest = (k: Contest) => {
+  // join = also open the registration window; a tap on a top slide only takes you to the contest's page,
+  // where «تسجيل في المسابقة» is.
+  const openContest = (k: Contest, join = true) => {
     if (k.kind === 'juz') { setParts(k); return; }
     setCat(k.category); setTab(k.status); setCatOpen(true); window.scrollTo({ top: 0 });
     setTimeout(() => document.getElementById(`cn-k${k.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
-    if (k.status === 'live') setEntry({ contest: k });
+    if (join && k.status === 'live') setEntry({ contest: k });
   };
   useEffect(() => {
     if (!linked.current || !data) return;
@@ -726,7 +742,7 @@ export function ContestsPage({ me }: { me: Me }) {
 
   if (doneOpen) {
     // «الجوائز المكتملة»: contests that ended with a prize, and who won each one.
-    const won = contests.filter((k) => k.status === 'ended' && k.prize);
+    const won = contests.filter((k) => k.status === 'ended' && k.prize && !justEnded(k));
     return (
       <div className="cn">
         <header className="kh-head">
@@ -868,7 +884,7 @@ export function ContestsPage({ me }: { me: Me }) {
       <PhonePageTitle icon={<Trophy />} title="المسابقات والجوائز" />
 
       <div className="cn-top">
-      <HeroSlides contests={contests} foundation={me.foundation_name} onOpen={openContest} />
+      <HeroSlides contests={contests} foundation={me.foundation_name} onOpen={(k) => openContest(k, false)} />
       <section className="cn-hero">
         <span className="cn-orb o1" aria-hidden /><span className="cn-orb o2" aria-hidden />
         <span className="cn-side-cup" aria-hidden><Trophy /></span>
@@ -888,9 +904,14 @@ export function ContestsPage({ me }: { me: Me }) {
       </section>
       </div>
 
-      <Capsule label="صفحات المسابقات" value={page} onChange={setPage} options={[
-        { id: 'contests', label: 'المسابقات', Icon: Trophy }, { id: 'prizes', label: 'الجوائز', Icon: Gift }, { id: 'rank', label: 'الأكثر تفاعلاً', Icon: Medal },
-      ]} />
+      {/* Computer: «مسابقة جديدة» before the page switch and «الجوائز المكتملة» after it (the phone keeps them in the season card). */}
+      <div className="cn-capbar">
+        {isAdmin && <button type="button" className="cn-btn p cn-capbar-b" onClick={() => setAdding(true)}><Plus size={17} aria-hidden />مسابقة جديدة</button>}
+        <Capsule label="صفحات المسابقات" value={page} onChange={setPage} options={[
+          { id: 'contests', label: 'المسابقات', Icon: Trophy }, { id: 'prizes', label: 'الجوائز', Icon: Gift }, { id: 'rank', label: 'الأكثر تفاعلاً', Icon: Medal },
+        ]} />
+        <button type="button" className="cn-btn ghost cn-capbar-b" onClick={() => { setDoneOpen(true); window.scrollTo({ top: 0 }); }}><Gift size={17} aria-hidden />الجوائز المكتملة</button>
+      </div>
 
       {error && <p className="cn-error" role="alert">{error}</p>}
 
@@ -1275,5 +1296,36 @@ function PartDialog({ contest, part, onClose, onSaved }: { contest: Contest; par
         </footer>
       </div>
     </Modal>
+  );
+}
+
+// The delete window: a calm, centred card that names the contest and says its prize, entries and
+// picture go with it. «حذف نهائي» deletes; «إلغاء», Escape or a tap outside keeps it.
+function DeleteContest({ k, onAnswer }: { k: Contest; onAnswer: (yes: boolean) => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { ref.current?.showModal(); }, []);
+  const c = CAT[k.category];
+  return (
+    <dialog ref={ref} className="cn-del" aria-labelledby="cn-del-t" aria-describedby="cn-del-d"
+      onCancel={(e) => { e.preventDefault(); if (!busy) onAnswer(false); }}
+      onClick={(e) => { if (e.target === ref.current && !busy) onAnswer(false); }}>
+      <span className="cn-del-ic" aria-hidden><Trash2 size={26} /></span>
+      <h3 id="cn-del-t">حذف المسابقة؟</h3>
+      <div className="cn-del-k" style={v({ '--c': c.color })}>
+        <span className="ic" aria-hidden><c.Icon size={18} /></span>
+        <span><b>{k.title}</b><small>{c.label}</small></span>
+      </div>
+      <p id="cn-del-d">ستُحذف المسابقة مع كل ما يتبعها:</p>
+      <ul className="cn-del-list">
+        {k.prize && <li><Gift size={15} aria-hidden />الجائزة: {k.prize}</li>}
+        <li><Users size={15} aria-hidden />مشاركات المتسابقين ونقاطهم</li>
+        {k.image && <li><Camera size={15} aria-hidden />صورة المسابقة</li>}
+      </ul>
+      <footer>
+        <button type="button" className="cn-btn ghost" disabled={busy} onClick={() => onAnswer(false)} autoFocus>إلغاء</button>
+        <button type="button" className="cn-btn danger" disabled={busy} onClick={() => { setBusy(true); onAnswer(true); }}><Trash2 size={16} aria-hidden />حذف نهائي</button>
+      </footer>
+    </dialog>
   );
 }

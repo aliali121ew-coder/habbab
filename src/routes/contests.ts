@@ -159,13 +159,20 @@ contests.put('/:id', requireRole('admin'), async (c) => {
   return c.json({ ok: true });
 });
 
+// Deleting a contest takes its prize with it: the prize and its picture are cleared and the picture
+// file removed, and its entries are deleted too, so nothing of it is left on the prizes page or boards.
 contests.delete('/:id', requireRole('admin'), async (c) => {
   const id = idParam(c.req.param('id'));
+  const row = await first<{ image_key: string | null }>(c, 'SELECT image_key FROM contests WHERE id = ? AND foundation_id = ? AND deleted_at IS NULL', id, fid(c));
+  if (!row) fail(404, 'المسابقة غير موجودة');
   const [res] = await batch(c, [
-    stmt(c, `UPDATE contests SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ? AND foundation_id = ? AND deleted_at IS NULL`, id, fid(c)),
+    stmt(c, `UPDATE contests SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), prize = NULL, prize_kind = NULL, image_key = NULL
+      WHERE id = ? AND foundation_id = ? AND deleted_at IS NULL`, id, fid(c)),
+    stmt(c, `UPDATE contest_entries SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE contest_id = ? AND foundation_id = ? AND deleted_at IS NULL`, id, fid(c)),
     auditStmt(c, 'delete', 'contest', id),
   ]);
   if (!res.meta.changes) fail(404, 'المسابقة غير موجودة');
+  if (row.image_key) await c.env.FILES.delete(row.image_key).catch(() => undefined);
   return c.json({ ok: true });
 });
 

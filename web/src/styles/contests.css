@@ -1073,7 +1073,13 @@ dialog.cn-modal .cn-form.nc .nc-when > input { padding: 0 4px; font-size: 12px; 
   color: var(--ink-3); border-bottom: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ck .ck-tile small svg { flex: none; color: var(--ink-3); margin: 0; }
 .ck .ck-tile b, .ck .ck-tile.prize b, .ck .ck-tile.time.soon b, .ck .ck-tile.time.hot b { order: 1; padding: 6px 4px 7px; color: var(--ink); font-size: clamp(13px, 3.9vw, 15.5px); line-height: 1.2; }
-:root[data-theme="dark"] .ck .ck-tile, :root[data-theme="dark"] :root[data-theme="dark"] .ck .ck-tile b, :root[data-theme="dark"] :root[data-theme="dark"] .ck .ck-tile small, :root[data-theme="dark"] .ck .ck-tile small svg, :root[data-theme="dark"] :root[data-theme="dark"] .ck .ck-tile small { border-color: #e6e8f0; }
+/* Night: dark tiles with light figures (the white tile left the light night ink unreadable). */
+:root[data-theme="dark"] .ck .ck-tile, :root[data-theme="dark"] .ck .ck-tile.prize, :root[data-theme="dark"] .ck .ck-tile.time,
+:root[data-theme="dark"] .ck .ck-tile.time.soon, :root[data-theme="dark"] .ck .ck-tile.time.hot { background: rgb(255 255 255 / 5%); border-color: rgb(255 255 255 / 12%); }
+:root[data-theme="dark"] .ck .ck-tile small { color: #a3acc2; border-bottom-color: rgb(255 255 255 / 10%); }
+:root[data-theme="dark"] .ck .ck-tile small svg { color: #a3acc2; }
+:root[data-theme="dark"] .ck .ck-tile b { color: #f1f4fb; }
+:root[data-theme="dark"] .ck .ck-tile.prize b, :root[data-theme="dark"] .ck .ck-tile.prize small svg { color: #fbbf24; }
 
 /* small centred registration card: category band on top, who is recorded, two facts, confirm / cancel */
 dialog.cn-quick { margin: auto; width: min(320px, calc(100vw - 36px)); padding: 0; border: 0; border-radius: 24px; overflow: hidden; color: var(--ink);
@@ -1183,3 +1189,416 @@ dialog.cn-sharesheet .ln span { background: color-mix(in srgb, currentColor 12%,
 :root[data-theme="dark"] dialog.cn-sharesheet { background: #1e2036; color: #f1f2f8; }
 dialog.cn-sharesheet .pic { aspect-ratio: auto; min-height: 280px; }
 dialog.cn-sharesheet .pic img { height: auto; object-fit: contain; }
+
+/* The whole slide opens its contest (no separate «احجز جزءاً / شارك الآن» button). */
+.cn-slide.is-tap { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.cn-slide.is-tap:active { transform: scale(.99); }
+.cn-slide.is-tap:focus-visible { outline: 3px solid rgb(255 255 255 / 80%); outline-offset: -3px; }
+
+/* The contest delete window: centred, calm, names what goes with the contest. */
+dialog.cn-del {
+  height: fit-content; max-height: calc(100dvh - 32px); overflow: auto; margin: auto; inset: 0; position: fixed;
+  width: min(380px, calc(100vw - 32px)); padding: 24px 20px 18px; border: 0; border-radius: 26px; text-align: center;
+  background: #fff; color: #151b2c; box-shadow: 0 40px 80px -30px rgb(40 20 60 / 55%);
+  animation: cn-del-in .22s cubic-bezier(.2, .9, .3, 1.15);
+}
+@keyframes cn-del-in { from { opacity: 0; transform: translateY(10px) scale(.96); } }
+dialog.cn-del::backdrop { background: rgb(20 16 40 / 50%); backdrop-filter: blur(4px); }
+.cn-del-ic {
+  display: grid; place-items: center; width: 64px; height: 64px; margin: 0 auto 10px; border-radius: 50%;
+  color: #e11d48; background: rgb(244 63 94 / 10%); box-shadow: 0 0 0 8px rgb(244 63 94 / 6%);
+}
+dialog.cn-del h3 { margin: 0 0 12px; font-size: 18px; font-weight: 800; }
+.cn-del-k {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px; text-align: start;
+  background: color-mix(in srgb, var(--c) 8%, #fff); border: 1px solid color-mix(in srgb, var(--c) 22%, transparent);
+}
+.cn-del-k .ic { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; color: #fff; background: var(--c); }
+.cn-del-k b { display: block; font-size: 14.5px; font-weight: 800; }
+.cn-del-k small { font-size: 12px; color: #6b7280; }
+dialog.cn-del p { margin: 14px 0 8px; font-size: 13px; color: #4b5563; text-align: start; }
+.cn-del-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; text-align: start; }
+.cn-del-list li {
+  display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; font-size: 13px; font-weight: 600;
+  color: #9f1239; background: rgb(244 63 94 / 6%);
+}
+dialog.cn-del footer { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+dialog.cn-del footer .cn-btn { justify-content: center; min-height: 46px; }
+.cn-btn.danger { color: #fff; background: linear-gradient(135deg, #f43f5e, #e11d48); border: 0; box-shadow: 0 10px 22px -12px rgb(225 29 72 / 70%); }
+.cn-btn.danger:disabled { opacity: .6; }
+@media (prefers-reduced-motion: reduce) { dialog.cn-del { animation: none; } }
+:root[data-theme="dark"] dialog.cn-del { background: #141a2e; color: #e8ecf6; }
+:root[data-theme="dark"] .cn-del-k { background: rgb(255 255 255 / 5%); }
+:root[data-theme="dark"] .cn-del-k small, :root[data-theme="dark"] dialog.cn-del p { color: #a3acc2; }
+:root[data-theme="dark"] .cn-del-list li { color: #fda4af; background: rgb(244 63 94 / 12%); }
+
+/* The slide shows the contest's picture (the one on its prize card) behind its text, darkened at the
+   text side so the white words stay readable. */
+.cn-slide > .cn-slide-pic { position: absolute; inset: 0; z-index: 0; }
+.cn-slide-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cn-slide-pic::after {
+  content: ""; position: absolute; inset: 0;
+  background:
+    linear-gradient(to left, rgb(24 14 60 / 82%) 0%, rgb(24 14 60 / 55%) 55%, rgb(24 14 60 / 25%) 100%),
+    linear-gradient(to top, rgb(24 14 60 / 70%), transparent 45%);
+}
+dialog.cn-del[open] { display: block; }
+dialog.cn-del .cn-del-k, dialog.cn-del .cn-del-list, dialog.cn-del footer { width: 100%; box-sizing: border-box; justify-items: stretch; }
+dialog.cn-del footer .cn-btn { width: 100%; }
+
+/* Phone: a slide with a picture looks like the reference card — the picture across the top melting
+   into a plain card, the chips on the picture, the dark title and words below it, a dark prize pill
+   and a light «نشر». Slides without a picture keep their colours. */
+@media all { /* phone and computer alike (the computer follows the phone layout) */
+  .cn-slide.has-pic { min-height: 300px; color: #14161c; background: #fff; }
+  .cn-slide.has-pic > .cn-slide-pic { inset: 0 0 auto; height: 58%; }
+  .cn-slide.has-pic .cn-slide-pic img {
+    -webkit-mask-image: linear-gradient(to bottom, #000 45%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 45%, transparent 100%);
+  }
+  .cn-slide.has-pic .cn-slide-pic::after { background: linear-gradient(to bottom, rgb(0 0 0 / 28%), transparent 40%); }
+  .cn-slide.has-pic .top .ic { background: rgb(20 20 28 / 45%); color: #fff; backdrop-filter: blur(8px); border: 1px solid rgb(255 255 255 / 18%); }
+  .cn-slide.has-pic .top .cat {
+    color: #fff; font-size: 11.5px; padding: 4px 10px; border-radius: 8px;
+    background: rgb(20 20 28 / 45%); backdrop-filter: blur(8px); border: 1px solid rgb(255 255 255 / 18%);
+  }
+  .cn-slide.has-pic .t { margin-top: auto; font-size: 23px; font-weight: 700; letter-spacing: -.2px; }
+  .cn-slide.has-pic .s { color: #6b7280; opacity: 1; }
+  .cn-slide.has-pic .meter .bar { background: #eceef3; }
+  .cn-slide.has-pic .meter .bar i { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 70%, #14161c), var(--c)); }
+  .cn-slide.has-pic .meter span { color: #4b5563; opacity: 1; }
+  .cn-slide.has-pic .ft { margin-top: 4px; }
+  .cn-slide.has-pic .prize { color: #fff; background: #17181d; padding: 9px 14px; border-radius: 12px; font-size: 12.5px; }
+  .cn-slide.has-pic .prize svg { color: #ffd166; }
+  .cn-slide.has-pic .ft .cn-btn.g { color: #14161c; background: #fff; border: 1px solid #e3e5ea; box-shadow: 0 2px 6px -3px rgb(0 0 0 / 15%); }
+  .cn-slides:has(.cn-slide.has-pic[aria-hidden="false"]) .cn-dots button { background: rgb(20 22 28 / 18%); }
+  .cn-slides:has(.cn-slide.has-pic[aria-hidden="false"]) .cn-dots button.on { background: #14161c; }
+
+  :root[data-theme="dark"] .cn-slide.has-pic { color: #eef1f8; background: #151a2b; }
+  :root[data-theme="dark"] .cn-slide.has-pic .s, :root[data-theme="dark"] .cn-slide.has-pic .meter span { color: #a3acc2; }
+  :root[data-theme="dark"] .cn-slide.has-pic .meter .bar { background: rgb(255 255 255 / 10%); }
+  :root[data-theme="dark"] .cn-slide.has-pic .prize { color: #14161c; background: #f3f4f7; }
+  :root[data-theme="dark"] .cn-slide.has-pic .prize svg { color: #c98a00; }
+  :root[data-theme="dark"] .cn-slide.has-pic .ft .cn-btn.g { color: #eef1f8; background: rgb(255 255 255 / 6%); border-color: rgb(255 255 255 / 14%); }
+  :root[data-theme="dark"] .cn-slides:has(.cn-slide.has-pic[aria-hidden="false"]) .cn-dots button { background: rgb(255 255 255 / 25%); }
+  :root[data-theme="dark"] .cn-slides:has(.cn-slide.has-pic[aria-hidden="false"]) .cn-dots button.on { background: #fff; }
+}
+
+/* The status chip that sits in the bottom strip of a picture slide (phone only). */
+.cn-slide .ft-st { display: none; }
+/* Phone, picture slide: the picture stays clean (no chips, title or bar on it) and a short strip under
+   it holds only the prize, whether it is open, and «نشر». The title is still read out (aria-label). */
+@media all { /* phone and computer alike (the computer follows the phone layout) */
+  .cn-slide.has-pic { min-height: 0; height: 262px; padding: 0 14px 30px; gap: 0; }
+  .cn-slide.has-pic > .cn-slide-pic { inset: 0 0 auto; height: calc(100% - 82px); }
+  .cn-slide.has-pic .cn-slide-pic img { -webkit-mask-image: none; mask-image: none; }
+  .cn-slide.has-pic .cn-slide-pic::after { display: none; }
+  .cn-slide.has-pic .top, .cn-slide.has-pic .t, .cn-slide.has-pic .s,
+  .cn-slide.has-pic .meter, .cn-slide.has-pic .cn-cd { display: none; }
+  .cn-slide.has-pic .ft { margin-top: auto; padding-top: 0; height: 44px; gap: 8px; }
+  .cn-slide.has-pic .ft-st { display: inline-flex; }
+  .cn-slide.has-pic .ft .cn-btn.g { margin-inline-start: auto; }
+}
+
+/* Picture slide: the contest's name over the strip (phone only). */
+.cn-slide .ft-name { display: none; }
+@media all { /* phone and computer alike (the computer follows the phone layout) */
+  .cn-slide.has-pic { height: 296px; }
+  .cn-slide.has-pic > .cn-slide-pic { height: calc(100% - 116px); }
+  .cn-slide.has-pic .ft-name {
+    display: block; margin-top: auto; font-size: 15.5px; font-weight: 800; line-height: 1.35; color: inherit;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .cn-slide.has-pic .ft { margin-top: 6px; }
+  .cn-slide.has-pic .ft-st.ended { color: #6b7280; background: #eef0f4; }
+  :root[data-theme="dark"] .cn-slide.has-pic .ft-st.ended { color: #a3acc2; background: rgb(255 255 255 / 8%); }
+}
+
+/* Picture slide: the picture melts softly into the white strip (like the category cards' heads). */
+@media all { /* phone and computer alike (the computer follows the phone layout) */
+  .cn-slide.has-pic > .cn-slide-pic { height: calc(100% - 96px); }
+  .cn-slide.has-pic .cn-slide-pic img {
+    -webkit-mask-image: linear-gradient(to bottom, #000 58%, rgb(0 0 0 / 55%) 80%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 58%, rgb(0 0 0 / 55%) 80%, transparent 100%);
+  }
+}
+
+/* The ambient copy of the picture is only used by the phone picture slide. */
+.cn-slide-pic img.amb { display: none; }
+/* Phone, picture slide — a finished blend: a blurred, softened copy of the picture tints the whole
+   card in its own colours, the sharp picture fades into it along an eased curve (no grey band), and
+   a soft frosted veil under the fade keeps the name and chips crisp. */
+@media all { /* phone and computer alike (the computer follows the phone layout) */
+  .cn-slide.has-pic > .cn-slide-pic { inset: 0; height: auto; overflow: hidden; border-radius: inherit; }
+  .cn-slide.has-pic .cn-slide-pic img.amb {
+    display: block; position: absolute; inset: -30px; width: calc(100% + 60px); height: calc(100% + 60px);
+    object-fit: cover; filter: blur(28px) saturate(1.35); opacity: .55; transform: scaleY(-1);
+  }
+  .cn-slide.has-pic .cn-slide-pic img.main {
+    position: absolute; inset: 0 0 auto; height: calc(100% - 92px);
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 52%, rgb(0 0 0 / 94%) 60%, rgb(0 0 0 / 80%) 67%, rgb(0 0 0 / 60%) 74%, rgb(0 0 0 / 38%) 81%, rgb(0 0 0 / 18%) 88%, rgb(0 0 0 / 6%) 94%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 52%, rgb(0 0 0 / 94%) 60%, rgb(0 0 0 / 80%) 67%, rgb(0 0 0 / 60%) 74%, rgb(0 0 0 / 38%) 81%, rgb(0 0 0 / 18%) 88%, rgb(0 0 0 / 6%) 94%, transparent 100%);
+  }
+  .cn-slide.has-pic .cn-slide-pic::after {
+    display: block; z-index: 1;
+    background: linear-gradient(to bottom, transparent 0%, transparent 46%, rgb(255 255 255 / 18%) 58%, rgb(255 255 255 / 52%) 68%, rgb(255 255 255 / 76%) 78%, rgb(255 255 255 / 86%) 100%);
+  }
+  .cn-slide.has-pic .cn-slide-pic img.main { z-index: 2; }
+  .cn-slide.has-pic { box-shadow: 0 18px 40px -22px rgb(20 24 40 / 45%), 0 0 0 1px rgb(20 24 40 / 6%); }
+  .cn-slide.has-pic .ft-name { text-shadow: 0 1px 0 rgb(255 255 255 / 60%); }
+  .cn-slide.has-pic .ft-st { background: rgb(255 255 255 / 70%); backdrop-filter: blur(6px); box-shadow: 0 0 0 1px rgb(20 24 40 / 6%); }
+  .cn-slide.has-pic .ft .cn-btn.g { background: rgb(255 255 255 / 75%); backdrop-filter: blur(6px); }
+
+  :root[data-theme="dark"] .cn-slide.has-pic .cn-slide-pic::after {
+    background: linear-gradient(to bottom, transparent 0%, transparent 46%, rgb(21 26 43 / 22%) 58%, rgb(21 26 43 / 58%) 68%, rgb(21 26 43 / 80%) 78%, rgb(21 26 43 / 90%) 100%);
+  }
+  :root[data-theme="dark"] .cn-slide.has-pic .ft-name { text-shadow: none; }
+  :root[data-theme="dark"] .cn-slide.has-pic .ft-st { background: rgb(255 255 255 / 8%); }
+  :root[data-theme="dark"] .cn-slide.has-pic .ft .cn-btn.g { background: rgb(255 255 255 / 8%); }
+}
+
+/* Phone, picture slide (final): the picture stays whole and sharp; the card's white rises up over its
+   lower part in a soft eased gradient and becomes the strip with the name, prize and status. */
+@media all { /* phone and computer alike (the computer follows the phone layout) */
+  .cn-slide.has-pic { background: #fff; }
+  .cn-slide.has-pic .cn-slide-pic img.main {
+    height: calc(100% - 40px); -webkit-mask-image: none; mask-image: none;
+  }
+  .cn-slide.has-pic .cn-slide-pic::after {
+    background: linear-gradient(to top,
+      #fff 0%, #fff 30%, rgb(255 255 255 / 92%) 37%, rgb(255 255 255 / 78%) 44%, rgb(255 255 255 / 58%) 51%,
+      rgb(255 255 255 / 36%) 58%, rgb(255 255 255 / 18%) 65%, rgb(255 255 255 / 6%) 72%, transparent 80%);
+  }
+  .cn-slide.has-pic .cn-slide-pic::after { z-index: 3; }
+  .cn-slide.has-pic .ft-st { background: rgb(23 148 107 / 10%); backdrop-filter: none; box-shadow: none; }
+  .cn-slide.has-pic .ft-st.ended { background: #eef0f4; }
+  .cn-slide.has-pic .ft .cn-btn.g { background: #fff; backdrop-filter: none; }
+  .cn-slide.has-pic .ft-name { text-shadow: none; }
+
+  :root[data-theme="dark"] .cn-slide.has-pic { background: #151a2b; }
+  :root[data-theme="dark"] .cn-slide.has-pic .cn-slide-pic::after {
+    background: linear-gradient(to top,
+      #151a2b 0%, #151a2b 30%, rgb(21 26 43 / 92%) 37%, rgb(21 26 43 / 78%) 44%, rgb(21 26 43 / 58%) 51%,
+      rgb(21 26 43 / 36%) 58%, rgb(21 26 43 / 18%) 65%, rgb(21 26 43 / 6%) 72%, transparent 80%);
+  }
+  :root[data-theme="dark"] .cn-slide.has-pic .ft-st { background: rgb(255 255 255 / 8%); }
+  :root[data-theme="dark"] .cn-slide.has-pic .ft .cn-btn.g { background: rgb(255 255 255 / 6%); }
+}
+
+/* Computer: the slides box is stretched to the side panel's height; the cards fill all of it, so no
+   empty band shows under the picture. */
+@media (min-width: 768px) {
+  .cn-slides { display: flex; flex-direction: column; }
+  .cn-slides > .cn-track { flex: 1 1 auto; }
+}
+
+/* Computer: the top slides are laid out like the phone — no big icon art on the side, the words
+   across the card's width; a picture slide fills the stretched box (picture on top, white strip with
+   the name, prize kind, status and «نشر» below it). */
+@media (min-width: 768px) {
+  .cn-slide .art { display: none; }
+  .cn-slide :is(.meter, .s, .t, .cn-cd) { max-width: none; }
+  .cn-slide.has-pic { height: auto; padding: 0 28px 40px; }
+  .cn-slide.has-pic .cn-slide-pic img.main { height: calc(100% - 50px); }
+  .cn-slide.has-pic .ft-name { font-size: 20px; }
+}
+
+/* Computer: the contests page uses the full width of the screen, and «روّاد العطاء» spreads its
+   tracks across it in columns instead of one narrow column. */
+@media (min-width: 768px) {
+  .stage .cn { max-width: none; }
+  .stage .tr, .stage .tr-box { max-width: none; width: 100%; }
+  .stage .tr-tracks { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+}
+
+/* Arrows either side of the slide dots. */
+.cn-dots { align-items: center; }
+.cn-dots-in { display: flex; align-items: center; gap: 6px; }
+.cn-dots .cn-arrow {
+  width: 26px; height: 26px; padding: 0; display: grid; place-items: center; border-radius: 50%; cursor: pointer;
+  color: #fff; background: rgb(255 255 255 / 18%); border: 1px solid rgb(255 255 255 / 28%); backdrop-filter: blur(6px);
+  transition: background .2s, transform .2s; margin-inline: 4px;
+}
+.cn-dots .cn-arrow:hover { background: rgb(255 255 255 / 30%); }
+.cn-dots .cn-arrow:active { transform: scale(.92); }
+.cn-slides:has(.cn-slide.has-pic[aria-hidden="false"]) .cn-dots .cn-arrow { color: #14161c; background: #fff; border-color: #e3e5ea; box-shadow: 0 2px 6px -3px rgb(0 0 0 / 18%); }
+:root[data-theme="dark"] .cn-slides:has(.cn-slide.has-pic[aria-hidden="false"]) .cn-dots .cn-arrow { color: #eef1f8; background: rgb(255 255 255 / 8%); border-color: rgb(255 255 255 / 14%); }
+.cn-slides:has(.cn-slide.has-pic[aria-hidden="false"]) .cn-dots-in button { background: rgb(20 22 28 / 18%); }
+.cn-slides:has(.cn-slide.has-pic[aria-hidden="false"]) .cn-dots-in button.on { background: #14161c; }
+
+/* Phone: no arrows beside the dots (swiping changes the slide). */
+@media (max-width: 767.98px) { .cn-dots .cn-arrow { display: none; } }
+
+/* Large computer: the contest slides take the full width at the top, and the purple season card sits
+   beside the open tab's content (the sections, the prizes or «روّاد العطاء»), on the left. */
+@media (min-width: 1181px) {
+  .cn:has(> .cn-top) { grid-template-columns: minmax(0, 1fr) 360px; column-gap: 18px; }
+  .cn:has(> .cn-top) > * { grid-column: 1 / -1; }
+  .cn:has(> .cn-top) > .cn-top { display: contents; }
+  .cn-top > .cn-slides { grid-column: 1 / -1; grid-row: 1; }
+  .cn:has(> .cn-top) > .cn-capbar { grid-row: 2; }
+  .cn-top > .cn-hero { grid-column: 2; grid-row: 3; align-self: start; }
+  .cn:has(> .cn-top) > :is(.cn-cats, .cn-page) { grid-column: 1; grid-row: 3; }
+  .cn:has(> .cn-top) > .cn-cats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* Large computer — a tidier frame. Row 1: the contest slides across the full width. Rows 2–3: on the
+   right the tabs and, under them, the open tab's content; on the left the purple season card, which
+   starts level with the tabs and ends level with the content, so both columns share one top and one
+   bottom edge. The picture slide shows the whole picture with a white rise only along its foot, where
+   the name, prize kind, status and «نشر» sit on one line. */
+@media (min-width: 1181px) {
+  .cn:has(> .cn-top) { grid-template-columns: minmax(0, 1fr) 340px; column-gap: 20px; row-gap: 16px; align-items: start; }
+  .cn:has(> .cn-top) > .cn-capbar { grid-column: 1; grid-row: 2; margin: 0 auto; }
+  .cn-top > .cn-hero { grid-column: 2; grid-row: 2 / span 2; align-self: stretch; margin: 0; }
+  .cn:has(> .cn-top) > :is(.cn-cats, .cn-page) { grid-column: 1; grid-row: 3; margin: 0; align-self: stretch; }
+  .cn:has(> .cn-top) > .cn-cats { grid-auto-rows: 1fr; gap: 14px; }
+
+  .cn-slides, .cn-slide { min-height: 330px; }
+  .cn-slide.has-pic { padding: 0 32px 46px; }
+  .cn-slide.has-pic .cn-slide-pic img.main { height: 100%; object-position: center 35%; }
+  .cn-slide.has-pic .cn-slide-pic::after {
+    background: linear-gradient(to top, #fff 0%, #fff 14%, rgb(255 255 255 / 88%) 24%, rgb(255 255 255 / 60%) 34%,
+      rgb(255 255 255 / 30%) 44%, rgb(255 255 255 / 8%) 54%, transparent 62%);
+  }
+  :root[data-theme="dark"] .cn-slide.has-pic .cn-slide-pic::after {
+    background: linear-gradient(to top, #151a2b 0%, #151a2b 14%, rgb(21 26 43 / 88%) 24%, rgb(21 26 43 / 60%) 34%,
+      rgb(21 26 43 / 30%) 44%, rgb(21 26 43 / 8%) 54%, transparent 62%);
+  }
+  .cn-slide.has-pic .ft-name { font-size: 24px; margin-bottom: 2px; }
+  .cn-slide.has-pic .ft { height: 42px; }
+}
+/* The season card keeps its own height (never stretched along a long prizes list) and stays in view
+   beside the content while the page scrolls. */
+@media (min-width: 1181px) {
+  .cn-top > .cn-hero { align-self: start; position: sticky; top: 84px; }
+}
+
+/* The page switch row: on the phone only the switch shows; on the computer «مسابقة جديدة» sits before
+   it and «الجوائز المكتملة» after it, and the season card drops its own copies of the two buttons. */
+.cn-capbar { display: contents; }
+.cn-capbar-b { display: none; }
+@media (min-width: 768px) {
+  .cn-capbar { display: flex; align-items: center; justify-content: center; gap: 14px; min-width: 0; }
+  .cn-capbar > .cn-cap { flex: 0 1 560px; margin: 0; }
+  .cn-capbar-b { display: inline-flex; flex: none; min-height: 46px; padding-inline: 18px; border-radius: 999px; white-space: nowrap; }
+  .cn-capbar-b.ghost { background: var(--cn-card, #fff); color: var(--cn-acc, #6d4ee6); border: 1px solid color-mix(in srgb, var(--cn-acc, #6d4ee6) 25%, transparent); box-shadow: 0 8px 18px -14px rgb(58 31 158 / 45%); }
+  .cn-top .cn-hero-btns { display: none; }
+}
+@media (min-width: 768px) { .cn-capbar > .cn-cap { flex: 1 1 520px; width: auto; max-width: 560px; } }
+
+/* Computer: no season card — the slides, the page switch row and the tab's content use the full width.
+   (The phone keeps the card with its two buttons.) */
+@media (min-width: 768px) {
+  .cn-top > .cn-hero { display: none; }
+  .cn-top { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 1181px) {
+  .cn:has(> .cn-top) { grid-template-columns: minmax(0, 1fr); }
+  .cn:has(> .cn-top) > :is(.cn-capbar, .cn-cats, .cn-page) { grid-column: 1 / -1; }
+  .cn:has(> .cn-top) > .cn-cats { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+@media (min-width: 1181px) { .cn:has(> .cn-top) > .cn-capbar { margin: 0; width: 100%; } }
+/* Computer: the six section cards in two rows of three. */
+@media (min-width: 1181px) { .cn:has(> .cn-top) > .cn-cats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* Computer, wide section cards: one tidy row — the icon in its own column at the start, the name with
+   its hint beside it, and the count pinned at the end, all centred on the card's height. */
+@media (min-width: 1181px) {
+  .cn:has(> .cn-top) > .cn-cats .cn-cat {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto;
+    column-gap: 16px; row-gap: 4px; align-items: center; align-content: center; padding: 22px 24px; min-height: 112px;
+  }
+  .cn:has(> .cn-top) > .cn-cats .cn-cat .ic { grid-column: 1; grid-row: 1 / span 2; width: 58px; height: 58px; border-radius: 18px; margin: 0; }
+  .cn:has(> .cn-top) > .cn-cats .cn-cat b { grid-column: 2; grid-row: 1; align-self: end; font-size: 17px; }
+  .cn:has(> .cn-top) > .cn-cats .cn-cat small { grid-column: 2; grid-row: 2; align-self: start; font-size: 13px; }
+  .cn:has(> .cn-top) > .cn-cats .cn-cat .cnt { position: static; grid-column: 3; grid-row: 1 / span 2; align-self: center; margin: 0; padding: 6px 12px; font-size: 12px; }
+  .cn:has(> .cn-top) > .cn-cats .cn-cat .bg { left: 34%; bottom: -22px; width: 110px; height: 110px; }
+}
+@media (min-width: 1181px) { .cn:has(> .cn-top) > .cn-cats .cn-cat { min-height: 150px; padding-block: 28px; } }
+
+/* Night: the section icons glow in their own colour (70% strength). */
+:root[data-theme="dark"] .cn-cat .ic {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent),
+    0 0 18px 2px color-mix(in srgb, var(--c) 70%, transparent),
+    0 0 42px 6px color-mix(in srgb, var(--c) 35%, transparent);
+}
+:root[data-theme="dark"] .cn-cat .ic svg { filter: drop-shadow(0 0 6px rgb(255 255 255 / 70%)); }
+
+/* Night (revised): the icon glow at 50%, and the section card itself glows softly in its colour. */
+:root[data-theme="dark"] .cn-cat .ic {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 35%, transparent),
+    0 0 16px 1px color-mix(in srgb, var(--c) 50%, transparent),
+    0 0 34px 4px color-mix(in srgb, var(--c) 22%, transparent);
+}
+:root[data-theme="dark"] .cn-cat .ic svg { filter: drop-shadow(0 0 5px rgb(255 255 255 / 50%)); }
+:root[data-theme="dark"] .cn-cat {
+  border-color: color-mix(in srgb, var(--c) 32%, transparent);
+  box-shadow: 0 0 22px -6px color-mix(in srgb, var(--c) 50%, transparent), inset 0 0 40px -18px color-mix(in srgb, var(--c) 45%, transparent);
+}
+:root[data-theme="dark"] .cn-cat:hover { box-shadow: 0 0 30px -4px color-mix(in srgb, var(--c) 60%, transparent), inset 0 0 44px -16px color-mix(in srgb, var(--c) 50%, transparent); }
+
+/* Night (revised again): a quieter icon glow, about 25%. */
+:root[data-theme="dark"] .cn-cat .ic {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 25%, transparent),
+    0 0 12px 0 color-mix(in srgb, var(--c) 28%, transparent);
+}
+:root[data-theme="dark"] .cn-cat .ic svg { filter: drop-shadow(0 0 3px rgb(255 255 255 / 25%)); }
+
+/* Night: orange washes turn muddy brown on navy, so the orange section card (العمل الإنساني) keeps the
+   same navy face as the others — its colour shows only in its icon, edge and outer glow. */
+:root[data-theme="dark"] .cn-cat[style*="e08a1e"] {
+  background: linear-gradient(165deg, color-mix(in srgb, #2a7de1 10%, #161c27), #161c27 60%);
+  box-shadow: 0 0 22px -6px color-mix(in srgb, var(--c) 40%, transparent);
+}
+:root[data-theme="dark"] .cn-cat[style*="e08a1e"]:hover { box-shadow: 0 0 30px -4px color-mix(in srgb, var(--c) 50%, transparent); }
+
+/* Night: no coloured edge on the section cards — a thin pale line like the app's other cards. */
+:root[data-theme="dark"] .cn-cat, :root[data-theme="dark"] .cn-cat:hover { border-color: rgb(255 255 255 / 8%); }
+
+/* Computer: a lighter «روّاد العطاء» band (about 60% of the old darkness) that stays vivid violet —
+   it starts at a deep violet instead of near-black, so it never turns grey. */
+@media (min-width: 768px) {
+  .cn .tr-box .tr-hero {
+    background: linear-gradient(180deg, #2f2a66 0%, #40368c 30%, color-mix(in srgb, var(--cn-acc) 85%, #40368c) 52%,
+      color-mix(in srgb, var(--cn-acc) 28%, var(--cn-card, #fff)) 72%, var(--cn-card, #fff) 92%);
+  }
+}
+
+/* Computer: the «روّاد العطاء» band rises out of the page background — its top is see-through and the
+   violet fades in, so the box has no hard top edge; the box itself drops its line and shadow. */
+@media (min-width: 768px) {
+  .cn .tr-box { background: transparent; border-color: transparent; box-shadow: none; border-radius: 0 0 26px 26px; }
+  .cn .tr-box .tr-hero {
+    background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, #40368c 55%, transparent) 22%, #40368c 42%,
+      color-mix(in srgb, var(--cn-acc) 85%, #40368c) 58%, color-mix(in srgb, var(--cn-acc) 28%, var(--cn-card, #fff)) 76%, var(--cn-card, #fff) 94%);
+  }
+  .cn .tr-box .tr-tracks { background: var(--cn-card, #fff); border-radius: 0 0 26px 26px; }
+}
+
+/* Computer: «روّاد العطاء» band in ONE violet that only changes in strength — fades in from the page,
+   peaks behind the title, and fades out into the card; no grey, navy or bright stripes. */
+@media (min-width: 768px) {
+  .cn .tr-box .tr-hero {
+    background: linear-gradient(180deg,
+      rgb(84 66 200 / 0%) 0%, rgb(84 66 200 / 45%) 18%, rgb(84 66 200 / 78%) 38%, rgb(84 66 200 / 82%) 50%,
+      rgb(84 66 200 / 45%) 66%, rgb(84 66 200 / 14%) 82%, rgb(84 66 200 / 0%) 96%);
+  }
+  .cn .tr-box { background: linear-gradient(180deg, transparent 55%, var(--cn-card, #fff) 75%); }
+}
+
+/* Computer: «روّاد العطاء» band in one flat light beige — no fade. */
+@media (min-width: 768px) {
+  .cn .tr-box .tr-hero { background: #f6eedf; }
+  .cn .tr-box .tr-hero svg.s1, .cn .tr-box .tr-hero svg.s2 { color: rgb(201 150 43 / 10%); }
+  .cn .tr-box { background: var(--cn-card, #fff); border-radius: 26px; }
+  :root[data-theme="dark"] .cn .tr-box .tr-hero { background: #2a2520; }
+}
+
+/* Computer: the beige at half strength, fading down into white; the figure tiles go white to match. */
+@media (min-width: 768px) {
+  :root:not([data-theme="dark"]) .cn .tr-box .tr-hero {
+    background: linear-gradient(180deg, color-mix(in srgb, #f6eedf 50%, #fff) 0%, #fff 100%);
+  }
+  :root:not([data-theme="dark"]) .cn .tr-box .tr-stats span { background: #fff; border: 1px solid color-mix(in srgb, #e6d3ac 55%, transparent); }
+}
