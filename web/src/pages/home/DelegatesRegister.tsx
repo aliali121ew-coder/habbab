@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { MoreHorizontal, UsersRound } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { CalendarDays, ChevronLeft, HeartCrack, History, MoreHorizontal, UserRound, UsersRound, X } from 'lucide-react';
 import { api } from '../../api';
 import { formatNumber, initialOf } from '../../format';
 import { DateRangePicker, type Range } from './DateRangePicker';
@@ -46,7 +46,55 @@ function Avatar({ url, name }: { url: string | null; name: string }) {
   return <img src={url} alt="" loading="lazy" width={34} height={34} onError={() => setFailed(true)} />;
 }
 
+// On a phone the register is a list of names, each with «عرض»; the row's figures open in a small
+// window in the middle of the screen, with a button to the delegate's own page.
+const PHONE = '(max-width: 767.98px)';
+function usePhone() {
+  const [phone, setPhone] = useState(() => window.matchMedia(PHONE).matches);
+  useEffect(() => {
+    const query = window.matchMedia(PHONE);
+    const update = () => setPhone(query.matches);
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
+  return phone;
+}
+
+function RowDialog({ row, unit, onClose }: { row: LogRow; unit: string; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => { ref.current?.showModal(); }, []);
+  const rate = rateOf(row);
+  return (
+    <dialog ref={ref} className="hd-reg-dlg" onClose={onClose} onClick={(e) => { if (e.target === ref.current) onClose(); }} aria-labelledby="hd-reg-dlg-name">
+      <header>
+        <button type="button" className="x" onClick={onClose} aria-label="إغلاق"><X size={18} aria-hidden /></button>
+        <span className="hd-reg-dlg-face"><Avatar url={row.avatar_url} name={row.full_name} /></span>
+        <h3 id="hd-reg-dlg-name">{row.full_name}</h3>
+        <small><bdi dir="ltr">{shortDate(row.tx_date)}</bdi> · {sinceLabel(row.tx_date)}</small>
+      </header>
+      <div className="hd-reg-dlg-amount">
+        <small>مبلغ التسديد</small>
+        <b><bdi dir="ltr">{formatNumber(row.amount)}</bdi> <small>{unit}</small></b>
+      </div>
+      <div className="hd-reg-dlg-rate" data-band={bandOf(rate)}>
+        <span><small>نسبة التسديد</small><b>{rate}%</b></span>
+        <span className="hd-reg-rate-bar"><span style={{ width: `${rate}%` }} /></span>
+        <small>سدّد {formatNumber(row.count)} من {formatNumber(row.alive)} مشترك</small>
+      </div>
+      <dl className="hd-reg-dlg-facts">
+        <div><dt><UserRound size={14} aria-hidden />الأحياء</dt><dd>{formatNumber(row.alive)}</dd></div>
+        <div><dt><HeartCrack size={14} aria-hidden />الأموات</dt><dd>{formatNumber(row.deceased)}</dd></div>
+        <div><dt><History size={14} aria-hidden />التسديد السابق</dt><dd>{row.previous ? <bdi dir="ltr">{shortDate(row.previous)}</bdi> : 'أول تسديد'}</dd></div>
+        <div><dt><CalendarDays size={14} aria-hidden />تاريخ التسديد</dt><dd><bdi dir="ltr">{shortDate(row.tx_date)}</bdi></dd></div>
+      </dl>
+      <a className="hd-reg-dlg-go" href={`#/delegates/${row.delegate_id}`}>فتح صفحة المندوب<ChevronLeft size={16} aria-hidden /></a>
+    </dialog>
+  );
+}
+
 export function DelegatesRegister({ unit }: { unit: string }) {
+  const phone = usePhone();
+  const [open, setOpen] = useState<LogRow | null>(null);
   const [range, setRange] = useState<Range | null>(null);
   const [data, setData] = useState<{ items: LogRow[]; more: boolean } | null>(null);
   const [failed, setFailed] = useState(false);
@@ -90,7 +138,19 @@ export function DelegatesRegister({ unit }: { unit: string }) {
           <small>كل تسديد يسجّله مندوب يظهر هنا بمبلغه وتاريخه.</small>
         </div>
       ) : (
-        <>
+        phone ? (
+          <ul className="hd-reg-list">
+            {data.items.map((row) => (
+              <li key={`${row.delegate_id}-${row.tx_date}`}>
+                <span className="hd-reg-who">
+                  <Avatar url={row.avatar_url} name={row.full_name} />
+                  <b>{row.full_name}</b>
+                </span>
+                <button type="button" onClick={() => setOpen(row)} aria-label={`عرض تسديد ${row.full_name}`}>عرض</button>
+              </li>
+            ))}
+          </ul>
+        ) : <>
           <div className="hd-reg-box">
             <table className="hd-reg-table">
               <thead>
@@ -142,6 +202,7 @@ export function DelegatesRegister({ unit }: { unit: string }) {
 
         </>
       )}
+      {open && <RowDialog row={open} unit={unit} onClose={() => setOpen(null)} />}
     </section>
   );
 }

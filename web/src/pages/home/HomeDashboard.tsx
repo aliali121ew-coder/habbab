@@ -46,9 +46,20 @@ const level = (rate: number) => (rate < 40 ? 'low' : rate < 60 ? 'mid' : 'ok');
 // main column (three figures, the donations flow, the latest money movements as a table) and a
 // side column (the month's net as a card with quick links, collection progress, alerts and the
 // latest operations).
+const PHONE = '(max-width: 767.98px)';
+
 export function HomeDashboard({ me, overview, month, collected, spent, items, donationsByMonth, donationItems, donationNote, familyArrears }: Props) {
   const unit = me.currency;
   const has = (f: Feature) => me.features.includes(f);
+  // On a phone the balance sits among the figure cards (beside «التبرعات»); on a computer it heads
+  // the side column. Only one is drawn, so it is fetched once.
+  const [phone, setPhone] = useState(() => window.matchMedia(PHONE).matches);
+  useEffect(() => {
+    const query = window.matchMedia(PHONE);
+    const update = () => setPhone(query.matches);
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
   const [waiting, setWaiting] = useState(0);
 
   useEffect(() => {
@@ -119,6 +130,7 @@ export function HomeDashboard({ me, overview, month, collected, spent, items, do
             {has('subscribers') && kpi('income', 'الوارد الشهري', Wallet, '#10b981', collectedNow, <Delta value={change(collectedNow, before(collected))} />, 'عن الشهر الماضي', '#/delegates')}
             {has('expenses') && spent && kpi('spent', 'المصروف الشهري', Receipt, '#f59e0b', spentNow, <Delta value={change(spentNow, before(spent))} goodWhenUp={false} />, 'عن الشهر الماضي', '#/expenses')}
             {donationsByMonth && kpi('gifts', 'التبرعات', Gift, '#0ea5e9', donationsNow, <Delta value={change(donationsNow, before(donationsByMonth))} />, donationNote, '#/soon/donations')}
+            {phone && <BalanceCard unit={unit} />}
           </div>
 
           <div className="dd hd-flow">
@@ -169,7 +181,7 @@ export function HomeDashboard({ me, overview, month, collected, spent, items, do
 
         {/* ── Side column ─────────────────────────── */}
         <aside className="hd-side" aria-label="الرصيد والتنبيهات">
-          <BalanceCard unit={unit} />
+          {!phone && <BalanceCard unit={unit} />}
 
           {has('subscribers') && (
             <section className="hd-card hd-collect" aria-label={`تحصيل ${MONTH_NAMES[month]}`}>

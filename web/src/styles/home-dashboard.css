@@ -721,3 +721,237 @@ a.hd-notice:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
 :root[data-theme="dark"] .hd-flow .dd-bars li button:hover i { filter: brightness(1.15); }
 :root[data-theme="dark"] .hd-line.is-in { stroke: #34d399; }
 :root[data-theme="dark"] .hd-line.is-out { stroke: #60a5fa; }
+
+/* The computer dashboard is the phone's home too: nothing may push the page wider than the
+   screen — the delegates' table scrolls sideways inside its own box. */
+.hd-layout > *, .hd-reg, .hd-reg-box { min-width: 0; max-width: 100%; }
+.hd-reg-box { position: relative; }
+@media (max-width: 767.98px) {
+  .hd-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .hd-kpis > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .hd-layout, .hd-main, .hd-side { gap: 12px; }
+}
+@media (max-width: 767.98px) {
+  /* «الرصيد الحالي» in the figure cards' grid, beside «التبرعات». */
+  .hd-kpis .hd-net { grid-column: auto; min-height: 0; padding: 14px; gap: 8px; border-radius: 22px; }
+  .hd-kpis > .hd-net:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .hd-kpis .hd-net:has(.hd-net-form, .hd-net-start) { grid-column: 1 / -1; }
+  .hd-kpis .hd-net .hd-net-value { font-size: 22px; }
+  .hd-kpis .hd-net .hd-net-value small { font-size: 11px; }
+  .hd-kpis .hd-net-parts { display: grid; grid-template-columns: 1fr; gap: 4px; padding-top: 8px; }
+  .hd-kpis .hd-net-parts > span { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+  .hd-kpis .hd-net-parts > span + span { padding: 0; border: 0; }
+  .hd-kpis .hd-net-parts small { font-size: 10.5px; }
+  .hd-kpis .hd-net-parts b { font-size: 12px; }
+}
+@media (max-width: 767.98px) {
+  /* The chart's note sits centred over the chart on a phone, so it never leaves the screen. */
+  .hd-flow .dd-bars li { position: static; }
+  .hd-flow .dd-bars .dd-tip {
+    left: 50%; right: auto; top: 4px; bottom: auto; translate: -50% 0;
+    min-width: 0; width: min(260px, calc(100% - 8px)); white-space: normal;
+  }
+}
+@media (max-width: 767.98px) {
+  /* The chart's controls in two upright columns: شهر / سنة first, then the chart's shape. */
+  .hd-flow-tools { flex-wrap: nowrap; align-items: stretch; gap: 6px; }
+  .hd-flow-tools .hd-switch { order: -1; flex-direction: column; gap: 4px; }
+  .hd-flow-tools .hd-kind { flex-direction: column; justify-content: space-between; }
+  .hd-flow .hd-switch button { min-width: 56px; min-height: 32px; }
+  .hd-flow .hd-switch::before { inset-inline: 3px; inset-block: 3px auto; width: auto; height: calc(50% - 5px); }
+  .hd-flow .hd-switch.is-year::before { transform: translateY(calc(100% + 4px)); }
+}
+
+/* Every month's bars in clear colour, lightened by a quarter (mixed 25% with white; see-through
+   in the dark theme); the chosen month is a shade deeper. */
+.hd-flow .dd-bars li i { background: linear-gradient(180deg, color-mix(in srgb, #34d399 75%, white), color-mix(in srgb, #10b981 75%, white)); }
+.hd-flow .dd-bars li i.is-out { background: linear-gradient(180deg, color-mix(in srgb, #60a5fa 75%, white), color-mix(in srgb, #3b82f6 75%, white)); }
+.hd-flow .dd-bars li.is-on i { background: linear-gradient(180deg, color-mix(in srgb, #10b981 75%, white), color-mix(in srgb, #047857 75%, white)); }
+.hd-flow .dd-bars li.is-on i.is-out { background: linear-gradient(180deg, color-mix(in srgb, #3b82f6 75%, white), color-mix(in srgb, #1d4ed8 75%, white)); }
+:root[data-theme="dark"] .hd-flow .dd-bars li i { background: linear-gradient(180deg, color-mix(in srgb, #34d399 75%, transparent), color-mix(in srgb, #059669 75%, transparent)); }
+:root[data-theme="dark"] .hd-flow .dd-bars li i.is-out { background: linear-gradient(180deg, color-mix(in srgb, #60a5fa 75%, transparent), color-mix(in srgb, #2563eb 75%, transparent)); }
+:root[data-theme="dark"] .hd-flow .dd-bars li.is-on i { background: linear-gradient(180deg, color-mix(in srgb, #6ee7b7 75%, transparent), color-mix(in srgb, #10b981 75%, transparent)); }
+:root[data-theme="dark"] .hd-flow .dd-bars li.is-on i.is-out { background: linear-gradient(180deg, color-mix(in srgb, #93c5fd 75%, transparent), color-mix(in srgb, #3b82f6 75%, transparent)); }
+
+/* «سجل المندوبين» head on a phone: the icon beside the title, the date choice as a full-width
+   bar, and the two totals as matching tiles underneath. */
+@media (max-width: 767.98px) {
+  .hd-reg-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; }
+  .hd-reg-head > div { min-width: 0; }
+  .hd-reg-head .hd-h2 { font-size: 17px; }
+  .hd-reg-sub { display: block; font-size: 11.5px; line-height: 1.6; }
+  .hd-reg-head .hd-range { grid-column: 1 / -1; margin: 0; width: 100%; }
+  .hd-reg-head .hd-range-pill {
+    flex: 1; justify-content: center; height: 42px; border-radius: 14px;
+    border: 1px solid color-mix(in srgb, var(--fp-primary) 30%, transparent); background: var(--fp-primary-soft); color: var(--fp-primary);
+  }
+  .hd-reg-head .hd-range-pill svg { color: var(--fp-primary); }
+  .hd-reg-head .hd-reg-stats { grid-column: 1 / -1; margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .hd-reg-head .hd-reg-stats > span {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; border-radius: 14px;
+    border: 1px solid color-mix(in srgb, var(--fp-primary) 16%, transparent); background: var(--fp-primary-soft);
+  }
+  .hd-reg-head .hd-reg-stats > span + span { border-color: rgb(217 119 6 / 22%); background: rgb(245 158 11 / 10%); }
+  .hd-reg-head .hd-reg-stats small { font-size: 11px; font-weight: 600; }
+  .hd-reg-head .hd-reg-stats b { font-size: 18px; color: var(--fp-primary); }
+  .hd-reg-head .hd-reg-stats > span + span b { color: #b45309; }
+  .hd-reg-head .hd-reg-stats b small { color: var(--fp-ink-3); }
+  :root[data-theme="dark"] .stage .hd-reg-head .hd-range-pill { border-color: color-mix(in srgb, var(--fp-primary) 35%, transparent); background: var(--fp-primary-soft); color: var(--fp-ink); }
+  :root[data-theme="dark"] .stage .hd-reg-head .hd-reg-stats > span { background: var(--fp-primary-soft); }
+  :root[data-theme="dark"] .stage .hd-reg-head .hd-reg-stats > span + span { background: rgb(245 158 11 / 12%); }
+  :root[data-theme="dark"] .hd-reg-head .hd-reg-stats b { color: var(--fp-ink); }
+  :root[data-theme="dark"] .hd-reg-head .hd-reg-stats > span + span b { color: #fbbf24; }
+}
+@media (max-width: 767.98px) {
+  /* «آخر الحركات المالية» comes before the income and spending chart on a phone. */
+  .hd-main > .hd-kpis { order: 0; }
+  .hd-main > .hd-moves { order: 1; }
+  .hd-main > .hd-flow { order: 2; }
+}
+@media (max-width: 767.98px) {
+  /* A move on a phone: icon, then the kind and who on one line each, with the amount above its
+     date at the other end — nothing breaks into pieces. */
+  .hd-mv-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "mark what amount" "mark what date"; column-gap: 10px; row-gap: 4px; align-items: center; }
+  .hd-mv-mark { grid-area: mark; }
+  .hd-mv-what { grid-area: what; }
+  .hd-mv-what b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hd-mv-amount { grid-area: amount; justify-self: end; }
+  .hd-mv-date { grid-area: date; justify-self: end; padding: 2px 8px; font-size: 11px; white-space: nowrap; }
+}
+@media (max-width: 767.98px) {
+  /* The income and spending chart at 65% of its height on a phone (250px → 163px). */
+  .hd-flow .dd-bars { height: 163px; }
+}
+@media (max-width: 767.98px) {
+  /* A smaller chart note on a phone, to suit the shorter chart. */
+  .hd-flow .dd-bars .dd-tip { width: min(200px, calc(100% - 8px)); gap: 4px; padding: 7px; border-radius: 12px; top: 2px; }
+  .hd-flow .hd-tip-head b { font-size: 12px; }
+  .hd-flow .hd-tip-head small { font-size: 9.5px; }
+  .hd-flow .hd-tip-head em { padding: 1px 7px; font-size: 9.5px; }
+  .hd-flow .hd-tip-row { gap: 5px; padding: 4px 7px; border-radius: 8px; font-size: 10.5px; }
+  .hd-flow .hd-tip-row b { font-size: 11.5px; }
+  .hd-flow .hd-tip-row b small { font-size: 9px; }
+  .hd-flow .hd-tip-mark { width: 6px; height: 6px; }
+}
+@media (max-width: 767.98px) {
+  /* «تحصيل الشهر» on a phone: the ring beside three small tiles — paid and not paid side by side,
+     the amount collected under them across the width. */
+  .hd-donut-row { gap: 12px; align-items: center; }
+  .hd-donut { width: 108px; height: 108px; }
+  .hd-donut-legend { max-width: none; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .hd-donut-legend li {
+    display: grid; grid-template-columns: auto 1fr; grid-template-areas: "dot label" "value value";
+    gap: 2px 6px; padding: 8px 10px; border-radius: 12px; font-size: 11px; font-weight: 600;
+    background: var(--fp-muted); border: 1px solid var(--fp-border);
+  }
+  .hd-donut-legend li > i { grid-area: dot; width: 8px; height: 8px; border-radius: 50%; }
+  .hd-donut-legend li > span { grid-area: label; white-space: nowrap; }
+  .hd-donut-legend li > b { grid-area: value; font-size: 17px; line-height: 1.3; }
+  .hd-donut-legend li:has(.is-paid) { background: color-mix(in srgb, var(--fp-emerald) 9%, transparent); border-color: color-mix(in srgb, var(--fp-emerald) 22%, transparent); }
+  .hd-donut-legend li:has(.is-paid) > b { color: var(--fp-emerald); }
+  .hd-donut-legend li:has(.is-left) { background: rgb(244 63 94 / 7%); border-color: rgb(244 63 94 / 18%); }
+  .hd-donut-legend li:has(.is-left) > i { background: #f43f5e; }
+  .hd-donut-legend li:has(.is-left) > b { color: #e11d48; }
+  .hd-donut-legend li.hd-donut-sum {
+    grid-column: 1 / -1; grid-template-columns: 1fr auto; grid-template-areas: "label value";
+    align-items: center; padding: 8px 12px; border-top: 1px solid var(--fp-border);
+    background: var(--fp-primary-soft); border-color: color-mix(in srgb, var(--fp-primary) 18%, transparent);
+  }
+  .hd-donut-legend li.hd-donut-sum > b { font-size: 15px; color: var(--fp-primary); }
+  :root[data-theme="dark"] .hd-donut-legend li:has(.is-left) > b { color: #fb7185; }
+  :root[data-theme="dark"] .hd-donut-legend li.hd-donut-sum > b { color: var(--fp-ink); }
+}
+@media (max-width: 767.98px) {
+  /* The collection figures without card boxes: plain figures, a line between the two counts and
+     a dashed line above the amount collected. */
+  .hd-donut-legend li,
+  .hd-donut-legend li:has(.is-paid),
+  .hd-donut-legend li:has(.is-left),
+  .hd-donut-legend li.hd-donut-sum { background: none; border: 0; border-radius: 0; padding: 2px 0; }
+  .hd-donut-legend li:has(.is-left) { padding-inline-start: 10px; border-inline-start: 1px solid var(--fp-border); }
+  .hd-donut-legend li.hd-donut-sum { padding-top: 8px; margin-top: 4px; border-top: 1px dashed var(--fp-border); }
+}
+@media (max-width: 767.98px) {
+  /* On a phone the two columns melt into one list, so «تحصيل الشهر» can sit above the chart:
+     figures, latest moves, collection, chart, alerts, then the delegates' register. */
+  .hd-main, .hd-side { display: contents; }
+  .hd-layout > *, .hd-main > *, .hd-side > * { min-width: 0; }
+  .hd-main > .hd-kpis { order: 0; }
+  .hd-main > .hd-moves { order: 1; }
+  .hd-side > .hd-collect { order: 2; }
+  .hd-main > .hd-flow { order: 3; }
+  .hd-side > .hd-col { order: 4; }
+  .hd-layout > .hd-reg { order: 5; }
+}
+
+/* The chart's «شهر / سنة» and shape controls take the page cards' colour (glass), not their own. */
+.hd-flow :is(.hd-switch, .hd-kind) { background: rgb(255 255 255 / 72%); border-color: var(--fp-border); }
+:root[data-theme="dark"] .stage .hd-flow :is(.hd-switch, .hd-kind) {
+  background: var(--glass); border-color: var(--glass-line);
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--bar-active) 12%, transparent), transparent);
+}
+:root[data-theme="dark"] .stage .hd-flow .hd-kind button[aria-pressed="true"] { background: color-mix(in srgb, var(--bar-active) 22%, transparent); color: #fff; }
+/* The chosen «شهر / سنة» and chart shape use the theme colour instead of green. */
+.hd-flow .hd-switch::before { background: var(--fp-primary); }
+.hd-flow .hd-kind button[aria-pressed="true"] { color: var(--fp-primary); }
+.hd-flow .hd-kind button:focus-visible, .hd-flow .hd-switch button:focus-visible { outline-color: var(--fp-primary); }
+
+/* «سجل المندوبين» on a phone: names with «عرض», and the payment's window in the middle. */
+.hd-reg-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.hd-reg-list li {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px;
+  border-radius: 14px; border: 1px solid var(--fp-border); background: rgb(255 255 255 / 60%);
+}
+.hd-reg-list .hd-reg-who { min-width: 0; }
+.hd-reg-list .hd-reg-who b { font-size: 14px; font-weight: 800; color: var(--fp-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hd-reg-list button {
+  flex: none; min-height: 34px; padding: 0 16px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--fp-primary) 30%, transparent);
+  background: var(--fp-primary-soft); color: var(--fp-primary); font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer;
+}
+:root[data-theme="dark"] .stage .hd-reg-list li { background: rgb(255 255 255 / 4%); border-color: var(--glass-line); }
+:root[data-theme="dark"] .stage .hd-reg-list button { color: var(--fp-ink); }
+
+dialog.hd-reg-dlg {
+  width: min(340px, calc(100vw - 32px)); padding: 0 0 16px; border: 0; border-radius: 24px; overflow: hidden;
+  background: var(--fp-card, #fff); color: var(--fp-ink); box-shadow: 0 30px 70px -20px rgb(15 23 42 / 45%);
+  animation: hd-dlg-in .22s cubic-bezier(.2, .9, .3, 1.15);
+}
+@keyframes hd-dlg-in { from { opacity: 0; transform: translateY(10px) scale(.96); } }
+@media (prefers-reduced-motion: reduce) { dialog.hd-reg-dlg { animation: none; } }
+dialog.hd-reg-dlg::backdrop { background: rgb(10 14 30 / 50%); backdrop-filter: blur(4px); }
+.hd-reg-dlg header {
+  position: relative; display: grid; justify-items: center; gap: 2px; padding: 22px 16px 16px; color: #fff; text-align: center;
+  background: linear-gradient(135deg, var(--fp-primary), color-mix(in srgb, var(--fp-primary) 55%, #0f172a));
+}
+.hd-reg-dlg header h3 { margin: 6px 0 0; font-size: 17px; font-weight: 800; color: #fff; }
+.hd-reg-dlg header small { font-size: 12px; opacity: .85; }
+.hd-reg-dlg .x {
+  position: absolute; inset-inline-start: 10px; top: 10px; width: 34px; height: 34px; display: grid; place-items: center;
+  border: 0; border-radius: 50%; background: rgb(255 255 255 / 18%); color: #fff; cursor: pointer;
+}
+.hd-reg-dlg-face :is(img, .hd-reg-initial) { width: 64px; height: 64px; border-radius: 50%; border: 3px solid rgb(255 255 255 / 85%); object-fit: cover; font-size: 22px; }
+.hd-reg-dlg-amount { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 14px 16px 0; }
+.hd-reg-dlg-amount > small { font-size: 12.5px; font-weight: 700; color: var(--fp-ink-3); }
+.hd-reg-dlg-amount b { font-size: 24px; font-weight: 800; color: var(--fp-primary); font-variant-numeric: tabular-nums; }
+.hd-reg-dlg-amount b small { font-size: 12px; font-weight: 500; color: var(--fp-ink-3); }
+.hd-reg-dlg-rate { display: grid; gap: 6px; margin: 12px 16px 0; --rc: #10b981; }
+.hd-reg-dlg-rate[data-band="mid"] { --rc: #f59e0b; }
+.hd-reg-dlg-rate[data-band="low"] { --rc: #ef4444; }
+.hd-reg-dlg-rate > span:first-child { display: flex; justify-content: space-between; align-items: baseline; }
+.hd-reg-dlg-rate small { font-size: 12px; color: var(--fp-ink-3); }
+.hd-reg-dlg-rate b { font-size: 15px; font-weight: 800; color: var(--rc); }
+.hd-reg-dlg-rate .hd-reg-rate-bar { display: block; height: 8px; border-radius: 99px; background: var(--fp-muted); overflow: hidden; }
+.hd-reg-dlg-rate .hd-reg-rate-bar > span { display: block; height: 100%; border-radius: 99px; background: var(--rc); }
+.hd-reg-dlg-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 16px 0; }
+.hd-reg-dlg-facts > div { display: grid; gap: 2px; padding: 9px 10px; border-radius: 12px; background: var(--fp-muted); }
+.hd-reg-dlg-facts dt { display: flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; color: var(--fp-ink-3); }
+.hd-reg-dlg-facts dd { margin: 0; font-size: 15px; font-weight: 800; color: var(--fp-ink); font-variant-numeric: tabular-nums; }
+.hd-reg-dlg-go {
+  display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 46px; margin: 16px 16px 0; border-radius: 14px;
+  background: var(--fp-primary); color: #fff; font-size: 14px; font-weight: 800; text-decoration: none;
+}
+:root[data-theme="dark"] dialog.hd-reg-dlg { background: #141d33; color: #e8ecf6; }
+:root[data-theme="dark"] .hd-reg-dlg-facts > div { background: rgb(255 255 255 / 6%); }
+:root[data-theme="dark"] .hd-reg-dlg-amount b { color: #fff; }
+:root[data-theme="dark"] dialog.hd-reg-dlg { border: 1px solid rgb(255 255 255 / 12%); box-shadow: 0 30px 80px -10px rgb(0 0 0 / 70%); }
+:root[data-theme="dark"] .hd-reg-dlg-rate .hd-reg-rate-bar { background: rgb(255 255 255 / 10%); }
