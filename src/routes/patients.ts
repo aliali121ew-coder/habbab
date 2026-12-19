@@ -121,7 +121,88 @@ patients.get('/count', async (c) => {
   return c.json({ total: row?.n ?? 0 });
 });
 
+// One page of the patients register (12 by default), searched and sorted in the database with each
+// patient's totals over every aid it received (this foundation's and the linked foundations'), so
+// opening or searching the page never sends every patient. With it come the headline figures over
+// all of the user's patients, the totals of what matched, and the foundations named in the records.
+const PATIENT_SORTS: Record<string, string> = {
+  name: 'b.name', date: "COALESCE(NULLIF(b.last, ''), substr(b.created_at, 1, 10))", cash: 'b.cash', medicine: 'b.med', exams: 'b.ex',
+  total: 'b.cash + b.med + b.ex', foundations: 'b.fnd', doctor: "COALESCE(b.doctor, '')",
+};
+async function patientsPage(c: Ctx) {
+  const q = (c.req.query('q') ?? '').trim().slice(0, 60);
+  const [sortKey, sortDir] = (c.req.query('sort') ?? 'date:desc').split(':');
+  const size = Math.min(100, Math.max(1, Number(c.req.query('size')) || 12));
+  const page = Math.max(1, Number(c.req.query('page')) || 1);
+  const delegate = c.get('user').role === 'delegate' ? c.get('user').id : null;
+
+  const base = `WITH own AS (SELECT patient_id, SUM(cash) AS cash, SUM(medicine) AS med, SUM(exams) AS ex, MAX(given_on) AS last, COUNT(*) AS n,
+        SUM((cash > 0) + (medicine > 0) + (exams > 0)) AS aids
+        FROM patient_aids WHERE foundation_id = ? AND deleted_at IS NULL GROUP BY patient_id),
+      sh AS (SELECT p2.link_id, SUM(a.cash) AS cash, SUM(a.medicine) AS med, SUM(a.exams) AS ex, MAX(a.given_on) AS last, COUNT(*) AS n,
+        SUM((a.cash > 0) + (a.medicine > 0) + (a.exams > 0)) AS aids, COUNT(DISTINCT p2.foundation_id) AS fnd
+        -- scope-ok: shared on purpose — only amounts and dates of the same patient elsewhere, never shown row by row here
+        FROM patients p2 JOIN patient_aids a ON a.patient_id = p2.id AND a.deleted_at IS NULL
+        WHERE p2.foundation_id <> ? AND p2.deleted_at IS NULL AND p2.link_id IS NOT NULL GROUP BY p2.link_id),
+      b AS (SELECT p.id, p.name, p.file_no, p.phone, p.created_at, p.link_id,
+          COALESCE(o.cash, 0) + COALESCE(s.cash, 0) AS cash, COALESCE(o.med, 0) + COALESCE(s.med, 0) AS med, COALESCE(o.med, 0) AS own_med,
+          COALESCE(o.ex, 0) + COALESCE(s.ex, 0) AS ex, COALESCE(o.n, 0) + COALESCE(s.n, 0) AS visits, COALESCE(o.aids, 0) + COALESCE(s.aids, 0) AS aids,
+          (CASE WHEN o.n > 0 THEN 1 ELSE 0 END) + COALESCE(s.fnd, 0) AS fnd, COALESCE(o.n, 0) AS own_n,
+          MAX(COALESCE(o.last, ''), COALESCE(s.last, '')) AS last,
+          CASE WHEN COALESCE(o.last, '') >= COALESCE(s.last, '') THEN (SELECT a.doctor FROM patient_aids a WHERE a.patient_id = p.id AND a.deleted_at IS NULL
+            ORDER BY a.given_on DESC, a.id DESC LIMIT 1) ELSE '' END AS doctor
+        FROM patients p
+        LEFT JOIN families f ON f.id = p.family_id AND f.foundation_id = p.foundation_id AND f.deleted_at IS NULL
+        LEFT JOIN own o ON o.patient_id = p.id LEFT JOIN sh s ON s.link_id = p.link_id
+        WHERE p.foundation_id = ? AND p.deleted_at IS NULL${delegate === null ? '' : ' AND COALESCE(p.delegate_id, f.delegate_id) = ?'})`;
+  const baseParams = [fid(c), fid(c), fid(c), ...(delegate === null ? [] : [delegate])];
+  const filter = q ? "WHERE instr(b.name, ?) OR instr(b.file_no, upper(?)) OR instr(replace(COALESCE(b.phone, ''), ' ', ''), ?)" : '';
+  const params = q ? [q, q, q] : [];
+  const order = `${PATIENT_SORTS[sortKey] ?? PATIENT_SORTS.date} ${sortDir === 'asc' ? 'ASC' : 'DESC'}, b.id DESC`;
+
+  const [ids, matched, head, others, foundation] = await Promise.all([
+    all<{ id: number }>(c, `${base} SELECT b.id FROM b ${filter} ORDER BY ${order} LIMIT ? OFFSET ?`, ...baseParams, ...params, size, (page - 1) * size),
+    first<{ n: number; cash: number; med: number; ex: number }>(c,
+      `${base} SELECT COUNT(*) AS n, COALESCE(SUM(cash), 0) AS cash, COALESCE(SUM(med), 0) AS med, COALESCE(SUM(ex), 0) AS ex FROM b ${filter}`,
+      ...baseParams, ...params),
+    first<{ n: number; cash: number; own_med: number; ex: number; visits: number; aids: number; own_any: number }>(c,
+      `${base} SELECT COUNT(*) AS n, COALESCE(SUM(cash), 0) AS cash, COALESCE(SUM(own_med), 0) AS own_med, COALESCE(SUM(ex), 0) AS ex,
+        COALESCE(SUM(visits), 0) AS visits, COALESCE(SUM(aids), 0) AS aids, MAX(own_n > 0) AS own_any FROM b`, ...baseParams),
+    all<{ name: string }>(c, `${base} SELECT DISTINCT fo.name FROM b
+        -- scope-ok: shared on purpose — the names of the other foundations that confirmed the same patients
+        JOIN patients p2 ON p2.link_id = b.link_id AND p2.foundation_id <> ? AND p2.deleted_at IS NULL
+        JOIN patient_aids a ON a.patient_id = p2.id AND a.deleted_at IS NULL
+        JOIN foundations fo ON fo.id = p2.foundation_id ORDER BY fo.name`, ...baseParams, fid(c)),
+    ownName(c),
+  ]);
+
+  // Only the patients on this page are read in full, with their aid records.
+  const pageIds = JSON.stringify(ids.map((r) => r.id));
+  const [rows, aids] = ids.length ? await Promise.all([
+    all<PatientRow>(c, `${SELECT_PATIENT} WHERE p.id IN (SELECT value FROM json_each(?)) AND p.foundation_id = ?`, pageIds, fid(c)),
+    all<AidRow>(c, `SELECT id, patient_id, given_on, cash, medicine, exams, doctor, delegate, note FROM patient_aids
+      WHERE patient_id IN (SELECT value FROM json_each(?)) AND foundation_id = ? AND deleted_at IS NULL ORDER BY given_on DESC, id DESC`, pageIds, fid(c)),
+  ]) : [[], []];
+  const shared = await sharedFor(c, [...new Set(rows.map((r) => r.link_id).filter((l): l is number => l !== null))]);
+  const rowById = new Map(rows.map((r) => [r.id, r]));
+  const items = await Promise.all(ids.map(({ id }) => {
+    const row = rowById.get(id)!;
+    return shape(c, row, aids.filter((a) => a.patient_id === id), row.link_id === null ? [] : shared.filter((s) => s.link_id === row.link_id), foundation);
+  }));
+  const otherNames = others.map((o) => o.name);
+  return c.json({
+    items, foundation, page, size, total: matched?.n ?? 0,
+    sums: { cash: matched?.cash ?? 0, medicine: matched?.med ?? 0, exams: matched?.ex ?? 0 },
+    headline: {
+      patients: head?.n ?? 0, cash: head?.cash ?? 0, medicine: head?.own_med ?? 0, exams: head?.ex ?? 0,
+      visits: head?.visits ?? 0, aids: head?.aids ?? 0, foundations: (head?.own_any ? 1 : 0) + otherNames.length,
+    },
+    foundations: [foundation, ...otherNames],
+  });
+}
+
 patients.get('/', async (c) => {
+  if (c.req.query('page')) return patientsPage(c);
   const [rows, aids, foundation] = await Promise.all([
     c.get('user').role === 'delegate'
       ? all<PatientRow>(c, `${SELECT_PATIENT} WHERE p.foundation_id = ? AND p.deleted_at IS NULL AND COALESCE(p.delegate_id, f.delegate_id) = ? ORDER BY p.id DESC LIMIT 5000`, fid(c), c.get('user').id)

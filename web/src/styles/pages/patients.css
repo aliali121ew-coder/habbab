@@ -2,3 +2,11 @@
    the app's first screen. Both sheets stay in the base layer, in their old order. */
 @import '../patients.css' layer(base);
 @import '../patients-follow.css' layer(base);
+
+/* Under the phone's patient cards: «عرض 30 من 1500» and the button for the next page. */
+.pt-m-more { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 0 6px; font-size: .82rem; color: var(--ink-3); }
+.pt-m-more button {
+  min-height: 44px; padding: 0 26px; border: 0; border-radius: 14px; font: inherit; font-size: .92rem; font-weight: 700; color: #fff;
+  background: var(--accent-grad); box-shadow: 0 10px 22px -12px color-mix(in srgb, var(--bar-active) 70%, transparent); cursor: pointer;
+}
+.pt-m-more button:disabled { opacity: .65; cursor: default; }

@@ -6,9 +6,10 @@ import {
   createFamily,
   matchFamily,
   payFamily,
+  fetchAllMatching,
   updateFamily,
   uploadFamilyPhoto,
-  useFamilies,
+  useFamiliesPage,
   visitFamily,
 } from '../data/families';
 import { MatchDialog } from '../components/families/MatchDialog';
@@ -41,12 +42,42 @@ const DEFAULT_FILTERS = {
   sortBy: 'entitlement_desc',
 };
 
+// Every family of the user, read only when the calendar is opened.
+const loadEveryFamily = () => fetchAllMatching({});
+
+// The toolbar's sort choices as the server's «column:direction».
+const SORT_OF = { entitlement_desc: 'payment:desc', visit_desc: 'visit:desc', arrears_desc: 'arrears:desc', name: 'name:asc' };
+
+// Wider than a phone: the register is a table with page numbers; on the phone (and in the cards
+// view) each page is added under the last by «عرض المزيد».
+function useWide() {
+  const query = '(min-width: 768px)';
+  const [wide, setWide] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const media = window.matchMedia(query);
+    const update = () => setWide(media.matches);
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+  return wide;
+}
+
 function FamiliesScreen({ isDelegate }) {
-  // From the server; every change below is saved there first, then the list is read again.
-  const { families, loading, error, reload } = useFamilies();
   const [selectedMonth, setSelectedMonth] = useState(AVAILABLE_MONTHS[0].id);
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [viewMode, setViewMode] = useState('table');
+  const [sort, setSort] = useState(SORT_OF[DEFAULT_FILTERS.sortBy]);
+  // Typing waits a moment before asking the server, so a word is one request, not one per letter.
+  const [query, setQuery] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(filters.query), 350);
+    return () => clearTimeout(timer);
+  }, [filters.query]);
+  const wide = useWide();
+  const paged = wide && viewMode === 'table';
+  const serverFilters = { query, category: filters.category, delegateId: filters.delegateId, paymentStatus: filters.paymentStatus, sort };
+  // One page at a time from the server; every change below is saved there first, then the page is read again.
+  const { items: families, total, page, size, setPage, loadMore, hasMore, counts, delegates, kinds, loading, error, reload } = useFamiliesPage(serverFilters, { append: !paged, size: paged ? 8 : 30 });
   const [selectedId, setSelectedId] = useState(null);
   // A new family whose head's name is on file at another foundation, waiting for the answer.
   const [pendingMatch, setPendingMatch] = useState(null);
@@ -74,15 +105,23 @@ function FamiliesScreen({ isDelegate }) {
     };
   }, [printingList]);
 
-  const { filtered, categoryCounts, delegateCounts, activeChips } = useFamiliesFilter(families, filters);
+  const { activeChips } = useFamiliesFilter([], filters);
+  const filtered = families;
+  const categoryCounts = counts ?? { all: 0, critical: 0, intensive: 0, stable: 0 };
+  const delegateCounts = useMemo(() => new Map(Object.entries(delegates).map(([id, n]) => [Number(id), n])), [delegates]);
+  const allMatching = () => fetchAllMatching(serverFilters);
 
-  const selectedFamily = useMemo(
-    () => filtered.find((f) => f.id === selectedId) ?? families.find((f) => f.id === selectedId) ?? null,
-    [filtered, families, selectedId],
-  );
+  const selectedFamily = useMemo(() => families.find((f) => f.id === selectedId) ?? null, [families, selectedId]);
 
-  const updateFilters = (patch) => setFilters((prev) => ({ ...prev, ...patch }));
-  const clearAllFilters = () => setFilters(DEFAULT_FILTERS);
+  const updateFilters = (patch) => {
+    if (patch.sortBy) setSort(SORT_OF[patch.sortBy] ?? SORT_OF.entitlement_desc);
+    setFilters((prev) => ({ ...prev, ...patch }));
+  };
+  const clearAllFilters = () => { setFilters(DEFAULT_FILTERS); setSort(SORT_OF[DEFAULT_FILTERS.sortBy]); };
+  const printMatching = async () => {
+    setNotice('');
+    try { setPrintingList(await allMatching()); } catch (failure) { fail(failure); }
+  };
 
   const handleSelectFamily = (id) => {
     setSelectedId(id);
@@ -132,10 +171,10 @@ function FamiliesScreen({ isDelegate }) {
     >
       <div className="mx-auto flex max-w-[2400px] flex-col gap-6">
         <PageHeader
-          families={families}
+          loadAll={loadEveryFamily}
           selectedMonth={selectedMonth}
           onMonthChange={setSelectedMonth}
-          onPrint={() => setPrintingList(filtered)}
+          onPrint={printMatching}
           onAddFamily={() => setAddOpen(true)}
         />
 
@@ -146,7 +185,7 @@ function FamiliesScreen({ isDelegate }) {
         )}
 
         <KpiCards
-          families={families}
+          kinds={kinds}
           loading={loading}
           onShowOverdue={() => updateFilters({ paymentStatus: 'overdue', sortBy: 'arrears_desc' })}
         />
@@ -177,7 +216,7 @@ function FamiliesScreen({ isDelegate }) {
           <div>
             {!loading && filtered.length === 0 ? (
               <div className="md:p-6">
-                {families.length === 0
+                {categoryCounts.all === 0
                   ? <EmptyState title="لا توجد عوائل مسجّلة بعد" description="أضف أول عائلة من زر «إضافة عائلة»." />
                   : <EmptyState variant="no-results" onReset={clearAllFilters} />}
               </div>
@@ -187,10 +226,11 @@ function FamiliesScreen({ isDelegate }) {
               <FamilyMobileList
                 onPhoto={(familyId, blob) => save(() => uploadFamilyPhoto(familyId, blob))}
                 families={filtered}
-                loading={loading}
+                loading={loading && families.length === 0}
                 onOpenFullFile={handleOpenFullFile}
                 onPay={setPayingFamily}
               />
+              <MoreButton shown={families.length} total={total} loading={loading} onMore={loadMore} hasMore={hasMore} />
             </div>
             <div className="hidden md:block">
             {viewMode === 'cards' ? (
@@ -198,19 +238,27 @@ function FamiliesScreen({ isDelegate }) {
                 <FamiliesGrid
                   families={filtered}
                   selectedId={selectedFamily?.id ?? null}
-                  loading={loading}
+                  loading={loading && families.length === 0}
                   onSelect={handleSelectFamily}
                   onOpenFullFile={handleOpenFullFile}
                   onPay={setPayingFamily}
                   onRecordVisit={setVisitingFamily}
                   onPrint={(fam) => setPrintingList([fam])}
                 />
+                <MoreButton shown={families.length} total={total} loading={loading} onMore={loadMore} hasMore={hasMore} />
               </div>
             ) : (
               <FamiliesTable
                 families={filtered}
+                total={total}
+                page={page}
+                pageSize={size}
+                onPage={setPage}
+                sort={sort}
+                onSort={setSort}
+                loadAll={allMatching}
                 selectedId={selectedFamily?.id ?? null}
-                loading={loading}
+                loading={loading && families.length === 0}
                 onSelect={handleSelectFamily}
                 onOpenFullFile={handleOpenFullFile}
                 onPay={setPayingFamily}
@@ -262,6 +310,19 @@ function FamiliesScreen({ isDelegate }) {
       {printingList && createPortal(
         <OfficialFamiliesPrintSheet families={printingList} monthLabel={monthLabel} />,
         document.body,
+      )}
+    </div>
+  );
+}
+
+// Under the phone list and the cards: how many are shown, and the next page.
+function MoreButton({ shown, total, loading, hasMore, onMore }) {
+  if (!total) return null;
+  return (
+    <div className="fam-more">
+      <span>عرض {shown} من {total}</span>
+      {hasMore && (
+        <button type="button" onClick={onMore} disabled={loading}>{loading ? 'جارٍ التحميل…' : 'عرض المزيد'}</button>
       )}
     </div>
   );

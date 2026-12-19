@@ -5,8 +5,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import type { AidRecord, Patient } from '../pages/patients/sample';
 
-type RawPatient = Omit<Patient, 'tone'>;
-const withTone = (p: RawPatient): Patient => ({ ...p, tone: p.id % 6 });
+export type RawPatient = Omit<Patient, 'tone'>;
+export const withTone = (p: RawPatient): Patient => ({ ...p, tone: p.id % 6 });
 
 try { localStorage.removeItem('ahbab:patient-photos'); } catch { /* storage blocked */ }
 

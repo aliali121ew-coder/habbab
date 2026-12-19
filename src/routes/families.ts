@@ -114,7 +114,103 @@ families.get('/summary', async (c) => {
   });
 });
 
+// One page of the families register (30 by default), searched, filtered and sorted in the database,
+// so opening or searching the page never sends every family to the phone. With the page come the
+// figures the page shows over all families: the count per category and per delegate, and this
+// month's aid by kind. `all=1` returns every match (printing or exporting what is shown).
+const SORTS: Record<string, string> = {
+  name: 'b.name', status: "CASE b.category WHEN 'critical' THEN 0 WHEN 'intensive' THEN 1 ELSE 2 END",
+  payment: 'b.due', delegate: "COALESCE(b.dname, '')", visit: "COALESCE(b.last_visit, '')", arrears: 'b.due - MIN(b.due, b.paid)',
+  aid: "COALESCE(b.last_type, CASE WHEN b.ent_salary > 0 THEN 'راتب شهري' ELSE '' END)",
+};
+async function familiesPage(c: Ctx) {
+  const month = currentMonth();
+  const q = (c.req.query('q') ?? '').trim().slice(0, 60).toLowerCase();
+  const category = c.req.query('category') ?? 'all';
+  const delegate = Number(c.req.query('delegate')) || 0;
+  const pay = c.req.query('pay') ?? 'all';
+  const [sortKey, sortDir] = (c.req.query('sort') ?? 'payment:desc').split(':');
+  const everything = c.req.query('all') === '1';
+  const size = everything ? 5000 : Math.min(100, Math.max(1, Number(c.req.query('size')) || 30));
+  const page = Math.max(1, Number(c.req.query('page')) || 1);
+  const scope = isDelegate(c) ? c.get('user').id : null;
+
+  // Every family of this user with what the page sorts and filters on, worked out in the database.
+  const base = `WITH paid AS (SELECT family_id, SUM(amount) AS paid FROM family_payments
+        WHERE foundation_id = ? AND month = ? AND deleted_at IS NULL GROUP BY family_id),
+      lastv AS (SELECT family_id, MAX(visited_on) AS last_visit FROM family_visits
+        WHERE foundation_id = ? AND deleted_at IS NULL GROUP BY family_id),
+      b AS (SELECT f.id, f.name, f.category, f.delegate_id, u.full_name AS dname, f.ent_salary,
+          f.ent_salary + f.ent_aid + f.ent_medicine + f.ent_checkups AS due, COALESCE(p.paid, 0) AS paid, lv.last_visit,
+          (SELECT fp.type FROM family_payments fp WHERE fp.family_id = f.id AND fp.month = ? AND fp.deleted_at IS NULL AND fp.type <> 'راتب شهري'
+            ORDER BY fp.paid_on DESC, fp.id DESC LIMIT 1) AS last_type,
+          f.head_name, f.file_no, f.region, f.address, f.social_status
+        FROM families f LEFT JOIN users u ON u.id = f.delegate_id
+        LEFT JOIN paid p ON p.family_id = f.id LEFT JOIN lastv lv ON lv.family_id = f.id
+        WHERE f.foundation_id = ? AND f.deleted_at IS NULL${scope === null ? '' : ' AND f.delegate_id = ?'})`;
+  const baseParams = [fid(c), month, fid(c), month, fid(c), ...(scope === null ? [] : [scope])];
+
+  const where: string[] = [];
+  const params: unknown[] = [];
+  if (['critical', 'intensive', 'stable'].includes(category)) { where.push('b.category = ?'); params.push(category); }
+  if (delegate) { where.push('b.delegate_id = ?'); params.push(delegate); }
+  const status = "CASE WHEN b.due > b.paid AND b.paid = 0 THEN 'overdue' WHEN b.paid < b.due THEN 'partial' ELSE 'paid' END";
+  if (['overdue', 'partial', 'paid'].includes(pay)) { where.push(`${status} = ?`); params.push(pay); }
+  if (q) {
+    where.push(`(instr(lower(b.name), ?) OR instr(lower(b.head_name), ?) OR instr(lower(b.file_no), ?) OR instr(lower(COALESCE(b.region, '')), ?)
+      OR instr(lower(COALESCE(b.address, '')), ?) OR instr(lower(COALESCE(b.social_status, '')), ?) OR instr(lower(COALESCE(b.dname, '')), ?)
+      OR EXISTS (SELECT 1 FROM family_members m WHERE m.family_id = b.id AND m.deleted_at IS NULL
+        AND (instr(lower(m.name), ?) OR instr(lower(COALESCE(m.chronic, '')), ?))))`);
+    params.push(q, q, q, q, q, q, q, q, q);
+  }
+  const filter = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  const order = `${SORTS[sortKey] ?? SORTS.payment} ${sortDir === 'asc' ? 'ASC' : 'DESC'}, b.id DESC`;
+
+  const [ids, matched, cats, dels, kinds] = await Promise.all([
+    all<{ id: number }>(c, `${base} SELECT b.id FROM b ${filter} ORDER BY ${order} LIMIT ? OFFSET ?`,
+      ...baseParams, ...params, size, (page - 1) * size),
+    first<{ n: number }>(c, `${base} SELECT COUNT(*) AS n FROM b ${filter}`, ...baseParams, ...params),
+    all<{ category: string; n: number }>(c, `${base} SELECT category, COUNT(*) AS n FROM b GROUP BY category`, ...baseParams),
+    all<{ delegate_id: number; n: number }>(c, `${base} SELECT delegate_id, COUNT(*) AS n FROM b WHERE delegate_id IS NOT NULL GROUP BY delegate_id`, ...baseParams),
+    all<{ type: string; count: number; amount: number }>(c, `SELECT p.type, COUNT(*) AS count, SUM(p.amount) AS amount
+      FROM family_payments p JOIN families f ON f.id = p.family_id
+      WHERE p.foundation_id = ? AND p.month = ? AND p.deleted_at IS NULL AND f.deleted_at IS NULL${scope === null ? '' : ' AND f.delegate_id = ?'}
+      GROUP BY p.type`, fid(c), month, ...(scope === null ? [] : [scope])),
+  ]);
+
+  // Only the families on this page are read in full.
+  const pageIds = JSON.stringify(ids.map((r) => r.id));
+  const inPage = 'IN (SELECT value FROM json_each(?))';
+  const [rows, members, payments, visits] = ids.length ? await Promise.all([
+    all<FamilyRow>(c, `SELECT ${FAMILY_COLUMNS} FROM families f LEFT JOIN users u ON u.id = f.delegate_id WHERE f.id ${inPage} AND f.foundation_id = ?`, pageIds, fid(c)),
+    all<MemberRow>(c, `SELECT id, family_id, name, relation, age, gender, status, chronic, phone, notes FROM family_members
+      WHERE family_id ${inPage} AND foundation_id = ? AND deleted_at IS NULL ORDER BY family_id, sort, id`, pageIds, fid(c)),
+    all<PaymentRow>(c, `SELECT id, family_id, paid_on, amount, type, received_by, paid_by FROM family_payments
+      WHERE family_id ${inPage} AND foundation_id = ? AND month = ? AND deleted_at IS NULL ORDER BY paid_on DESC, id DESC`, pageIds, fid(c), month),
+    all<VisitRow>(c, `SELECT id, family_id, visited_on, delegate_name, note FROM family_visits
+      WHERE family_id ${inPage} AND foundation_id = ? AND deleted_at IS NULL ORDER BY visited_on DESC, id DESC`, pageIds, fid(c)),
+  ]) : [[], [], [], []];
+  const byFamily = <T extends { family_id: number }>(list: T[], id: number) => list.filter((item) => item.family_id === id);
+  const rowById = new Map(rows.map((r) => [r.id, r]));
+  const items = await Promise.all(ids.map(async ({ id }) => {
+    const row = rowById.get(id)!;
+    const own = byFamily(payments, id);
+    const allVisits = byFamily(visits, id);
+    const shaped = await shape(c, row, byFamily(members, id), own, allVisits.filter((v) => v.visited_on >= `${month}-01`), own.reduce((sum, p) => sum + p.amount, 0));
+    return { ...shaped, lastVisit: allVisits[0]?.visited_on ?? null };
+  }));
+
+  const counts: Record<string, number> = { all: 0, critical: 0, intensive: 0, stable: 0 };
+  for (const row of cats) { counts.all += row.n; if (row.category in counts) counts[row.category] += row.n; }
+  return c.json({
+    items, month, page, size, total: matched?.n ?? 0,
+    counts, delegates: Object.fromEntries(dels.map((d) => [d.delegate_id, d.n])),
+    kinds,
+  });
+}
+
 families.get('/', async (c) => {
+  if (c.req.query('page') || c.req.query('all') === '1') return familiesPage(c);
   const month = currentMonth();
   const scope = isDelegate(c) ? c.get('user').id : null;
   const byDelegate = scope === null ? '' : ' AND f.delegate_id = ?';

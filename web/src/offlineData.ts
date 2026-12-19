@@ -223,6 +223,129 @@ async function quranSearch(q: string) {
 }
 
 /** The device's own answer to a request the network could not answer, or null when there is none. */
+// The families register one page at a time (GET /families?page=…) from the whole list saved for
+// working offline (GET /families, saved by offlineSync.ts): searched, filtered, sorted and counted
+// the way the server does it (routes/families.ts, familiesPage).
+interface SavedFamily {
+  id: number; name: string; headName: string; fileNo: string; region: string; address: string; socialStatus: string; category: string;
+  delegate: { id: number; name: string } | null; entitlements: { salary: number; aid: number; medicine: number; checkups: number };
+  paidThisMonth: number; lastVisit: string | null; members?: { name: string; chronic?: string }[]; payments?: { type: string; amount: number }[];
+}
+async function familiesPage(params: URLSearchParams) {
+  const saved = await savedJson<{ items: SavedFamily[]; month: string }>('/families');
+  if (!saved) return null;
+  const due = (f: SavedFamily) => f.entitlements.salary + f.entitlements.aid + f.entitlements.medicine + f.entitlements.checkups;
+  const status = (f: SavedFamily) => (due(f) > f.paidThisMonth && f.paidThisMonth === 0 ? 'overdue' : f.paidThisMonth < due(f) ? 'partial' : 'paid');
+  const q = (params.get('q') ?? '').trim().toLowerCase();
+  const category = params.get('category');
+  const delegate = Number(params.get('delegate')) || 0;
+  const pay = params.get('pay');
+  const list = saved.items.filter((f) => {
+    if (category && f.category !== category) return false;
+    if (delegate && f.delegate?.id !== delegate) return false;
+    if (pay && status(f) !== pay) return false;
+    if (!q) return true;
+    return [f.name, f.headName, f.fileNo, f.region, f.address, f.socialStatus, f.delegate?.name, ...(f.members ?? []).map((m) => `${m.name} ${m.chronic ?? ''}`)]
+      .some((text) => (text ?? '').toLowerCase().includes(q));
+  });
+  const [key, dir] = (params.get('sort') ?? 'payment:desc').split(':');
+  const rank: Record<string, number> = { critical: 0, intensive: 1, stable: 2 };
+  const lastType = (f: SavedFamily) => f.payments?.find((p) => p.type !== 'راتب شهري')?.type ?? (f.entitlements.salary > 0 ? 'راتب شهري' : '');
+  const value = (f: SavedFamily): string | number => {
+    switch (key) {
+      case 'name': return f.name;
+      case 'status': return rank[f.category] ?? 2;
+      case 'delegate': return f.delegate?.name ?? '';
+      case 'visit': return f.lastVisit ?? '';
+      case 'arrears': return Math.max(0, due(f) - f.paidThisMonth);
+      case 'aid': return lastType(f);
+      default: return due(f);
+    }
+  };
+  const sign = dir === 'asc' ? 1 : -1;
+  list.sort((a, b) => {
+    const x = value(a);
+    const y = value(b);
+    const order = typeof x === 'number' ? x - (y as number) : x.localeCompare(y as string, 'ar');
+    return order * sign || b.id - a.id;
+  });
+  const everything = params.get('all') === '1';
+  const size = everything ? list.length || 1 : Math.min(100, Math.max(1, Number(params.get('size')) || 30));
+  const page = Math.max(1, Number(params.get('page')) || 1);
+  const counts: Record<string, number> = { all: saved.items.length, critical: 0, intensive: 0, stable: 0 };
+  const delegates: Record<number, number> = {};
+  const kinds = new Map<string, { type: string; count: number; amount: number }>();
+  for (const f of saved.items) {
+    if (f.category in counts) counts[f.category] += 1;
+    if (f.delegate) delegates[f.delegate.id] = (delegates[f.delegate.id] ?? 0) + 1;
+    for (const p of f.payments ?? []) {
+      const row = kinds.get(p.type) ?? { type: p.type, count: 0, amount: 0 };
+      row.count += 1;
+      row.amount += p.amount;
+      kinds.set(p.type, row);
+    }
+  }
+  return {
+    items: list.slice((page - 1) * size, page * size), month: saved.month, page, size, total: list.length,
+    counts, delegates, kinds: [...kinds.values()],
+  };
+}
+
+// The patients register one page at a time (GET /patients?page=…) from the whole list saved for
+// working offline (GET /patients): the same search, sort and figures as the server (routes/patients.ts).
+interface SavedRecord { own: boolean; foundation: string; date: string; cash: number; medicine: number; exams: number; doctor: string }
+interface SavedPatient { id: number; name: string; file: string; phone: string; createdAt: string; records: SavedRecord[] }
+async function patientsPage(params: URLSearchParams) {
+  const saved = await savedJson<{ items: SavedPatient[]; foundation: string }>('/patients');
+  if (!saved) return null;
+  const totalsOf = (p: SavedPatient) => {
+    const sum = (key: 'cash' | 'medicine' | 'exams') => p.records.reduce((total, r) => total + r[key], 0);
+    return { cash: sum('cash'), medicine: sum('medicine'), exams: sum('exams'), last: p.records[0], foundations: new Set(p.records.map((r) => r.foundation)).size };
+  };
+  const q = (params.get('q') ?? '').trim();
+  const list = saved.items
+    .filter((p) => !q || p.name.includes(q) || p.file.includes(q.toUpperCase()) || p.phone.replaceAll(' ', '').includes(q))
+    .map((p) => ({ p, t: totalsOf(p) }));
+  const [key, dir] = (params.get('sort') ?? 'date:desc').split(':');
+  const value = ({ p, t }: { p: SavedPatient; t: ReturnType<typeof totalsOf> }): string | number => {
+    switch (key) {
+      case 'name': return p.name;
+      case 'doctor': return t.last?.doctor ?? '';
+      case 'cash': return t.cash;
+      case 'medicine': return t.medicine;
+      case 'exams': return t.exams;
+      case 'total': return t.cash + t.medicine + t.exams;
+      case 'foundations': return t.foundations;
+      default: return t.last?.date ?? p.createdAt.slice(0, 10);
+    }
+  };
+  const sign = dir === 'asc' ? 1 : -1;
+  list.sort((a, b) => {
+    const x = value(a);
+    const y = value(b);
+    const order = typeof x === 'number' ? x - (y as number) : x.localeCompare(y as string, 'ar');
+    return order * sign || b.p.id - a.p.id;
+  });
+  const size = Math.min(100, Math.max(1, Number(params.get('size')) || 12));
+  const page = Math.max(1, Number(params.get('page')) || 1);
+  const records = saved.items.flatMap((p) => p.records);
+  const others = [...new Set(records.filter((r) => !r.own).map((r) => r.foundation))].sort();
+  return {
+    items: list.slice((page - 1) * size, page * size).map(({ p }) => p), foundation: saved.foundation, page, size, total: list.length,
+    sums: list.reduce((s, { t }) => ({ cash: s.cash + t.cash, medicine: s.medicine + t.medicine, exams: s.exams + t.exams }), { cash: 0, medicine: 0, exams: 0 }),
+    headline: {
+      patients: saved.items.length,
+      cash: records.reduce((s, r) => s + r.cash, 0),
+      medicine: records.filter((r) => r.own).reduce((s, r) => s + r.medicine, 0),
+      exams: records.reduce((s, r) => s + r.exams, 0),
+      visits: records.length,
+      aids: records.reduce((s, r) => s + [r.cash, r.medicine, r.exams].filter((v) => v > 0).length, 0),
+      foundations: new Set(records.map((r) => r.foundation)).size,
+    },
+    foundations: [saved.foundation, ...others],
+  };
+}
+
 export async function offlineAnswer(path: string, method: string, body: unknown): Promise<unknown | null> {
   const [route, query = ''] = path.split('?');
   const params = new URLSearchParams(query);
@@ -233,6 +356,8 @@ export async function offlineAnswer(path: string, method: string, body: unknown)
     if (method === 'GET' && /^\/collections\/subscriber\/\d+$/.test(route)) return await subscriber(Number(route.split('/').pop()), params);
     if (method === 'POST' && route === '/collections/search') return await search(data);
     if (method === 'POST' && route === '/subscribers/lookup') return await lookup(data);
+    if (method === 'GET' && route === '/families' && (params.has('page') || params.get('all') === '1')) return await familiesPage(params);
+    if (method === 'GET' && route === '/patients' && params.has('page')) return await patientsPage(params);
     if (method === 'GET' && route === '/worship/search') return await quranSearch(params.get('q') ?? '');
   } catch {
     return null;

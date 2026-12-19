@@ -3,9 +3,17 @@ import { Calendar, ChevronDown, HeartHandshake, Plus, Printer } from 'lucide-rea
 import { AVAILABLE_MONTHS } from '../../data/families';
 import { CalendarButton, FamiliesCalendar } from './FamiliesCalendar';
 
-export function PageHeader({ families = [], selectedMonth, onMonthChange, onPrint, onAddFamily }) {
+export function PageHeader({ loadAll, selectedMonth, onMonthChange, onPrint, onAddFamily }) {
   const [monthMenuOpen, setMonthMenuOpen] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
+  // The calendar needs every family's visits and aid, so they are read only when it is opened.
+  const [calendarFamilies, setCalendarFamilies] = useState([]);
+  useEffect(() => {
+    if (!calendarOpen || !loadAll) return undefined;
+    let live = true;
+    loadAll().then((list) => { if (live) setCalendarFamilies(list); }).catch(() => {});
+    return () => { live = false; };
+  }, [calendarOpen, loadAll]);
   const menuRef = useRef(null);
   const desktopMenuRef = useRef(null);
 
@@ -78,7 +86,7 @@ export function PageHeader({ families = [], selectedMonth, onMonthChange, onPrin
         <Plus className="h-5 w-5" aria-hidden />
         <span>إضافة عائلة</span>
       </button>
-      <FamiliesCalendar families={families} open={calendarOpen} onClose={() => setCalendarOpen(false)} />
+      <FamiliesCalendar families={calendarFamilies} open={calendarOpen} onClose={() => setCalendarOpen(false)} />
     </header>
 
     <header className="hidden flex-col gap-4 md:flex md:flex-row md:items-center md:justify-between">

@@ -13,8 +13,9 @@ import { printWhenReady } from '../../components/printWhenReady';
 import { loadFamiliesStore } from '../../data/families';
 import { WhatsAppMark } from '../subscribers/WhatsAppButton';
 import { PatientRecordSheet } from './PatientRecordSheet';
-import { foundationsOf, type AidRecord, type Patient } from './sample';
-import { addAid, createPatient, matchPatient, uploadPatientPhoto, usePatients, type AidInput, type PatientInput } from '../../data/patients';
+import { type AidRecord, type Patient } from './sample';
+import { addAid, createPatient, matchPatient, uploadPatientPhoto, withTone, type AidInput, type PatientInput, type RawPatient } from '../../data/patients';
+import { usePagedList } from '../../data/paged';
 import { MatchDialog } from '../../components/families/MatchDialog';
 import { AddPatientDialog, AidDialog } from './PatientDialogs';
 import '../../styles/pages/patients.css';
@@ -90,21 +91,38 @@ const LIST_LABELS: Record<ListKey, string> = {
 };
 const PAGE = 12;
 
+// What comes with each page besides the patients: figures over all of them and over the matches.
+interface PageExtra {
+  foundation: string;
+  foundations: string[];
+  sums: { cash: number; medicine: number; exams: number };
+  headline: { patients: number; cash: number; medicine: number; exams: number; visits: number; aids: number; foundations: number };
+}
+
+// The computer shows the register as a table with numbered pages; the phone (under 768px) as cards.
+function useWide() {
+  const query = '(min-width: 768px)';
+  const [wide, setWide] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const media = window.matchMedia(query);
+    const update = () => setWide(media.matches);
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+  return wide;
+}
+
 // A patient with no aid yet is dated by when it was filed.
 const lastDate = (patient: Patient, last?: AidRecord) => last?.date ?? patient.createdAt.slice(0, 10);
 
 export function PatientsPage({ me }: { me: Me }) {
   const brand = useBranding();
-  const { patients: PATIENTS, foundation: ownName, loading, error, reload } = usePatients();
-  const OWN = ownName || brand.name;
-  const FOUNDATIONS = useMemo(() => foundationsOf(PATIENTS, OWN), [PATIENTS, OWN]);
   const [adding, setAdding] = useState(false);
   const [pendingMatch, setPendingMatch] = useState<{ patient: PatientInput; matches: { id: number; foundation: string; region: null }[] } | null>(null);
   const [aidFor, setAidFor] = useState<Patient | null>(null);
   const [notice, setNotice] = useState('');
   const [failure, setFailure] = useState('');
   const [query, setQuery] = useState('');
-  const [page, setPage] = useState(0);
   const [selectedId, setSelectedId] = useState(0);
   const [mobileSheetPatient, setMobileSheetPatient] = useState<Patient | null>(null);
   const [mobileSheetTab, setMobileSheetTab] = useState<'records' | 'foundations'>('records');
@@ -119,47 +137,32 @@ export function PatientsPage({ me }: { me: Me }) {
   const [sort, setSort] = useState<SortState<ListKey>>({ key: 'date', dir: 'desc' });
   const sortBy = (key: ListKey) => {
     setSort((current) => nextSort(current, key, key === 'name' || key === 'doctor' ? 'asc' : 'desc'));
-    setPage(0);
   };
+  // Typing waits a moment before asking the server, so a word is one request, not one per letter.
+  const [needle, setNeedle] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setNeedle(query.trim()), 350);
+    return () => clearTimeout(timer);
+  }, [query]);
+  // One page at a time from the server, searched and sorted there: the computer shows numbered
+  // pages, the phone adds each page under the last («عرض المزيد»).
+  const wide = useWide();
+  const list = usePagedList<RawPatient, PageExtra>('/patients', { q: needle, sort: `${sort.key}:${sort.dir}` }, { append: !wide, size: wide ? PAGE : 30 });
+  const { loading, error, reload, total } = list;
+  const page = list.page - 1;
+  const setPage = (index: number) => list.setPage(index + 1);
+  const PATIENTS = useMemo(() => list.items.map(withTone), [list.items]);
+  const OWN = list.extra?.foundation || brand.name;
+  const FOUNDATIONS = list.extra?.foundations ?? [OWN];
 
-  const rows = useMemo(() => {
-    const needle = query.trim();
-    const value = (row: ReturnType<typeof totals> & { patient: Patient }): string | number => {
-      switch (sort.key) {
-        case 'name': return row.patient.name;
-        case 'date': return lastDate(row.patient, row.last);
-        case 'doctor': return row.last?.doctor ?? '';
-        case 'total': return row.cash + row.medicine + row.exams;
-        case 'foundations': return row.foundations.length;
-        default: return row[sort.key];
-      }
-    };
-    return PATIENTS
-      .filter((patient) => !needle || patient.name.includes(needle) || patient.file.includes(needle.toUpperCase()) || patient.phone.replaceAll(' ', '').includes(needle))
-      .map((patient) => ({ patient, ...totals(patient) }))
-      .sort((a, b) => compare(value(a), value(b), sort.dir));
-  }, [query, sort, PATIENTS]);
-
-  const all = useMemo(() => PATIENTS.map(totals), [PATIENTS]);
-  const headline = {
-    patients: PATIENTS.length,
-    cash: all.reduce((sum, item) => sum + item.cash, 0),
-    // Medicine is what this foundation bought itself, not what the other foundations bought.
-    medicine: PATIENTS.flatMap((patient) => patient.records)
-      .filter((record) => record.own)
-      .reduce((sum, record) => sum + record.medicine, 0),
-    exams: all.reduce((sum, item) => sum + item.exams, 0),
-    visits: PATIENTS.reduce((sum, patient) => sum + patient.records.length, 0),
-    // Each non-zero cash, medicine or exams entry in a visit counts as one aid.
-    aids: PATIENTS.flatMap((patient) => patient.records)
-      .reduce((sum, record) => sum + [record.cash, record.medicine, record.exams].filter((value) => value > 0).length, 0),
-    foundations: new Set(PATIENTS.flatMap((patient) => patient.records.map((record) => record.foundation))).size,
-  };
+  const rows = useMemo(() => PATIENTS.map((patient) => ({ patient, ...totals(patient) })), [PATIENTS]);
+  const headline = list.extra?.headline ?? { patients: 0, cash: 0, medicine: 0, exams: 0, visits: 0, aids: 0, foundations: 0 };
+  const sums = list.extra?.sums ?? { cash: 0, medicine: 0, exams: 0 };
 
   // Undefined while the register is empty: the side card is then left out.
   const selected: Patient | undefined = PATIENTS.find((patient) => patient.id === selectedId) ?? PATIENTS[0];
   const detail = selected ? totals(selected) : null;
-  const emptyText = loading ? 'جارٍ تحميل المرضى…' : PATIENTS.length === 0 ? 'لا يوجد مرضى مسجّلون بعد. أضف أول مريض من زر «إضافة مريض».' : 'لا يوجد مريض يطابق البحث.';
+  const emptyText = loading ? 'جارٍ تحميل المرضى…' : headline.patients === 0 ? 'لا يوجد مرضى مسجّلون بعد. أضف أول مريض من زر «إضافة مريض».' : 'لا يوجد مريض يطابق البحث.';
   const photos = useMemo(() => Object.fromEntries(PATIENTS.filter((p) => p.photo).map((p) => [p.id, p.photo as string])), [PATIENTS]);
 
   // Every change goes to the server, then the list is read again.
@@ -271,7 +274,7 @@ export function PatientsPage({ me }: { me: Me }) {
         <section className="pt-panel pt-register" aria-labelledby="pt-register-title">
           <header className="pt-panel-head">
             <div className="tbl-title">
-              <h2 id="pt-register-title">سجل المرضى <span className="tbl-count"><bdi>{rows.length}</bdi></span></h2>
+              <h2 id="pt-register-title">سجل المرضى <span className="tbl-count"><bdi>{total}</bdi></span></h2>
               <small>مرتب حسب {LIST_LABELS[sort.key]}</small>
             </div>
             <div className="pt-quick-pills" role="group" aria-label="فرز سريع">
@@ -289,7 +292,7 @@ export function PatientsPage({ me }: { me: Me }) {
             </div>
             <label className="pt-search">
               <Search size={16} aria-hidden />
-              <input type="search" value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} placeholder="ابحث بالاسم أو رقم الملف أو الهاتف" aria-label="بحث عن مريض" />
+              <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="ابحث بالاسم أو رقم الملف أو الهاتف" aria-label="بحث عن مريض" />
             </label>
           </header>
 
@@ -321,7 +324,7 @@ export function PatientsPage({ me }: { me: Me }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.slice(page * PAGE, page * PAGE + PAGE).map(({ patient, cash, medicine, exams, last, foundations }, index) => (
+                  {rows.map(({ patient, cash, medicine, exams, last, foundations }, index) => (
                     <tr
                       key={patient.id}
                       className={patient.id === selected?.id ? 'on' : undefined}
@@ -392,12 +395,12 @@ export function PatientsPage({ me }: { me: Me }) {
                 <tfoot>
                   <tr>
                     <th scope="row" colSpan={3}>
-                      الإجمالي <small>(<bdi>{formatNumber(rows.length)}</bdi> مريض)</small>
+                      الإجمالي <small>(<bdi>{formatNumber(total)}</bdi> مريض)</small>
                     </th>
-                    <td className="num pt-cash"><bdi>{formatNumber(rows.reduce((sum, row) => sum + row.cash, 0))}</bdi></td>
-                    <td className="num"><bdi>{formatNumber(rows.reduce((sum, row) => sum + row.medicine, 0))}</bdi></td>
-                    <td className="num"><bdi>{formatNumber(rows.reduce((sum, row) => sum + row.exams, 0))}</bdi></td>
-                    <td className="num pt-total"><bdi>{formatNumber(rows.reduce((sum, row) => sum + row.cash + row.medicine + row.exams, 0))}</bdi> <span className="pt-unit">{me.currency}</span></td>
+                    <td className="num pt-cash"><bdi>{formatNumber(sums.cash)}</bdi></td>
+                    <td className="num"><bdi>{formatNumber(sums.medicine)}</bdi></td>
+                    <td className="num"><bdi>{formatNumber(sums.exams)}</bdi></td>
+                    <td className="num pt-total"><bdi>{formatNumber(sums.cash + sums.medicine + sums.exams)}</bdi> <span className="pt-unit">{me.currency}</span></td>
                     <td colSpan={2} />
                   </tr>
                 </tfoot>
@@ -405,31 +408,31 @@ export function PatientsPage({ me }: { me: Me }) {
             ) : (
               <div className="pt-reg-empty" role="status">
                 <span className="pt-reg-empty-icon" aria-hidden><HeartPulse size={26} /></span>
-                <h3>{loading ? 'جارٍ تحميل المرضى…' : PATIENTS.length === 0 ? 'لا يوجد مرضى مسجّلون بعد' : 'لا يوجد مريض يطابق البحث'}</h3>
+                <h3>{loading ? 'جارٍ تحميل المرضى…' : headline.patients === 0 ? 'لا يوجد مرضى مسجّلون بعد' : 'لا يوجد مريض يطابق البحث'}</h3>
                 {!loading && (
-                  <p>{PATIENTS.length === 0
+                  <p>{headline.patients === 0
                     ? 'أضف أول مريض لتبدأ تسجيل مساعداته: النقد والدواء والكشفيات.'
                     : 'جرّب اسماً آخر أو رقم الملف أو رقم الهاتف.'}</p>
                 )}
-                {!loading && PATIENTS.length === 0 && (
+                {!loading && headline.patients === 0 && (
                   <button type="button" className="pt-add" onClick={() => setAdding(true)}>
                     <UserPlus size={17} aria-hidden /> إضافة مريض
                   </button>
                 )}
-                {!loading && PATIENTS.length > 0 && (
+                {!loading && headline.patients > 0 && (
                   <button type="button" className="pt-add ghost" onClick={() => setQuery('')}>مسح البحث</button>
                 )}
               </div>
             )}
           </div>
 
-          {rows.length > PAGE && (
+          {wide && total > PAGE && (
             <footer className="pt-pager">
-              <span>عرض <bdi>{page * PAGE + 1}</bdi>–<bdi>{Math.min(rows.length, (page + 1) * PAGE)}</bdi> من <bdi>{rows.length}</bdi></span>
+              <span>عرض <bdi>{page * PAGE + 1}</bdi>–<bdi>{Math.min(total, (page + 1) * PAGE)}</bdi> من <bdi>{total}</bdi></span>
               <nav aria-label="صفحات السجل">
                 <button type="button" onClick={() => setPage(page - 1)} disabled={page === 0} aria-label="الصفحة السابقة"><ChevronLeft size={16} className="pt-flip" aria-hidden /></button>
-                <bdi>{page + 1} / {Math.ceil(rows.length / PAGE)}</bdi>
-                <button type="button" onClick={() => setPage(page + 1)} disabled={(page + 1) * PAGE >= rows.length} aria-label="الصفحة التالية"><ChevronLeft size={16} aria-hidden /></button>
+                <bdi>{page + 1} / {Math.ceil(total / PAGE)}</bdi>
+                <button type="button" onClick={() => setPage(page + 1)} disabled={(page + 1) * PAGE >= total} aria-label="الصفحة التالية"><ChevronLeft size={16} aria-hidden /></button>
               </nav>
             </footer>
           )}
@@ -479,6 +482,14 @@ export function PatientsPage({ me }: { me: Me }) {
               );
             })}
             {rows.length === 0 && <p className="pt-empty">{emptyText}</p>}
+            {rows.length > 0 && (
+              <div className="pt-m-more">
+                <span>عرض <bdi>{rows.length}</bdi> من <bdi>{total}</bdi></span>
+                {list.hasMore && (
+                  <button type="button" onClick={list.loadMore} disabled={loading}>{loading ? 'جارٍ التحميل…' : 'عرض المزيد'}</button>
+                )}
+              </div>
+            )}
           </div>
         </section>
 

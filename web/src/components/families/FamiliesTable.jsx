@@ -45,7 +45,6 @@ function SortHeader({ label, colKey, sortCol, sortDir, onSort }) {
   );
 }
 
-const STATUS_ORDER = { critical: 0, intensive: 1, stable: 2 };
 const STATUS_META = {
   critical: { label: 'حرجة', badge: 'border-rose-500/30 bg-rose-500/12 text-rose-700', dot: 'bg-rose-500' },
   intensive: { label: 'متوسطة', badge: 'border-amber-500/30 bg-amber-500/12 text-amber-700', dot: 'bg-amber-500' },
@@ -54,6 +53,13 @@ const STATUS_META = {
 
 export function FamiliesTable({
   families,
+  total = families.length,
+  page = 1,
+  pageSize = PAGE_SIZE,
+  onPage,
+  sort = 'payment:desc',
+  onSort,
+  loadAll,
   selectedId,
   onSelect,
   onOpenFullFile,
@@ -63,38 +69,21 @@ export function FamiliesTable({
   onBulkPrint,
   loading = false,
 }) {
-  const [sortCol, setSortCol] = useState('payment');
-  const [sortDir, setSortDir] = useState('desc');
-  const [page, setPage] = useState(1);
-  const [checkedIds, setCheckedIds] = useState(() => new Set());
+  // The server sorts and pages the register: this table shows the page it sent.
+  const [sortCol, sortDir] = sort.split(':');
+  // Ticked families are kept with their details, so a tick on another page is not lost.
+  const [checked, setChecked] = useState(() => new Map());
+  const checkedIds = checked;
 
   const handleSort = (col) => {
-    if (sortCol === col) {
-      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
-    } else {
-      setSortCol(col);
-      setSortDir(col === 'name' || col === 'delegate' || col === 'status' ? 'asc' : 'desc');
-    }
-    setPage(1);
+    if (sortCol === col) onSort(`${col}:${sortDir === 'asc' ? 'desc' : 'asc'}`);
+    else onSort(`${col}:${col === 'name' || col === 'delegate' || col === 'status' ? 'asc' : 'desc'}`);
   };
 
-  const sorted = useMemo(() => {
-    const dir = sortDir === 'asc' ? 1 : -1;
-    return [...families].sort((a, b) => {
-      switch (sortCol) {
-        case 'name': return a.name.localeCompare(b.name, 'ar') * dir;
-        case 'status': return ((STATUS_ORDER[a.category] ?? 2) - (STATUS_ORDER[b.category] ?? 2)) * dir;
-        case 'aid': return ((getLastAid(a)?.type ?? (a.entitlements?.salary > 0 ? 'راتب شهري' : '')).localeCompare(getLastAid(b)?.type ?? (b.entitlements?.salary > 0 ? 'راتب شهري' : ''), 'ar')) * dir;
-        case 'payment': return (totalEntitlement(a) - totalEntitlement(b)) * dir;
-        case 'delegate': return (a.delegate?.name ?? '').localeCompare(b.delegate?.name ?? '', 'ar') * dir;
-        default: return 0;
-      }
-    });
-  }, [families, sortCol, sortDir]);
-
-  const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const safePage = Math.min(page, totalPages);
-  const pageRows = sorted.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const setPage = (next) => onPage(typeof next === 'function' ? next(safePage) : next);
+  const pageRows = families;
   const pageButtons = useMemo(() => {
     const windowSize = 5;
     const start = Math.max(1, Math.min(safePage - 2, totalPages - windowSize + 1));
@@ -105,29 +94,26 @@ export function FamiliesTable({
   const allOnPageChecked = pageRows.length > 0 && pageRows.every((r) => checkedIds.has(r.id));
 
   const toggleAllOnPage = () => {
-    const next = new Set(checkedIds);
+    const next = new Map(checked);
     if (allOnPageChecked) {
       pageRows.forEach((r) => next.delete(r.id));
     } else {
-      pageRows.forEach((r) => next.add(r.id));
+      pageRows.forEach((r) => next.set(r.id, r));
     }
-    setCheckedIds(next);
+    setChecked(next);
   };
 
   const toggleOne = (id) => {
-    const next = new Set(checkedIds);
+    const next = new Map(checked);
     if (next.has(id)) next.delete(id);
-    else next.add(id);
-    setCheckedIds(next);
+    else next.set(id, families.find((f) => f.id === id));
+    setChecked(next);
   };
 
-  const selectedList = useMemo(
-    () => families.filter((f) => checkedIds.has(f.id)),
-    [families, checkedIds],
-  );
+  const selectedList = useMemo(() => [...checked.values()].filter(Boolean), [checked]);
 
-  const exportCsv = () => {
-    const target = selectedList.length > 0 ? selectedList : sorted;
+  const exportCsv = async () => {
+    const target = selectedList.length > 0 ? selectedList : await loadAll();
     const headers = ['رقم الملف', 'العائلة', 'التصنيف', 'المندوب', 'المنطقة', 'الراتب', 'آخر مساعدة', 'تاريخ المساعدة', 'إجمالي المستحق'];
     const rows = target.map((f) => {
       const lastAid = getLastAid(f);
@@ -392,7 +378,7 @@ export function FamiliesTable({
               type="button"
               onClick={() => {
                 onBulkPay(selectedList);
-                setCheckedIds(new Set());
+                setChecked(new Map());
               }}
               className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-l from-blue-600 to-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:brightness-110"
             >
@@ -422,7 +408,7 @@ export function FamiliesTable({
             <button
               type="button"
               aria-label="إلغاء التحديد"
-              onClick={() => setCheckedIds(new Set())}
+              onClick={() => setChecked(new Map())}
               className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-white"
             >
               <X className="h-4 w-4" />
