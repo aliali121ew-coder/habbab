@@ -1200,3 +1200,37 @@ html.theme-switching, html.theme-switching *, html.theme-switching *::before, ht
   border: 2px solid var(--surface); color: #fff; font-weight: 800;
 }
 .topbar-avatar-dot { width: 11px; height: 11px; }
+
+/* Day side menu fixes (phone/tablet):
+   1) less see-through glass, the page behind lightened (no coloured patches);
+   2) the current page is white with a theme edge, hover is a faint tint;
+   3) the account arrow points up (the popup opens upward);
+   4) no scrollbar, even where the browser forces one;
+   5) darker section titles. */
+@media (max-width: 1023.98px) {
+  :root:not([data-theme="dark"]) .rail {
+    background:
+      linear-gradient(180deg, color-mix(in srgb, var(--bar-active) 6%, transparent), transparent 50%),
+      rgb(255 255 255 / 86%) !important;
+    -webkit-backdrop-filter: blur(28px) saturate(1.3);
+    backdrop-filter: blur(28px) saturate(1.3);
+  }
+  :root:not([data-theme="dark"]) .scrim { background: rgb(241 245 249 / 55%) !important; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+
+  :root:root:not([data-theme="dark"]) .rail .rail-nav a.active {
+    background: #fff !important;
+    color: var(--bar-active) !important;
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--bar-active) 45%, transparent), 0 6px 16px -10px color-mix(in srgb, var(--bar-active) 60%, transparent) !important;
+  }
+  :root:root:not([data-theme="dark"]) .rail .rail-nav a:not(.active):hover,
+  :root:root:not([data-theme="dark"]) .rail .rail-nav a:not(.active):active { background: color-mix(in srgb, var(--bar-active) 6%, transparent) !important; }
+
+  .rail .rail-account-btn:not(.open) .rail-account-ic { transform: none; }
+  .rail .rail-account-btn.open .rail-account-ic { transform: rotate(180deg); }
+
+  .rail, .rail * { scrollbar-width: none !important; }
+  .rail::-webkit-scrollbar, .rail *::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
+
+  :root:not([data-theme="dark"]) .rail .rail-section { color: color-mix(in srgb, var(--ink) 70%, var(--bar-active)); font-weight: 700; }
+  :root:not([data-theme="dark"]) .rail .rail-section::before, :root:not([data-theme="dark"]) .rail .rail-section::after { background: color-mix(in srgb, var(--bar-active) 18%, var(--line)); }
+}
