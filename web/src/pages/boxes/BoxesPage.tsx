@@ -8,6 +8,7 @@ import { MONTH_NAMES, formatNumber, formatPercent } from '../../format';
 import { boxHref } from '../../route';
 import { SlideTabs } from '../expenses/LedgerMonthChart';
 import { BoxDialog, CollectionDialog, type Box, type Delegate } from './BoxDialogs';
+import '../../styles/pages/boxes.css';
 
 export interface BoxListRow extends Box {
   months: number[];

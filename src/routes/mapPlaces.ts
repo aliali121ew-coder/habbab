@@ -78,7 +78,8 @@ mapPlaces.get('/', async (c) => {
          FROM map_places p
          LEFT JOIN users u ON u.id = p.created_by
          WHERE p.foundation_id = ? AND p.deleted_at IS NULL
-         ORDER BY CASE p.status WHEN 'pending' THEN 0 ELSE 1 END, p.id DESC`,
+         ORDER BY CASE p.status WHEN 'pending' THEN 0 ELSE 1 END, p.id DESC
+         LIMIT 2000`,
         fid(c),
       )
     : await all<MapPlaceRow>(
@@ -89,7 +90,8 @@ mapPlaces.get('/', async (c) => {
          LEFT JOIN users u ON u.id = p.created_by
          WHERE p.foundation_id = ? AND p.deleted_at IS NULL
            AND (p.status = 'approved' OR p.created_by = ?)
-         ORDER BY CASE p.status WHEN 'pending' THEN 0 ELSE 1 END, p.id DESC`,
+         ORDER BY CASE p.status WHEN 'pending' THEN 0 ELSE 1 END, p.id DESC
+         LIMIT 2000`,
         fid(c),
         user.id,
       );

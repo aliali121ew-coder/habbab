@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { api } from '../api';
+import { PASSWORD_RULES } from './signupRules';
 
 // Shown instead of the app when the account must set a new password (a new admin, or a
 // password reset by an admin). The server refuses every other request until this is done.
@@ -13,7 +14,8 @@ export function ChangePassword({ name, onDone, onSignOut }: { name: string; onDo
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy) return;
-    if (next.length < 10) return setError('كلمة المرور الجديدة يجب ألا تقل عن 10 أحرف');
+    const missing = PASSWORD_RULES.filter((rule) => !rule.test(next));
+    if (missing.length) return setError(`كلمة المرور الجديدة تحتاج: ${missing.map((rule) => rule.label).join('، ')}`);
     if (next !== confirm) return setError('كلمتا المرور الجديدتان غير متطابقتين');
     setBusy(true);
     setError('');

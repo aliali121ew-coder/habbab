@@ -65,6 +65,7 @@ import {
   type TableStat,
   type VerifyResult,
 } from './types';
+import '../../styles/pages/system.css';
 
 const ALL_FEATURES: Feature[] = FEATURE_LIST.map((item) => item.id);
 const FEATURE_LABEL = new Map(FEATURE_LIST.map((f) => [f.id, f.label]));

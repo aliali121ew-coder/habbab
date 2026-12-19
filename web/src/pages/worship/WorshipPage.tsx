@@ -12,6 +12,7 @@ import amalCardUrl from '../../assets/worship/amal.webp';
 import qiblaCardUrl from '../../assets/worship/qibla.webp';
 import istikharaCardUrl from '../../assets/worship/istikhara.webp';
 import worshipBgUrl from '../../assets/worship/worship-bg.webp';
+import '../../styles/pages/worship.css';
 
 /** A small mosque, since the icon set has none. Drawn on the same 24px grid as the others. */
 function Mosque({ size = 24 }: { size?: number }) {

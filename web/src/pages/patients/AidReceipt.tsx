@@ -6,6 +6,7 @@ import { phonesLine, useBranding } from '../../branding';
 import { formatNumber, today } from '../../format';
 import { FoundationStamp } from '../subscribers/FoundationStamp';
 import type { AidRecord, Patient } from './sample';
+import '../../styles/pages/receipt.css';
 
 export type AidKind = 'cash' | 'medicine' | 'exams';
 

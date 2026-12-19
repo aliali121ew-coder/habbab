@@ -3,6 +3,7 @@ import { Trash2 } from 'lucide-react';
 import { api } from '../../api';
 import { Modal } from '../../components/Modal';
 import { formatNumber, today } from '../../format';
+import '../../styles/pages/boxes.css';
 
 export interface Delegate { id: number; full_name: string }
 

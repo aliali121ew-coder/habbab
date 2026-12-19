@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Ban, Check, Crown, KeyRound, Pencil, ScanLine, Search, ShieldCheck, Trophy, UserPlus, Users, X } from 'lucide-react';
 import { api, type Me, type Role } from '../../api';
+import '../../styles/pages/settings-hub.css';
 
 export interface UserRow { id: number; username: string; full_name: string; role: Role; active: number; can_contests?: number; can_awards?: number }
 

@@ -2,6 +2,7 @@ import { HandCoins, MapPin, Phone, Pill, Stethoscope, UsersRound } from 'lucide-
 import { formatNumber, today } from '../../format';
 import { useBranding } from '../../branding';
 import type { Patient } from './sample';
+import '../../styles/pages/record.css';
 
 const shortDate = (iso: string) => `${iso.slice(0, 4)}-${Number(iso.slice(5, 7))}-${Number(iso.slice(8, 10))}`;
 

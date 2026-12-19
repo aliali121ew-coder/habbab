@@ -10,6 +10,7 @@ import { KINDS, kindLabel, loadAds, loadFavs, saveAds, saveFavs, shareOnWhatsApp
 import { AdDetails, AdEditor } from './AdDialogs';
 import { WorksCarousel } from './WorksCarousel';
 import { WorksTable } from './WorksTable';
+import '../../styles/pages/ads.css';
 
 const WEEK = 7 * 86_400_000;
 const INTERVAL_MS = 6000;

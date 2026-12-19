@@ -18,6 +18,7 @@ import { addAid, createPatient, matchPatient, uploadPatientPhoto, usePatients, t
 import { MatchDialog } from '../../components/families/MatchDialog';
 import { AddPatientDialog, AidDialog } from './PatientDialogs';
 import '../../styles/pages/patients.css';
+import '../../styles/pages/record.css';
 
 const FOUNDATION_BRANDS: Record<string, { from: string; to: string; short: string }> = {
   'مؤسسة العين للرعاية': { from: '#0284c7', to: '#0369a1', short: 'العين' },

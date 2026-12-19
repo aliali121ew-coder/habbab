@@ -3,6 +3,7 @@ import { ArrowRight, BadgeCheck, Landmark, CalendarDays, Camera, CheckCircle2, C
 import { api, type Me } from '../../api';
 import { useBranding } from '../../branding';
 import { CAT, confetti, initials, money, n, prizeIcon, prizeLabel, type Category, type PrizeKind } from './ContestsPage';
+import '../../styles/pages/contests.css';
 
 // «الجوائز»: every finished contest with a prize. It waits in «قيد التسليم» until the manager scans the
 // winner's QR code (shown in the winner's own account), checks the winner's details and confirms the

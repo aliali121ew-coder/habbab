@@ -5,6 +5,7 @@ import {
 import { api } from '../../api';
 import { formatNumber, today } from '../../format';
 import { attachDialogDismiss, closeTopLayer } from '../expenses/dialogUtils';
+import '../../styles/pages/donation-dialog.css';
 
 export interface Donation {
   id: number;

@@ -2,6 +2,7 @@ import { MapPin, Phone } from 'lucide-react';
 import { formatNumber, today } from '../../format';
 import { useBranding } from '../../branding';
 import type { Patient } from './sample';
+import '../../styles/pages/record.css';
 
 type Kind = 'cash' | 'medicine' | 'exams';
 const KINDS: [Kind, string][] = [['cash', 'مبلغ مالي'], ['medicine', 'شراء دواء'], ['exams', 'كشفية طبية']];

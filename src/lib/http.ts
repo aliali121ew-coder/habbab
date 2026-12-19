@@ -3,7 +3,7 @@ import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import type { AppEnv } from '../env';
 
-export function fail(status: 400 | 401 | 403 | 404 | 409 | 413 | 422 | 429, message: string): never {
+export function fail(status: 400 | 401 | 403 | 404 | 409 | 413 | 422 | 429 | 502, message: string): never {
   throw new HTTPException(status, { message });
 }
 

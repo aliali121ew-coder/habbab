@@ -9,6 +9,7 @@ import { PhonePageTitle } from '../../components/PhonePageTitle';
 import { MONTH_NAMES, formatNumber } from '../../format';
 
 import { describe, dayKey, dayTitle, ROLE, timeOf, type Entry } from './describeEntry';
+import '../../styles/pages/activity.css';
 interface Stats { logins: number; login_users: number; failed: number; failed_users: number; saves: number; save_users: number; denied: number; denied_users: number }
 
 type Category = 'all' | 'login' | 'accounts' | 'data' | 'money' | 'files' | 'denied';

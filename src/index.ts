@@ -18,6 +18,7 @@ import { apply } from './routes/apply';
 import { fail } from './lib/http';
 import { audit, dashboard, delegates, meta, users } from './routes/admin';
 import { auth } from './routes/auth';
+import { google } from './routes/google';
 import { closings } from './routes/closings';
 import { boxes } from './routes/boxes';
 import { aid } from './routes/aid';
@@ -60,6 +61,7 @@ app.use('/api/*', async (c, next) => {
   }
 });
 
+app.route('/api/auth/google', google);
 app.route('/api/auth', auth);
 // The public link families use to send a request (no account).
 app.route('/api/apply', apply);

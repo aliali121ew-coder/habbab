@@ -7,7 +7,8 @@ import { OfflineBar } from './components/OfflineBar';
 import { InstallBanner } from './components/InstallBanner';
 import { queuedPayments, syncPayments } from './paymentQueue';
 import { Login } from './pages/Login';
-import { DevAutoLogin, IS_LOCAL } from './pages/DevAutoLogin';
+import { MemberHome, type MemberMe } from './pages/MemberHome';
+import { DevAutoLogin, IS_LOCAL, markSignedOut } from './pages/DevAutoLogin';
 import { ChangePassword } from './pages/ChangePassword';
 import { useRoute } from './route';
 import { hasFeature, routeFeature } from './features';
@@ -137,7 +138,9 @@ class PageErrorBoundary extends Component<{ resetKey: string; children: ReactNod
 
 export function App() {
   const [me, setMe] = useState<Me | null>(() => readCachedMe());
-  const [status, setStatus] = useState<'loading' | 'ready' | 'login' | 'error'>(() => (readCachedMe() ? 'ready' : 'loading'));
+  const [status, setStatus] = useState<'loading' | 'ready' | 'login' | 'error' | 'member'>(() => (readCachedMe() ? 'ready' : 'loading'));
+  // an ordinary person's account (made from «إنشاء حساب»): never the staff app
+  const [member, setMember] = useState<MemberMe | null>(null);
   const route = useRoute();
 
   useEffect(() => { window.scrollTo(0, 0); }, [route]);
@@ -196,7 +199,15 @@ export function App() {
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 4000);
     try {
-      const fresh = await api<Me>('/auth/me', { signal: controller.signal });
+      const answer = await api<Me | MemberMe>('/auth/me', { signal: controller.signal });
+      if ('kind' in answer && answer.kind === 'member') {
+        try { localStorage.removeItem(ME_CACHE_KEY); } catch {}
+        setMe(null);
+        setMember(answer);
+        setStatus('member');
+        return;
+      }
+      const fresh = answer as Me;
       try { localStorage.setItem(ME_CACHE_KEY, JSON.stringify(fresh)); } catch {}
       setMe(fresh);
       setStatus('ready');
@@ -250,6 +261,9 @@ export function App() {
   }
   if (status === 'loading') return <div className="boot" aria-busy="true"><span className="boot-star" /></div>;
   if (status === 'error') return <StateMessage kind="error" title="تعذّر تحميل التطبيق" onRetry={load} />;
+  if (status === 'member' && member) {
+    return <MemberHome me={member} onSignedOut={() => { markSignedOut(true); setMember(null); setStatus('login'); }} />;
+  }
   if (status === 'login' || !me) {
     const page = <><InstallBanner /><Login onDone={load} /></>;
     // On localhost the login page is skipped (being redesigned); the live site is unchanged.
@@ -263,6 +277,7 @@ export function App() {
         onSignOut={async () => {
           await api('/auth/logout', { method: 'POST' }).catch(() => undefined);
           await clearLocalRecords();
+          markSignedOut(true);
           setMe(null);
           setStatus('login');
         }}
@@ -272,7 +287,7 @@ export function App() {
 
   return (
     <BrandingProvider name={me.foundation_name} foundationId={me.foundation_id}>
-    <Shell me={me} onSignedOut={() => { clearLocalRecords(); setMe(null); setStatus('login'); }}>
+    <Shell me={me} onSignedOut={() => { markSignedOut(true); clearLocalRecords(); setMe(null); setStatus('login'); }}>
       <OfflineBar userId={me.id} currency={me.currency} />
       <SettingsTrail />
       <PageErrorBoundary resetKey={String(route)}>

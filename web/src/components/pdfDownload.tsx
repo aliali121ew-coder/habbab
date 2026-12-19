@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Check, Download, FolderOpen, X } from 'lucide-react';
+import '../styles/pages/reports.css';
 
 // «تحميل PDF» for the whole app: any printable sheet on screen (or a print-only sheet kept hidden)
 // becomes a PDF file in the browser's downloads. While it is made, the print window folds away

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Download, Link2, X } from 'lucide-react';
 import { useBranding } from '../../branding';
+import '../../styles/pages/contests.css';
 
 // What the share card shows; ContestsPage fills it from the contest.
 export interface ShareCard {

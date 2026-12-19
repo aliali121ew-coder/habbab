@@ -15,6 +15,7 @@ import '@fontsource/ibm-plex-sans-arabic/latin-500.css';
 import '@fontsource/ibm-plex-sans-arabic/latin-600.css';
 import '@fontsource/ibm-plex-sans-arabic/latin-700.css';
 import '@fontsource/reem-kufi/arabic-600.css';
+import '@fontsource/reem-kufi/arabic-700.css';
 import './styles/index.css';
 import { App } from './App';
 

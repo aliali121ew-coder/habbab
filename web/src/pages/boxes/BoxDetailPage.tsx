@@ -10,6 +10,7 @@ import { boxIdFromHash } from '../../route';
 import { MonthBars } from '../expenses/LedgerMonthChart';
 import { BoxDialog, CollectionDialog, type Box, type Collection, type Delegate } from './BoxDialogs';
 import { Card, DeltaPill, showDate } from './BoxesPage';
+import '../../styles/pages/boxes.css';
 
 interface Detail extends Box { created_at: string; collections: Collection[]; delegates: Delegate[] }
 

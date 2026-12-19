@@ -70,6 +70,7 @@ import prayerHeaderUrl from '../../assets/worship/prayer-header.webp';
 import mushafStandUrl from '../../assets/worship/mushaf-stand.webp';
 import kaabaHaramUrl from '../../assets/worship/kaaba-haram.webp';
 import prophetsDomeUrl from '../../assets/worship/prophets-dome.webp';
+import '../../styles/pages/worship.css';
 
 /**
  * Top Prayer Times Card placed ABOVE the Worship cards:

@@ -1,0 +1,148 @@
+/* «إنشاء حساب» (Signup.tsx), on the phone and the computer, and the member's welcome page (MemberHome.tsx).
+   On the phone the colours come from the sign-in look (--lp-*, login-phone.css); elsewhere the fallbacks. */
+.signup-trap { position: absolute !important; left: -9999px; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+.login-switch { margin: 0; text-align: center; font-size: .92rem; color: var(--lp-muted, #6b7a74); }
+.login-switch button { padding: 6px 4px; border: 0; background: none; font: inherit; font-weight: 800; color: var(--lp-gold-text, #9a7428); cursor: pointer; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: rgb(201 162 74 / 45%); }
+
+.login .field.bad input { border-color: #d0605a !important; }
+.login-hint { display: block; margin-top: 6px; font-size: .78rem; font-weight: 600; color: #c2453e; animation: su-in .25s ease-out; }
+.login-signup .login-in .signup-match { position: absolute; left: 14px; top: 50%; translate: 0 -50%; color: #2f9e6e; animation: su-pop .3s cubic-bezier(.3, 1.6, .5, 1); }
+
+/* how strong the password is: four bars that fill and change colour, then the rules still missing */
+.signup-strength { display: grid; gap: 8px; margin-top: -4px; animation: su-in .3s ease-out; }
+.signup-meter { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.signup-meter i { height: 6px; border-radius: 6px; background: rgb(150 140 120 / 22%); position: relative; overflow: hidden; }
+.signup-meter i::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--su-c, transparent);
+  transform: scaleX(0); transform-origin: right; transition: transform .35s cubic-bezier(.2, .8, .2, 1), background .35s;
+}
+.signup-strength[data-level="1"] { --su-c: #d9534f; }
+.signup-strength[data-level="2"] { --su-c: #e3a23a; }
+.signup-strength[data-level="3"] { --su-c: #3aa76d; }
+.signup-strength[data-level="4"] { --su-c: linear-gradient(90deg, #1f9d74, #3cc28f); }
+.signup-strength[data-level="1"] .signup-meter i:nth-child(-n+1)::after,
+.signup-strength[data-level="2"] .signup-meter i:nth-child(-n+2)::after,
+.signup-strength[data-level="3"] .signup-meter i:nth-child(-n+3)::after,
+.signup-strength[data-level="4"] .signup-meter i::after { transform: scaleX(1); }
+.signup-strength[data-level="4"] .signup-meter { filter: drop-shadow(0 0 6px rgb(60 194 143 / 45%)); }
+.signup-strength[data-level="1"] .signup-meter i:first-child::after { animation: su-shake .4s; }
+.signup-level { font-size: .82rem; color: var(--lp-muted, #6b7a74); }
+.signup-level b { font-weight: 800; color: #c2453e; transition: color .3s; }
+.signup-strength[data-level="2"] .signup-level b { color: #c27f14; }
+.signup-strength[data-level="3"] .signup-level b, .signup-strength[data-level="4"] .signup-level b { color: #2f9e6e; }
+.signup-rules { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.signup-rules li { display: flex; align-items: center; gap: 8px; font-size: .8rem; color: #b5523f; animation: su-in .25s ease-out; }
+.signup-rules li::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+/* the agreement */
+.signup-agree { display: grid; gap: 8px; }
+.signup-agree > label { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding-top: 10px; cursor: pointer; font-size: .9rem; font-weight: 600; color: var(--lp-ink, #3d4f49); }
+.signup-agree input {
+  flex: none; appearance: none; -webkit-appearance: none; width: 22px; height: 22px; margin: 0; border: 1.5px solid #c9b27a; border-radius: 7px; background: var(--lp-field, #fff); cursor: pointer;
+}
+.signup-agree input:checked {
+  border-color: var(--lp-btn-a, #1d6b54);
+  background: var(--lp-btn-a, #1d6b54) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 14px no-repeat;
+}
+.signup-agree input:focus-visible { outline: 2px solid #c9a24a; outline-offset: 2px; }
+.signup-terms-link { padding: 0; border: 0; background: none; font: inherit; font-weight: 800; color: var(--lp-gold-text, #9a7428); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.signup-terms { padding: 10px 14px; border: 1px solid rgb(201 162 74 / 35%); border-radius: 12px; background: var(--lp-note, rgb(255 255 255 / 60%)); font-size: .8rem; line-height: 1.8; color: var(--lp-note-ink, #5b6b65); animation: su-in .25s ease-out; }
+.signup-terms p { margin: 0; }
+.signup-terms p + p { margin-top: 4px; }
+.login-signup .btn.primary:disabled { opacity: .55; cursor: not-allowed; box-shadow: none !important; }
+
+@keyframes su-in { from { opacity: 0; transform: translateY(-4px); } }
+@keyframes su-pop { from { transform: scale(.4); opacity: 0; } }
+@keyframes su-shake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+@media (prefers-reduced-motion: reduce) { .signup-strength, .signup-rules li, .login-hint, .signup-terms { animation: none; } }
+
+/* computer and iPad: the longer form scrolls inside its half when the screen is short */
+@media (min-width: 600px) {
+  :root .login .login-signup { overflow-y: auto; scrollbar-width: thin; }
+  :root .login .login-signup .field { margin-bottom: 12px; }
+  :root .login .login-signup .signup-strength { margin: -4px 0 12px; }
+  :root .login .login-switch { margin-top: 14px; }
+  :root .login[data-night] .login-switch { color: #9c978a; }
+  :root .login[data-night] .login-switch button, :root .login[data-night] .signup-terms-link { color: #d9b565; }
+  :root .login[data-night] .signup-agree > label { color: #ece6d6; }
+  :root .login[data-night] .signup-agree input { background: rgb(255 255 255 / 6%); }
+  :root .login[data-night] .signup-terms { background: rgb(255 255 255 / 5%); color: #cfc6ad; }
+  :root .login[data-night] .signup-level { color: #9c978a; }
+}
+/* phone: the field names live in the placeholders, as on the sign-in form */
+@media (max-width: 599.98px) {
+  :root .login .login-switch { margin-top: -4px; }
+  :root .login .login-signup { gap: 13px; }
+}
+
+/* the member's welcome page */
+.member-home { min-height: 100dvh; display: grid; place-items: center; padding: 24px 18px; background: radial-gradient(80% 60% at 50% 0%, #1d6b54 0%, #0f3f32 55%, #0a2e24 100%); font-family: "Noto Kufi Arabic Variable", "Noto Kufi Arabic", sans-serif; }
+.member-card { width: min(440px, 100%); display: grid; justify-items: center; gap: 14px; padding: 32px 24px; border: 1px solid rgb(230 200 126 / 45%); border-radius: 24px; background: rgb(255 255 255 / 96%); text-align: center; box-shadow: 0 30px 60px -30px rgb(0 0 0 / 60%); }
+.member-card img { width: 96px; height: 96px; filter: drop-shadow(0 6px 12px rgb(0 0 0 / 25%)); }
+.member-card h1 { margin: 0; font-size: 1.45rem; color: #12392d; }
+.member-card p { margin: 0; color: #5b6b65; line-height: 1.8; }
+.member-card dl { width: 100%; margin: 4px 0 0; display: grid; gap: 8px; }
+.member-card dl div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: 12px; background: #f6f2e7; }
+.member-card dt { color: #8a8270; font-size: .86rem; }
+.member-card dd { margin: 0; font-weight: 700; color: #173a2f; }
+.member-card .btn { display: inline-flex; align-items: center; gap: 8px; margin-top: 6px; }
+/* the small line over the title says «حساب جديد» here, not «مرحباً بعودتك» */
+@media (min-width: 600px) { :root .login .login-signup h1::before { content: "حساب جديد"; } }
+/* the agreement reads as one sentence: the link flows with the words instead of dropping to its own lines */
+.signup-agree > label { align-items: center; padding-top: 4px; font-size: .86rem; line-height: 1.8; }
+.signup-agree > label > span { flex: 1; min-width: 0; }
+.signup-terms-link { display: inline; font-size: inherit; font-weight: 700; line-height: inherit; text-decoration-thickness: 1px; white-space: nowrap; vertical-align: baseline; }
+/* the agreement box stays a true 22px square (the app's inputs otherwise get a tall touch height) */
+:root .login .signup-agree input[type="checkbox"] { width: 22px !important; height: 22px !important; min-height: 0 !important; min-width: 0; padding: 0 !important; aspect-ratio: 1; align-self: center; box-sizing: border-box; }
+
+/* the code step */
+.login-code { text-align: center; }
+.code-badge { display: grid; place-items: center; width: 64px; height: 64px; margin: 0 auto 4px; border-radius: 50%; color: #f0d68f; background: linear-gradient(160deg, var(--lp-btn-a, #1d6b54), var(--lp-btn-b, #0f3f32)); box-shadow: 0 0 0 6px rgb(201 162 74 / 20%); animation: su-pop .5s cubic-bezier(.3, 1.6, .5, 1); }
+.code-text { margin: 0; font-size: .92rem; line-height: 1.9; color: var(--lp-muted, #5b6b65); }
+.code-text b { color: var(--lp-ink, #0f2f26); }
+.code-boxes { display: flex; justify-content: center; gap: 8px; margin: 6px 0; }
+:root .login .code-boxes input {
+  width: 46px !important; height: 56px !important; min-height: 0 !important; padding: 0 !important; text-align: center !important;
+  font-size: 1.5rem; font-weight: 800; border: 1.5px solid var(--lp-field-line, #dcc58c); border-radius: 12px; background: var(--lp-field, #fff); color: var(--lp-ink, #0f2f26);
+  transition: border-color .2s, box-shadow .2s, transform .2s;
+}
+:root .login .code-boxes input:focus { outline: none; border-color: #c9a24a; box-shadow: 0 0 0 3px rgb(201 162 74 / 25%); transform: translateY(-2px); }
+.code-note { margin: 0; font-size: .84rem; font-weight: 700; color: #2f9e6e; }
+:root .login .login-code h1 { text-align: center; }
+:root .login .login-code h1::before { content: none !important; }
+@media (max-width: 599.98px) { :root .login .login-code h1 { display: block !important; margin: 0; font-size: 1.3rem; color: var(--lp-ink); } :root .login .login-code h1 .login-t-desk { display: none; } }
+@media (max-width: 360px) { :root .login .code-boxes input { width: 40px !important; height: 50px !important; } }
+:root .login[data-night] .code-text b { color: #ece6d6; }
+:root .login[data-night] .code-boxes input { background: rgb(255 255 255 / 6%); color: #ece6d6; border-color: rgb(201 162 74 / 40%); }
+/* the envelope badge sits centred over the title on the computer too (the card's margin reset moved it aside) */
+:root .login .login-code .code-badge { justify-self: center; align-self: center; margin: 0 auto 4px !important; }
+
+/* «المتابعة بحساب Google»: a line with «أو», then a white button with Google's G, on every look */
+.g-or { display: flex; align-items: center; gap: 12px; margin: 2px 0 0; font-size: .82rem; color: var(--lp-muted, #8a8270); }
+.g-or::before, .g-or::after { content: ""; flex: 1; height: 1px; background: rgb(201 162 74 / 35%); }
+.g-btn {
+  display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 0 18px;
+  border: 1px solid #dadce0; border-radius: 14px; background: #fff; color: #1f1f1f;
+  font-family: "Noto Kufi Arabic Variable", "Noto Kufi Arabic", sans-serif; font-size: .95rem; font-weight: 700; text-decoration: none;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 8%); transition: background .2s, box-shadow .2s, transform .2s;
+}
+.g-btn:hover { background: #f7f8f8; box-shadow: 0 2px 8px rgb(0 0 0 / 12%); }
+.g-btn:active { transform: scale(.98); }
+.g-btn:focus-visible { outline: 2px solid #c9a24a; outline-offset: 2px; }
+.g-mark { flex: none; }
+.g-who { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.g-who b { font-weight: 700; }
+:root .login[data-night] .g-btn { background: #131314; border-color: #8e918f; color: #e3e3e3; }
+:root .login[data-night] .g-btn:hover { background: #1f1f20; }
+@media (min-width: 600px) { :root .login .g-or { margin-top: 14px; } :root .login .g-btn { margin-top: 10px; } }
+/* on the phone the card's own title lines are hidden under the green header, but which Google account
+   was used must stay in sight */
+@media (max-width: 599.98px) { :root .login .login-google .g-who { display: flex !important; margin: 0; font-size: .86rem; color: var(--lp-muted, #8a8270); } }
+/* phone: the Google button must not push the social row off the screen. The «أو» line goes (the
+   button reads on its own), the rows sit a little closer and the button is a little shorter. */
+@media (max-width: 599.98px) {
+  :root .login form.login-card:not(.login-signup) { gap: 10px; padding-bottom: 8px; }
+  :root .login .g-or { display: none; }
+  :root .login .g-btn { min-height: 46px; }
+}

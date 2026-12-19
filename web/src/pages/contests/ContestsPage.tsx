@@ -9,6 +9,7 @@ import { ShareSheet, ltr, type ShareCard } from './ShareSheet';
 import { AwardsPage, useMyAwards } from './Awards';
 import { formatNumber } from '../../format';
 import { PhonePageTitle } from '../../components/PhonePageTitle';
+import '../../styles/pages/contests.css';
 
 /** «المسابقات والجوائز», built from the approved picture: a moving purple header with a floating cup
  *  and the season's numbers, six category cards, the contest cards (a khatma's 30 parts to reserve,

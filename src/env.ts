@@ -20,6 +20,15 @@ export interface Env {
   API_LIMITER?: Limiter;
   /** Requests sent from the public family link, per address. */
   APPLY_LIMITER?: Limiter;
+  /** New accounts made from the sign-in page, per address. */
+  SIGNUP_LIMITER?: Limiter;
+  /** Resend key for the sign-up code e-mails (a secret, set with wrangler secret put). */
+  RESEND_API_KEY?: string;
+  /** Google sign-in (OAuth web client). The id is a plain var; the secret is set with wrangler secret put. */
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  /** Sender of those e-mails, e.g. "عطاء الحسين <no-reply@your-domain>" on a domain verified in Resend. */
+  MAIL_FROM?: string;
   /** Public Mapbox token (pk.…) for the map and road routes; restricted to this site in Mapbox. */
   MAPBOX_TOKEN?: string;
 }

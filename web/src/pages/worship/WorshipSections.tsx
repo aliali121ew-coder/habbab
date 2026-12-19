@@ -28,6 +28,7 @@ import { TAQIBAT_DOCS } from './taqibat';
 import { getWorshipTracks } from './worshipAudio';
 import { HIJRI_MONTHS, SHIA_OCCASIONS, type ShiaOccasion } from './shiaOccasions';
 import { WorshipBack } from './useWorshipBack';
+import '../../styles/pages/worship.css';
 
 const toArabicDigits = (n: number) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
 

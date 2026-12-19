@@ -24,6 +24,7 @@ import {
 import { ReportsDashboard } from './ReportsDashboard';
 import { logPrinted, PrintPreview, printedLog, type PrintJob } from './PrintPreview';
 import { clearReportCache, overview, periodFor, periodLabel, todayIso } from './sources';
+import '../../styles/pages/reports.css';
 
 const PERIODS: { id: PeriodKind; label: string }[] = [
   { id: 'day', label: 'اليوم' }, { id: 'month', label: 'هذا الشهر' }, { id: 'quarter', label: 'الربع' }, { id: 'year', label: 'السنة' }, { id: 'custom', label: 'مخصّص' },

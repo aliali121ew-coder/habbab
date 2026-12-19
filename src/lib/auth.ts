@@ -23,6 +23,7 @@ interface Claims {
   exp: number;
   mc?: 1; // must change password
   rm?: 1; // remember me: the cookie persists and the session may last REMEMBER_MAX
+  k?: 'm'; // a member (ordinary person, members table): never a staff session
 }
 
 const sessionLimit = (claims: Claims) => (claims.rm ? REMEMBER_MAX : SESSION_MAX);
@@ -82,6 +83,35 @@ export async function startSession(c: Context<AppEnv>, user: SessionInput, optio
   });
 }
 
+/** A member's session: same signed cookie, marked as a member so staff routes refuse it. */
+export async function startMemberSession(c: Context<AppEnv>, member: { id: number; foundation_id: number; token_version: number }, options: { start?: number; remember?: boolean } = {}) {
+  const now = Math.floor(Date.now() / 1000);
+  const start = options.start ?? now;
+  const claims: Claims = { sub: member.id, role: 'delegate', f: member.foundation_id, ft: [], tv: member.token_version, st: start, exp: now + TOKEN_TTL, k: 'm' };
+  if (options.remember) claims.rm = 1;
+  setCookie(c, cookieName(c), await signToken(c.env.JWT_SECRET, claims), {
+    httpOnly: true,
+    secure: cookieName(c) === '__Host-sid',
+    sameSite: 'Strict',
+    path: '/',
+    ...(options.remember ? { maxAge: Math.max(start + REMEMBER_MAX - now, 0) } : {}),
+  });
+}
+
+/** The member a member session belongs to, re-checked against the members row on every call. */
+export async function readMemberSession(c: Context<AppEnv>): Promise<{ id: number; full_name: string; phone: string; foundation_id: number } | null> {
+  const claims = await readSessionClaims(c);
+  if (!claims || claims.k !== 'm') return null;
+  const now = Math.floor(Date.now() / 1000);
+  if (now - claims.st >= sessionLimit(claims)) return null;
+  const row = await first<{ id: number; full_name: string; phone: string; foundation_id: number; token_version: number; active: number; email_verified: number }>(
+    c, 'SELECT id, full_name, phone, foundation_id, token_version, active, email_verified FROM members WHERE id = ?', claims.sub,
+  );
+  if (!row || !row.active || !row.email_verified || row.token_version !== claims.tv) return null;
+  if (claims.exp - now < TOKEN_TTL / 2) await startMemberSession(c, row, { start: claims.st, remember: claims.rm === 1 });
+  return { id: row.id, full_name: row.full_name, phone: row.phone, foundation_id: row.foundation_id };
+}
+
 export async function readSessionClaims(c: Context<AppEnv>): Promise<Claims | null> {
   const token = getCookie(c, cookieName(c));
   return token ? readToken(c.env.JWT_SECRET, token) : null;
@@ -101,6 +131,8 @@ export function endSession(c: Context<AppEnv>) {
 export const requireAuth: MiddlewareHandler<AppEnv> = async (c, next) => {
   const claims = await readSessionClaims(c);
   if (!claims) fail(401, 'انتهت الجلسة، يرجى تسجيل الدخول');
+  // A member's cookie is signed by the same key but names a row in members, not users: never let it through.
+  if (claims.k) fail(401, 'انتهت الجلسة، يرجى تسجيل الدخول');
 
   const now = Math.floor(Date.now() / 1000);
   let role = claims.role;

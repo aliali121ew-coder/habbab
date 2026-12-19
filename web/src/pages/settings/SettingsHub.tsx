@@ -10,6 +10,7 @@ import { PhonePageTitle } from '../../components/PhonePageTitle';
 import { useTheme, type Palette as PaletteId } from '../../theme';
 import { IdentityPanel } from './SettingsPage';
 import { loadUsers, UsersPanel, type UserRow } from './UsersPanel';
+import '../../styles/pages/settings-hub.css';
 
 type View = 'hub' | 'users' | 'identity' | 'security';
 const PALETTES: { id: PaletteId; label: string; color: string }[] = [

@@ -6,6 +6,7 @@ import type { BuildCtx, PrintOptions, ReportData, ReportDef } from './model';
 import { CoverSheet, ReportSheet } from './ReportSheet';
 import { periodLabel, periodRange } from './sources';
 import { downloadPdf } from '../../components/pdfDownload';
+import '../../styles/pages/reports.css';
 
 export interface PrintJob { def: ReportDef; opts: PrintOptions }
 

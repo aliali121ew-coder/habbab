@@ -1,15 +1,26 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import type { AppEnv, Role } from '../env';
-import { endSession, readSessionClaims, requireAuth, startSession } from '../lib/auth';
-import { hashPassword, verifyPassword } from '../lib/crypto';
+import { endSession, readMemberSession, readSessionClaims, requireAuth, startMemberSession, startSession } from '../lib/auth';
+import { normaliseFullName, normalisePhone, passwordProblem, sixDigitCode, zSignup } from '../lib/members';
+import { sendSignupCode } from '../lib/mail';
+import { hashPassword, hmac, hmacVerify, verifyPassword } from '../lib/crypto';
 import { auditStmt, batch, first, stmt } from '../lib/db';
 import { parseFeatures } from '../lib/features';
 import { fail, readJson } from '../lib/http';
 
-const MAX_FAILURES = 5;
+// Ten wrong tries lock an account for 15 minutes. The answer is the same as for a wrong password, so a
+// lock tells a stranger nothing about whether the account exists.
+const MAX_FAILURES = 10;
 const LOCK_MINUTES = 15;
 // Verified when the username is unknown, so response time does not reveal which usernames exist.
+// One line per refused sign-in or sign-up, for Workers Logs: the kind and the country only. No name,
+// phone, e-mail, password or code is ever written, so the log holds nothing worth stealing.
+function authEvent(c: Context<AppEnv>, kind: string) {
+  const country = (c.req.raw as { cf?: { country?: string } }).cf?.country ?? '';
+  console.warn(JSON.stringify({ auth: kind, country }));
+}
+
 const DUMMY_HASH = 'pbkdf2$100000$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
 
 export const zPassword = z.string().min(10, 'كلمة المرور يجب ألا تقل عن 10 أحرف').max(128, 'كلمة المرور طويلة جداً');
@@ -35,13 +46,20 @@ export const auth = new Hono<AppEnv>();
 auth.post('/login', async (c) => {
   const ip = c.req.header('cf-connecting-ip') ?? 'local';
   const limiter = await c.env.LOGIN_LIMITER?.limit({ key: ip });
-  if (limiter && !limiter.success) fail(429, 'محاولات كثيرة، حاول بعد دقيقة');
+  if (limiter && !limiter.success) {
+    authEvent(c, `limited:${c.req.path}`);
+    fail(429, 'محاولات كثيرة، حاول بعد دقيقة');
+  }
 
   const { username, password, remember } = await readJson(c, z.object({
     username: z.string().trim().min(1, 'اسم المستخدم مطلوب').max(64),
     password: z.string().min(1, 'كلمة المرور مطلوبة').max(128),
     remember: z.boolean().optional(),
   }));
+
+  // A phone number signs in a member (an account made from «إنشاء حساب»); anything else is a staff username.
+  const phone = normalisePhone(username);
+  if (phone) return memberLogin(c, phone, password, remember);
 
   const user = await first<UserRow>(
     c,
@@ -51,9 +69,15 @@ auth.post('/login', async (c) => {
     username,
   );
   const ok = await verifyPassword(password, user?.password_hash ?? DUMMY_HASH);
-  const invalid = 'اسم المستخدم أو كلمة المرور غير صحيحة';
-  if (!user || !user.active) fail(401, invalid);
-  if (user.locked_until && user.locked_until > Date.now()) fail(429, 'الحساب مقفل مؤقتاً، حاول لاحقاً');
+  const invalid = 'اسم المستخدم أو كلمة المرور غير صحيحة، أو تكررت المحاولات فانتظر 15 دقيقة';
+  if (!user || !user.active) {
+    authEvent(c, user ? 'staff_inactive' : 'staff_unknown');
+    fail(401, invalid);
+  }
+  if (user.locked_until && user.locked_until > Date.now()) {
+    authEvent(c, 'staff_locked');
+    fail(401, invalid);
+  }
 
   if (!ok) {
     const lockUntil = Date.now() + LOCK_MINUTES * 60_000;
@@ -78,6 +102,210 @@ auth.post('/login', async (c) => {
   return c.json({ id: user.id, full_name: user.full_name, role: user.role, must_change_password: user.must_change_password === 1 });
 });
 
+interface MemberRow { id: number; full_name: string; foundation_id: number; password_hash: string; token_version: number; active: number; email_verified: number; locked_until: number | null }
+
+async function memberLogin(c: Context<AppEnv>, phone: string, password: string, remember: boolean | undefined) {
+  const member = await first<MemberRow & { foundation_status: string }>(
+    c,
+    `SELECT m.id, m.full_name, m.foundation_id, m.password_hash, m.token_version, m.active, m.email_verified, m.locked_until, f.status AS foundation_status
+     FROM members m JOIN foundations f ON f.id = m.foundation_id WHERE m.phone = ?`,
+    phone,
+  );
+  const ok = await verifyPassword(password, member?.password_hash ?? DUMMY_HASH);
+  const invalid = 'رقم الهاتف أو كلمة المرور غير صحيحة، أو تكررت المحاولات فانتظر 15 دقيقة';
+  if (!member || !member.active) {
+    authEvent(c, member ? 'member_inactive' : 'member_unknown');
+    fail(401, invalid);
+  }
+  if (member.locked_until && member.locked_until > Date.now()) {
+    authEvent(c, 'member_locked');
+    fail(401, invalid);
+  }
+  if (!ok) {
+    const lockUntil = Date.now() + LOCK_MINUTES * 60_000;
+    await batch(c, [
+      // scope-ok: the member row just found by its unique phone
+      stmt(c, `UPDATE members
+               SET failed_logins = CASE WHEN failed_logins + 1 >= ? THEN 0 ELSE failed_logins + 1 END,
+                   locked_until = CASE WHEN failed_logins + 1 >= ? THEN ? ELSE locked_until END
+               WHERE id = ?`, MAX_FAILURES, MAX_FAILURES, lockUntil, member.id),
+    ]);
+    authEvent(c, 'member_wrong_password');
+    fail(401, invalid);
+  }
+  if (!member.email_verified) authEvent(c, 'member_unverified');
+  if (!member.email_verified) fail(403, 'لم يكتمل إنشاء هذا الحساب، أنشئه من جديد ليصلك رمز التأكيد');
+  if (member.foundation_status !== 'active') fail(403, 'حساب المؤسسة موقوف، راجع مدير النظام');
+  // scope-ok: the member row just found by its unique phone
+  await batch(c, [stmt(c, 'UPDATE members SET failed_logins = 0, locked_until = NULL WHERE id = ?', member.id)]);
+  await startMemberSession(c, member, { remember });
+  return c.json({ id: member.id, full_name: member.full_name, kind: 'member' as const, must_change_password: false });
+}
+
+// «إنشاء حساب»: an ordinary person makes their own account. Everything is checked here, whatever the page
+// already checked: the name, the phone, the password rules, the confirmation and the agreement.
+const CODE_MINUTES = 10;
+const CODE_ATTEMPTS = 5;
+const RESEND_SECONDS = 60;
+const MAX_SENDS = 5;
+const TICKET_MINUTES = 30;
+
+// The page holds a signed ticket naming the account waiting for its code; nothing else identifies it.
+async function signupTicket(c: Context<AppEnv>, id: number): Promise<string> {
+  const exp = Date.now() + TICKET_MINUTES * 60_000;
+  return `${id}.${exp}.${await hmac(c.env.JWT_SECRET, `signup:${id}.${exp}`)}`;
+}
+async function readTicket(c: Context<AppEnv>, ticket: string): Promise<number> {
+  const [id, exp, signature] = ticket.split('.');
+  const expired = 'انتهت مهلة التأكيد، أنشئ الحساب من جديد';
+  if (!/^\d{1,12}$/.test(id ?? '') || !/^\d{13}$/.test(exp ?? '') || !signature) fail(422, expired);
+  if (!(await hmacVerify(c.env.JWT_SECRET, `signup:${id}.${exp}`, signature).catch(() => false))) fail(422, expired);
+  if (Number(exp) < Date.now()) fail(422, expired);
+  return Number(id);
+}
+const codeKey = (id: number, code: string) => `otp:${id}:${code}`;
+
+async function issueCode(c: Context<AppEnv>, member: { id: number; email: string; full_name: string }, sends: number) {
+  const code = sixDigitCode();
+  const now = Date.now();
+  await batch(c, [
+    // scope-ok: the account waiting for its code, just created or found by its ticket
+    stmt(c, `INSERT INTO member_codes (member_id, code_hash, expires_at, attempts, sends, sent_at) VALUES (?, ?, ?, 0, ?, ?)
+             ON CONFLICT(member_id) DO UPDATE SET code_hash = excluded.code_hash, expires_at = excluded.expires_at,
+               attempts = 0, sends = excluded.sends, sent_at = excluded.sent_at`,
+      member.id, await hmac(c.env.JWT_SECRET, codeKey(member.id, code)), now + CODE_MINUTES * 60_000, sends, now),
+  ]);
+  return sendSignupCode(c, member.email, member.full_name, code);
+}
+
+// «إنشاء حساب», step one: everything is checked here, whatever the page already checked. The account is
+// kept unconfirmed and a six-digit code goes to the e-mail address; it opens only with that code.
+auth.post('/signup', async (c) => {
+  const ip = c.req.header('cf-connecting-ip') ?? 'local';
+  const limiter = await c.env.SIGNUP_LIMITER?.limit({ key: ip });
+  if (limiter && !limiter.success) {
+    authEvent(c, `limited:${c.req.path}`);
+    fail(429, 'محاولات كثيرة، حاول بعد دقيقة');
+  }
+
+  const body = await readJson(c, zSignup);
+  // a bot filled the hidden field: answer as if it worked, store nothing, send nothing
+  if (body.website) {
+    authEvent(c, 'signup_bot');
+    return c.json({ ticket: 'x' }, 202);
+  }
+
+  const fullName = normaliseFullName(body.full_name);
+  if (!fullName) fail(422, 'اكتب الاسم الثلاثي بالأحرف العربية (ثلاث كلمات على الأقل)');
+  const phone = normalisePhone(body.phone);
+  if (!phone) fail(422, 'رقم الهاتف غير صحيح، اكتبه بصيغة 07XXXXXXXXX');
+  const problem = passwordProblem(body.password, phone);
+  if (problem) fail(422, problem);
+  if (body.password !== body.confirm) fail(422, 'تأكيد كلمة المرور غير مطابق');
+
+  // hashed before anything is looked up, so the answer takes about the same time either way
+  const hash = await hashPassword(body.password);
+  const [byPhone, byEmail] = await Promise.all([
+    first<{ id: number; email_verified: number }>(c, 'SELECT id, email_verified FROM members WHERE phone = ?', phone),
+    first<{ id: number }>(c, 'SELECT id FROM members WHERE email = ? AND email_verified = 1', body.email),
+  ]);
+  if (byPhone?.email_verified || byEmail) authEvent(c, 'signup_taken');
+  if (byPhone?.email_verified) fail(409, 'هذا الرقم لديه حساب، سجّل الدخول به');
+  if (byEmail) fail(409, 'هذا البريد مستخدم في حساب آخر');
+
+  const terms = new Date().toISOString();
+  // An unconfirmed account for this phone (never finished) is replaced by this one.
+  const row = byPhone
+    ? await first<{ id: number }>(
+      c,
+      // scope-ok: the unconfirmed account found by its unique phone
+      `UPDATE members SET full_name = ?, email = ?, password_hash = ?, terms_accepted_at = ?, token_version = token_version + 1
+       WHERE id = ? AND email_verified = 0 RETURNING id`,
+      fullName, body.email, hash, terms, byPhone.id,
+    )
+    : await first<{ id: number }>(
+      c,
+      // ON CONFLICT: two requests at once for the same phone; the unique index lets only one in
+      `INSERT INTO members (full_name, phone, email, password_hash, terms_accepted_at) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(phone) DO NOTHING RETURNING id`,
+      fullName, phone, body.email, hash, terms,
+    );
+  if (!row) fail(409, 'هذا الرقم لديه حساب، سجّل الدخول به');
+
+  if (!(await issueCode(c, { id: row.id, email: body.email, full_name: fullName }, 1))) {
+    fail(502, 'تعذّر إرسال رمز التأكيد إلى بريدك، تأكد من البريد وحاول مرة أخرى');
+  }
+  return c.json({ ticket: await signupTicket(c, row.id), email: body.email }, 202);
+});
+
+// Step two: the code from the e-mail. Five wrong tries and the code is spent; a new one must be sent.
+auth.post('/signup/verify', async (c) => {
+  const ip = c.req.header('cf-connecting-ip') ?? 'local';
+  const limiter = await c.env.LOGIN_LIMITER?.limit({ key: `otp:${ip}` });
+  if (limiter && !limiter.success) {
+    authEvent(c, `limited:${c.req.path}`);
+    fail(429, 'محاولات كثيرة، حاول بعد دقيقة');
+  }
+  const { ticket, code } = await readJson(c, z.strictObject({
+    ticket: z.string().max(200),
+    code: z.string().trim().regex(/^\d{6}$/, 'الرمز من 6 أرقام'),
+  }));
+  const id = await readTicket(c, ticket);
+  const pending = await first<{ code_hash: string; expires_at: number; attempts: number; email: string; email_verified: number; token_version: number; foundation_id: number; full_name: string }>(
+    c,
+    `SELECT k.code_hash, k.expires_at, k.attempts, m.email, m.email_verified, m.token_version, m.foundation_id, m.full_name
+     FROM member_codes k JOIN members m ON m.id = k.member_id WHERE k.member_id = ?`,
+    id,
+  );
+  if (!pending || pending.email_verified) fail(422, 'انتهت مهلة التأكيد، أنشئ الحساب من جديد');
+  if (pending.attempts >= CODE_ATTEMPTS) fail(429, 'أخطأت في الرمز عدة مرات، اطلب رمزاً جديداً');
+  if (pending.expires_at < Date.now()) fail(422, 'انتهت صلاحية الرمز، اطلب رمزاً جديداً');
+
+  const right = await hmacVerify(c.env.JWT_SECRET, codeKey(id, code), pending.code_hash).catch(() => false);
+  if (!right) {
+    // scope-ok: the account named by the signed ticket
+    await batch(c, [stmt(c, 'UPDATE member_codes SET attempts = attempts + 1 WHERE member_id = ?', id)]);
+    authEvent(c, 'signup_wrong_code');
+    const left = CODE_ATTEMPTS - pending.attempts - 1;
+    fail(422, left > 0 ? `الرمز غير صحيح، بقيت ${left} محاولات` : 'أخطأت في الرمز عدة مرات، اطلب رمزاً جديداً');
+  }
+  // Another account may have confirmed this address meanwhile: the unique index refuses the second.
+  const taken = await first<{ id: number }>(c, 'SELECT id FROM members WHERE email = ? AND email_verified = 1 AND id <> ?', pending.email, id);
+  if (taken) fail(409, 'هذا البريد مستخدم في حساب آخر');
+  await batch(c, [
+    // scope-ok: the account named by the signed ticket, confirmed by its code
+    stmt(c, 'UPDATE members SET email_verified = 1 WHERE id = ? AND email_verified = 0', id),
+    stmt(c, 'DELETE FROM member_codes WHERE member_id = ?', id),
+  ]);
+  await startMemberSession(c, { id, foundation_id: pending.foundation_id, token_version: pending.token_version });
+  return c.json({ id, full_name: pending.full_name, kind: 'member' as const });
+});
+
+// A new code, at most once a minute and five times in all for one account.
+auth.post('/signup/resend', async (c) => {
+  const ip = c.req.header('cf-connecting-ip') ?? 'local';
+  const limiter = await c.env.SIGNUP_LIMITER?.limit({ key: ip });
+  if (limiter && !limiter.success) {
+    authEvent(c, `limited:${c.req.path}`);
+    fail(429, 'محاولات كثيرة، حاول بعد دقيقة');
+  }
+  const { ticket } = await readJson(c, z.strictObject({ ticket: z.string().max(200) }));
+  const id = await readTicket(c, ticket);
+  const pending = await first<{ sends: number; sent_at: number; email: string; full_name: string; email_verified: number }>(
+    c,
+    `SELECT k.sends, k.sent_at, m.email, m.full_name, m.email_verified FROM member_codes k JOIN members m ON m.id = k.member_id WHERE k.member_id = ?`,
+    id,
+  );
+  if (!pending || pending.email_verified) fail(422, 'انتهت مهلة التأكيد، أنشئ الحساب من جديد');
+  const wait = Math.ceil((pending.sent_at + RESEND_SECONDS * 1000 - Date.now()) / 1000);
+  if (wait > 0) fail(429, `انتظر ${wait} ثانية قبل طلب رمز جديد`);
+  if (pending.sends >= MAX_SENDS) fail(429, 'طلبت رموزاً كثيرة، أنشئ الحساب من جديد لاحقاً');
+  if (!(await issueCode(c, { id, email: pending.email, full_name: pending.full_name }, pending.sends + 1))) {
+    fail(502, 'تعذّر إرسال رمز التأكيد إلى بريدك، حاول مرة أخرى');
+  }
+  return c.json({ ok: true });
+});
+
 // Local development only: sign straight in as the first active admin, so the app opens without the
 // login page while it is being redesigned. Refused unless the worker runs with ENVIRONMENT=development
 // (.dev.vars; the live site is "production") and the request comes to localhost.
@@ -99,7 +327,12 @@ auth.post('/dev-login', async (c) => {
 
 auth.post('/logout', async (c) => {
   const claims = await readSessionClaims(c);
-  if (claims) {
+  if (claims?.k === 'm') {
+    await batch(c, [
+      // scope-ok: the signed-in member's own row
+      stmt(c, 'UPDATE members SET token_version = token_version + 1 WHERE id = ? AND token_version = ?', claims.sub, claims.tv),
+    ]).catch(() => undefined);
+  } else if (claims) {
     await batch(c, [
       // scope-ok: the signed-in user's own row, invalidating copied session tokens server-side
       stmt(c, 'UPDATE users SET token_version = token_version + 1 WHERE id = ? AND token_version = ?', claims.sub, claims.tv),
@@ -111,6 +344,18 @@ auth.post('/logout', async (c) => {
 
 // The foundation shown is the one being worked in (for a system admin, the one they entered),
 // with its features read fresh, so the menu follows a change at once.
+// A member is answered here and never reaches the staff check below.
+auth.get('/me', async (c, next) => {
+  const claims = await readSessionClaims(c);
+  if (claims?.k !== 'm') return next();
+  const member = await readMemberSession(c);
+  if (!member) {
+    endSession(c);
+    fail(401, 'انتهت الجلسة، يرجى تسجيل الدخول');
+  }
+  return c.json({ kind: 'member', id: member.id, full_name: member.full_name, phone: member.phone, foundation_id: member.foundation_id, must_change_password: false });
+});
+
 auth.get('/me', requireAuth, async (c) => {
   const session = c.get('user');
   const limit = await c.env.API_LIMITER?.limit({ key: String(session.id) });
@@ -161,6 +406,9 @@ auth.post('/change-password', requireAuth, async (c) => {
   }
   if (!(await verifyPassword(current, user.password_hash))) fail(422, 'كلمة المرور الحالية غير صحيحة');
   if (current === next) fail(422, 'اختر كلمة مرور مختلفة عن الحالية');
+  // the same rules as «إنشاء حساب»: the password an account keeps is never weaker than a new member's
+  const weak = passwordProblem(next, null);
+  if (weak) fail(422, weak);
 
   await batch(c, [
     // scope-ok: the signed-in user's own row

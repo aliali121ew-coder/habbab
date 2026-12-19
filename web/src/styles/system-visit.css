@@ -1,0 +1,33 @@
+/* The "you are inside another foundation" bar shown by Shell.tsx on every page while the system
+   admin visits a foundation. Split from system.css so that page's sheet can load with it alone. */
+.sys-visit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, #d97706 30%, var(--line));
+  background: color-mix(in srgb, #f59e0b 12%, var(--surface));
+  color: var(--ink);
+  font-size: .85rem;
+}
+.sys-visit span { flex: 1 1 170px; min-width: 0; }
+.sys-visit button {
+  flex: none;
+  border: 0;
+  border-radius: 9px;
+  padding: 6px 10px;
+  background: var(--bar-active);
+  color: #fff;
+  font: inherit;
+  font-size: .8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+:root[data-theme="dark"] .sys-visit {
+  border-color: color-mix(in srgb, #f59e0b 35%, transparent);
+  background: color-mix(in srgb, #f59e0b 14%, transparent);
+}
+
