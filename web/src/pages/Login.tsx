@@ -30,10 +30,10 @@ async function offerToSavePassword(form: HTMLFormElement) {
 // The foundation's accounts, shown under the form on the computer. Put each account's address in
 // `url`; an empty one still shows its icon (for the look) but is not a link.
 const SOCIAL: { name: string; url: string; icon: ReactNode }[] = [
-  { name: 'فيسبوك', url: '', icon: <path d="M13.5 22v-8h2.7l.4-3.2h-3.1V8.8c0-.9.3-1.5 1.6-1.5h1.7V4.4a22 22 0 0 0-2.5-.1c-2.5 0-4.1 1.5-4.1 4.2v2.3H7.4V14h2.8v8h3.3Z" /> },
+  { name: 'فيسبوك', url: 'https://www.facebook.com/share/1AP3D6BtSR/', icon: <path d="M13.5 22v-8h2.7l.4-3.2h-3.1V8.8c0-.9.3-1.5 1.6-1.5h1.7V4.4a22 22 0 0 0-2.5-.1c-2.5 0-4.1 1.5-4.1 4.2v2.3H7.4V14h2.8v8h3.3Z" /> },
   { name: 'إنستغرام', url: '', icon: <><rect x="3.2" y="3.2" width="17.6" height="17.6" rx="5" fill="none" stroke="currentColor" strokeWidth="2" /><circle cx="12" cy="12" r="4.1" fill="none" stroke="currentColor" strokeWidth="2" /><circle cx="17.4" cy="6.6" r="1.3" /></> },
-  { name: 'تيليغرام', url: '', icon: <path d="M21.4 3.7 2.9 10.9c-1.3.5-1.2 1.2-.2 1.5l4.7 1.5 1.8 5.5c.2.6.4.8.9.8s.7-.2 1-.5l2.3-2.2 4.8 3.6c.9.5 1.5.2 1.7-.8l3.2-15.2c.3-1.3-.5-1.9-1.5-1.4ZM17.6 7.5l-7.7 7-.3 3.1-1.4-4.5 9-5.7c.4-.2.7 0 .4.1Z" /> },
-  { name: 'واتساب', url: '', icon: <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .1-1.2c0-.1-.2-.2-.4-.3Z" /> },
+  { name: 'تيليغرام', url: 'https://t.me/+9647808337805', icon: <path d="M21.4 3.7 2.9 10.9c-1.3.5-1.2 1.2-.2 1.5l4.7 1.5 1.8 5.5c.2.6.4.8.9.8s.7-.2 1-.5l2.3-2.2 4.8 3.6c.9.5 1.5.2 1.7-.8l3.2-15.2c.3-1.3-.5-1.9-1.5-1.4ZM17.6 7.5l-7.7 7-.3 3.1-1.4-4.5 9-5.7c.4-.2.7 0 .4.1Z" /> },
+  { name: 'واتساب', url: 'https://wa.me/9647808337805', icon: <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .1-1.2c0-.1-.2-.2-.4-.3Z" /> },
   { name: 'يوتيوب', url: '', icon: <path fillRule="evenodd" d="M21.6 7.2a2.5 2.5 0 0 0-1.8-1.8C18.2 5 12 5 12 5s-6.2 0-7.8.4A2.5 2.5 0 0 0 2.4 7.2 26 26 0 0 0 2 12a26 26 0 0 0 .4 4.8 2.5 2.5 0 0 0 1.8 1.8C5.8 19 12 19 12 19s6.2 0 7.8-.4a2.5 2.5 0 0 0 1.8-1.8A26 26 0 0 0 22 12a26 26 0 0 0-.4-4.8ZM10 15V9l5.2 3L10 15Z" /> },
 ];
 
@@ -95,6 +95,24 @@ export function Login({ onDone }: { onDone: () => void }) {
     query.addEventListener('change', update);
     return () => query.removeEventListener('change', update);
   }, []);
+  // Phone: the browser / status bar takes the head's colour (navy or green, day or night), so the clock and
+  // battery show white on it; leaving the page gives the bar back to the app's own colour.
+  useEffect(() => {
+    if (!phone) return;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    const head = { navy: ['#1f3a72', '#182c58'], green: ['#1a6a51', '#134d3b'] }[look.theme][look.dark ? 1 : 0];
+    const page = look.dark ? (look.theme === 'green' ? '#0a1813' : '#0d1426') : '#fbf9f4';
+    meta?.setAttribute('content', head);
+    // pulled past the top it shows the head's colour, past the bottom the page's
+    const root = document.documentElement.style;
+    root.backgroundColor = head;
+    root.backgroundImage = `linear-gradient(${head} 50%, ${page} 50%)`;
+    return () => {
+      root.backgroundColor = '';
+      root.backgroundImage = '';
+      (window as { syncThemeColor?: () => void }).syncThemeColor?.();
+    };
+  }, [phone, look.theme, look.dark]);
   // While typing: the field that is being typed in pulses, and the logo on the green side glows.
   const [typing, setTyping] = useState<'' | 'user' | 'pass'>('');
   const [tick, setTick] = useState(0);
@@ -221,7 +239,7 @@ export function Login({ onDone }: { onDone: () => void }) {
         {error && <p className="form-error" role="alert">{error}</p>}
         <button type="submit" className="btn primary block" disabled={busy}>
           {busy ? <span className="login-spin" aria-hidden /> : null}
-          <span>{busy ? 'جارٍ الدخول…' : 'دخول'}</span>
+          <span>{busy ? 'جارٍ الدخول…' : <><span className="login-t-phone">تسجيل الدخول</span><span className="login-t-desk">دخول</span></>}</span>
           {!busy && <ArrowLeft className="login-go" size={19} aria-hidden />}
         </button>
         <p className="login-switch">ليس لديك حساب؟ <button type="button" onClick={() => { setSignup(true); setHelp(false); }}>إنشاء حساب</button></p>
