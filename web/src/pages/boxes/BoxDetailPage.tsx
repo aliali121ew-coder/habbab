@@ -235,12 +235,13 @@ export function BoxDetailPage({ me }: { me: Me }) {
       )}
 
       {editing && box && (
-        <BoxDialog box={box} delegates={box.delegates} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); void load(); }} />
+        <BoxDialog box={box} delegates={box.delegates} foundation={me.foundation_name} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); void load(); }} />
       )}
       {collecting && box && (
         <CollectionDialog
           boxId={box.id}
           holder={box.holder_name}
+          code={box.code}
           collection={collecting.collection}
           defaultDate={collecting.date}
           currency={me.currency}

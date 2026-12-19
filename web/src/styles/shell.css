@@ -997,3 +997,206 @@ html.theme-switching, html.theme-switching *, html.theme-switching *::before, ht
 @media (prefers-reduced-transparency: reduce) {
   .stage :is(.dd-card, .dd-mcard, .ar-item, .ar-source, .rq-box, .rq-window, .rq-empty, .rq-card, .yl-panel, .yl-kpi) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 }
+
+/* Night: the phone/tablet side menu takes exactly the page cards' night glass (the same colour,
+   top tint and edge as the boxes / delegate cards). */
+@media (max-width: 1023.98px) {
+  :root[data-theme="dark"] .rail {
+    background:
+      linear-gradient(180deg, color-mix(in srgb, var(--bar-active) 12%, transparent), transparent 55%),
+      color-mix(in srgb, color-mix(in srgb, var(--bar-active) 18%, #0a1122) 80%, transparent) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(1.5);
+    backdrop-filter: blur(18px) saturate(1.5);
+    border-inline-end: 1px solid color-mix(in srgb, var(--bar-active) 38%, transparent);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--bar-active) 40%, transparent), 0 20px 60px rgb(0 0 0 / 50%);
+  }
+}
+
+/* Phone/tablet side menu open, day and night, on every page: the page behind goes blurred and the
+   menu glows softly in the theme colour along its edge. */
+@media (max-width: 1023.98px) {
+  .scrim {
+    background: rgb(15 23 42 / 30%) !important;
+    -webkit-backdrop-filter: blur(6px) saturate(1.1);
+    backdrop-filter: blur(6px) saturate(1.1);
+    animation: scrim-in .25s ease-out both;
+  }
+  :root[data-theme="dark"] .scrim { background: rgb(2 6 23 / 45%) !important; }
+  @keyframes scrim-in { from { opacity: 0; } to { opacity: 1; } }
+  .rail.open {
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--bar-active) 35%, transparent),
+      0 0 34px 2px color-mix(in srgb, var(--bar-active) 40%, transparent),
+      0 20px 60px rgb(0 0 0 / 35%) !important;
+  }
+  :root[data-theme="dark"] .rail.open {
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--bar-active) 40%, transparent),
+      0 0 0 1px color-mix(in srgb, var(--bar-active) 45%, transparent),
+      0 0 40px 4px color-mix(in srgb, var(--bar-active) 45%, transparent),
+      0 20px 60px rgb(0 0 0 / 50%) !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) { .scrim { animation: none; } }
+/* Phone/tablet side menu: no visible scrollbar line on its edge (it still scrolls by touch). */
+@media (max-width: 1023.98px) {
+  .rail { scrollbar-width: none; }
+  .rail::-webkit-scrollbar { display: none; width: 0; height: 0; }
+}
+/* Night, phone/tablet side menu: the current page (and hover) is highlighted in white. */
+@media (max-width: 1023.98px) {
+  :root:root[data-theme="dark"] .rail .rail-nav a.active {
+    background: #fff !important;
+    color: color-mix(in srgb, var(--bar-active) 80%, #0a1122) !important;
+    box-shadow: 0 6px 18px -8px rgb(255 255 255 / 35%) !important;
+  }
+  :root:root[data-theme="dark"] .rail .rail-nav a:not(.active):hover { background: rgb(255 255 255 / 10%) !important; }
+}
+/* Night, phone/tablet side menu: solid (nothing from the page shows through it) in the cards' colour
+   as it looks on the page; the page behind is darker and more blurred. */
+@media (max-width: 1023.98px) {
+  :root[data-theme="dark"] .rail {
+    background:
+      linear-gradient(180deg, color-mix(in srgb, var(--bar-active) 12%, transparent), transparent 55%),
+      color-mix(in srgb, color-mix(in srgb, var(--bar-active) 18%, #0a1122) 82%, #070b16) !important;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .scrim { -webkit-backdrop-filter: blur(14px) saturate(1.05); backdrop-filter: blur(14px) saturate(1.05); background: rgb(15 23 42 / 42%) !important; }
+  :root[data-theme="dark"] .scrim { background: rgb(2 6 23 / 62%) !important; }
+}
+/* Day, phone/tablet side menu: frosted glass — light and see-through, the page behind blurred,
+   a thin white edge. (Night stays solid.) */
+@media (max-width: 1023.98px) {
+  :root:not([data-theme="dark"]) .rail {
+    background:
+      linear-gradient(180deg, color-mix(in srgb, var(--bar-active) 8%, transparent), transparent 50%),
+      rgb(255 255 255 / 62%) !important;
+    -webkit-backdrop-filter: blur(22px) saturate(1.7);
+    backdrop-filter: blur(22px) saturate(1.7);
+    border-inline-end: 1px solid rgb(255 255 255 / 75%);
+  }
+  :root:not([data-theme="dark"]) .rail .rail-nav a:not(.active) .rail-nav-icon { background: rgb(255 255 255 / 55%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 70%); }
+  :root:not([data-theme="dark"]) .scrim { background: rgb(15 23 42 / 18%) !important; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+}
+
+/* Side menu polish (phone/tablet, day and night) — designer pass:
+   1) icons: theme-tinted tiles instead of charcoal; the account card matches;
+   2) the foundation head is left as it was;
+   3) blur: a soft shadow instead of the neon glow, and a darker, even page behind at night. */
+@media (max-width: 1023.98px) {
+  /* 1 — icons */
+  .rail .rail-nav a:not(.active) .rail-nav-icon {
+    background: color-mix(in srgb, var(--bar-active) 10%, transparent) !important;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bar-active) 18%, transparent) !important;
+    color: color-mix(in srgb, var(--bar-active) 75%, var(--ink)) !important;
+  }
+  :root[data-theme="dark"] .rail .rail-nav a:not(.active) .rail-nav-icon {
+    background: color-mix(in srgb, var(--bar-active) 14%, transparent) !important;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bar-active) 26%, transparent) !important;
+    color: color-mix(in srgb, var(--bar-active) 45%, #e2e8f0) !important;
+  }
+  .rail .rail-nav a.active .rail-nav-icon { background: var(--bar-active) !important; color: #fff !important; box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--bar-active) 70%, transparent) !important; }
+  .rail .rail-account-btn {
+    background: color-mix(in srgb, var(--bar-active) 8%, rgb(255 255 255 / 55%)) !important;
+    border-color: color-mix(in srgb, var(--bar-active) 20%, transparent) !important;
+  }
+  :root[data-theme="dark"] .rail .rail-account-btn {
+    background: color-mix(in srgb, var(--bar-active) 14%, transparent) !important;
+    border-color: color-mix(in srgb, var(--bar-active) 28%, transparent) !important;
+  }
+
+  /* 3 — blur and edge */
+  .rail.open, :root[data-theme="dark"] .rail.open {
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--bar-active) 18%, transparent), 0 24px 60px -10px rgb(0 0 0 / 45%) !important;
+  }
+  :root[data-theme="dark"] .rail { border-inline-end-color: color-mix(in srgb, var(--bar-active) 22%, transparent); }
+  :root[data-theme="dark"] .scrim { background: rgb(2 6 23 / 74%) !important; -webkit-backdrop-filter: blur(18px) saturate(.8); backdrop-filter: blur(18px) saturate(.8); }
+}
+
+/* Side menu hover / press (phone/tablet): a soft theme tint, not white. */
+@media (max-width: 1023.98px) {
+  :root:root .rail .rail-nav a:not(.active):hover,
+  :root:root .rail .rail-nav a:not(.active):active { background: color-mix(in srgb, var(--bar-active) 12%, transparent) !important; color: var(--ink); }
+  :root:root[data-theme="dark"] .rail .rail-nav a:not(.active):hover,
+  :root:root[data-theme="dark"] .rail .rail-nav a:not(.active):active { background: color-mix(in srgb, var(--bar-active) 20%, transparent) !important; }
+}
+
+/* The account popup (password, sign-out, palette) stands out: solid, a theme-tinted edge and a deep shadow. */
+@media (max-width: 1023.98px) {
+  .rail .rail-account-pop {
+    background: var(--surface) !important;
+    border: 1px solid color-mix(in srgb, var(--bar-active) 28%, var(--line)) !important;
+    box-shadow: 0 18px 44px -10px rgb(15 23 42 / 45%), 0 0 0 4px color-mix(in srgb, var(--bar-active) 8%, transparent) !important;
+  }
+  :root[data-theme="dark"] .rail .rail-account-pop {
+    background: color-mix(in srgb, var(--bar-active) 14%, #0d1424) !important;
+    box-shadow: 0 18px 44px -10px rgb(0 0 0 / 80%), 0 0 0 4px color-mix(in srgb, var(--bar-active) 12%, transparent) !important;
+  }
+}
+
+/* Account — new design (card in the side menu, its popup, and the round avatar in the top bar).
+   Colours come from the theme, in light and dark. */
+.rail .rail-account-btn {
+  display: flex !important; align-items: center; gap: 12px; padding: 10px 12px !important; border-radius: 20px !important;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--bar-active) 16%, transparent), color-mix(in srgb, var(--bar-active) 4%, transparent)) !important;
+  border: 1px solid color-mix(in srgb, var(--bar-active) 26%, transparent) !important;
+  transition: border-color .15s, background .15s;
+}
+.rail .rail-account-btn.open { border-color: var(--bar-active) !important; }
+.rail .rail-user-avatar {
+  position: relative; flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 15px;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--bar-active) 70%, #fff), var(--bar-active) 55%, color-mix(in srgb, var(--bar-active) 75%, #000)) !important;
+  color: #fff !important; font-size: 1.15rem; font-weight: 800;
+  box-shadow: 0 6px 14px -6px color-mix(in srgb, var(--bar-active) 80%, transparent), inset 0 1px 0 rgb(255 255 255 / 35%);
+}
+.rail-user-dot, .topbar-avatar-dot {
+  position: absolute; inset-block-end: -2px; inset-inline-start: -2px; width: 12px; height: 12px; border-radius: 50%;
+  background: #22c55e; border: 2px solid var(--surface);
+}
+.rail .rail-user-info strong { font-size: .95rem; font-weight: 800; }
+.rail .rail-user-info small { color: var(--ink-3); font-size: .74rem; }
+.rail .rail-account-ic {
+  display: grid; place-items: center; width: 30px; height: 30px; margin-inline-start: auto; border-radius: 10px;
+  background: color-mix(in srgb, var(--bar-active) 14%, transparent); color: var(--bar-active); transition: transform .2s;
+}
+.rail .rail-account-btn:not(.open) .rail-account-ic { transform: rotate(180deg); }
+
+.rail .rail-account-pop { padding: 10px !important; gap: 6px !important; border-radius: 22px !important; animation: acct-pop .18s ease-out both; }
+@keyframes acct-pop { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: none; } }
+.rail-pop-head {
+  display: flex; align-items: center; gap: 10px; padding: 10px; margin-bottom: 2px; border-radius: 16px;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--bar-active) 85%, #fff), var(--bar-active) 60%, color-mix(in srgb, var(--bar-active) 80%, #000));
+  color: #fff;
+}
+.rail-pop-avatar { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 13px; background: rgb(255 255 255 / 22%); border: 1px solid rgb(255 255 255 / 35%); font-weight: 800; font-size: 1.05rem; }
+.rail-pop-who { display: grid; min-width: 0; }
+.rail-pop-who strong { font-size: .92rem; font-weight: 800; white-space: nowrap; }
+.rail-pop-who small { color: rgb(255 255 255 / 82%); font-size: .72rem; }
+.rail .rail-pop-item {
+  display: flex !important; align-items: center; gap: 10px; min-height: 54px; padding: 8px 10px !important; border-radius: 14px !important;
+  background: transparent; text-align: start;
+}
+.rail .rail-pop-item:hover { background: color-mix(in srgb, var(--bar-active) 10%, transparent) !important; }
+.rail-pop-ic { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 11px; background: color-mix(in srgb, var(--bar-active) 14%, transparent); color: var(--bar-active); }
+.rail-pop-txt { display: grid; min-width: 0; flex: 1; }
+.rail-pop-txt b { color: var(--ink); font-size: .9rem; font-weight: 700; }
+.rail-pop-txt small { color: var(--ink-3); font-size: .7rem; }
+.rail-pop-go { color: var(--ink-3); flex: none; }
+.rail .rail-pop-out { margin-top: 2px; border-top: 1px solid var(--line) !important; border-radius: 0 0 14px 14px !important; padding-top: 10px !important; background: transparent !important; }
+.rail .rail-pop-out:hover { background: color-mix(in srgb, #ef4444 8%, transparent) !important; }
+.rail-pop-out .rail-pop-ic { background: color-mix(in srgb, #ef4444 12%, transparent); color: #dc2626; }
+.rail-pop-out .rail-pop-txt b { color: #dc2626; }
+:root[data-theme="dark"] .rail-pop-out .rail-pop-ic, :root[data-theme="dark"] .rail-pop-out .rail-pop-txt b { color: #f87171; }
+
+.topbar-avatar.topbar-avatar {
+  position: relative; display: grid; place-items: center; padding: 2px; border: 0; border-radius: 50%;
+  background: conic-gradient(from 210deg, var(--bar-active), color-mix(in srgb, var(--bar-active) 45%, #fff), var(--bar-active)) !important;
+  box-shadow: 0 6px 14px -6px color-mix(in srgb, var(--bar-active) 80%, transparent);
+}
+.topbar-avatar-in {
+  display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--bar-active) 70%, #fff), var(--bar-active) 60%, color-mix(in srgb, var(--bar-active) 75%, #000));
+  border: 2px solid var(--surface); color: #fff; font-weight: 800;
+}
+.topbar-avatar-dot { width: 11px; height: 11px; }

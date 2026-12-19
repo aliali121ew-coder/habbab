@@ -5,9 +5,11 @@ interface Props {
   title: string;
   onClose: () => void;
   children: ReactNode;
+  /** Extra class on the dialog, for a page's own layout of it (a wider window, say). */
+  className?: string;
 }
 
-export function Modal({ title, onClose, children }: Props) {
+export function Modal({ title, onClose, children, className }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -16,7 +18,7 @@ export function Modal({ title, onClose, children }: Props) {
   }, []);
 
   return (
-    <dialog ref={ref} className="modal" aria-label={title} onClose={onClose}>
+    <dialog ref={ref} className={className ? `modal ${className}` : 'modal'} aria-label={title} onClose={onClose}>
       <header className="modal-head">
         <h2>{title}</h2>
         <button type="button" className="icon-btn" aria-label="إغلاق" onClick={() => ref.current?.close()}>

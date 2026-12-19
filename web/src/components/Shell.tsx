@@ -384,28 +384,21 @@ export function Shell({ me, onSignedOut, children }: Props) {
         <div className="rail-foot" ref={accountRef}>
           {accountOpen && (
             <div className="rail-account-pop" role="menu" aria-label="خيارات الحساب">
-              <div className="rail-pop-swatches" role="group" aria-label="ألوان الثيم">
-                {PALETTES.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    aria-label={item.label}
-                    title={item.label}
-                    aria-pressed={palette === item.id}
-                    className={`rail-pop-swatch swatch-${item.id}${palette === item.id ? ' active' : ''}`}
-                    onClick={() => setPalette(item.id)}
-                  >
-                    {palette === item.id && <Check size={14} aria-hidden />}
-                  </button>
-                ))}
+              <div className="rail-pop-head">
+                <span className="rail-pop-avatar" aria-hidden>{initialOf(me.full_name) || <User size={20} />}</span>
+                <span className="rail-pop-who">
+                  <strong>{me.full_name}</strong>
+                  <small>{ROLE_LABELS[me.role]}</small>
+                </span>
               </div>
               <button type="button" role="menuitem" className="rail-pop-item" onClick={() => { setAccountOpen(false); setOpen(false); setPwOpen(true); }}>
-                <KeyRound size={17} aria-hidden />
-                <span>تغيير كلمة المرور</span>
+                <span className="rail-pop-ic" aria-hidden><KeyRound size={17} /></span>
+                <span className="rail-pop-txt"><b>تغيير كلمة المرور</b><small>حماية حسابك</small></span>
+                <ChevronLeft size={16} className="rail-pop-go" aria-hidden />
               </button>
               <button type="button" role="menuitem" className="rail-pop-item rail-pop-out" onClick={() => { setAccountOpen(false); void signOut(); }}>
-                <LogOut size={17} aria-hidden />
-                <span>تسجيل الخروج</span>
+                <span className="rail-pop-ic" aria-hidden><LogOut size={17} /></span>
+                <span className="rail-pop-txt"><b>تسجيل الخروج</b><small>إنهاء الجلسة على هذا الجهاز</small></span>
               </button>
             </div>
           )}
@@ -416,7 +409,7 @@ export function Shell({ me, onSignedOut, children }: Props) {
             aria-expanded={accountOpen}
             onClick={() => setAccountOpen((v) => !v)}
           >
-            <span className="rail-user-avatar" aria-hidden>{initialOf(me.full_name) || <User size={18} />}</span>
+            <span className="rail-user-avatar" aria-hidden>{initialOf(me.full_name) || <User size={18} />}<i className="rail-user-dot" /></span>
             <span className="rail-user-info">
               <strong>{me.full_name}</strong>
               <small>{ROLE_LABELS[me.role]}</small>
@@ -465,7 +458,8 @@ export function Shell({ me, onSignedOut, children }: Props) {
               title={`${me.full_name} — ${ROLE_LABELS[me.role]}`}
               onClick={() => setOpen(true)}
             >
-              {initialOf(me.full_name)}
+              <span className="topbar-avatar-in">{initialOf(me.full_name)}</span>
+              <i className="topbar-avatar-dot" aria-hidden />
             </button>
             {hasFeature(me, 'requests') && (me.role === 'admin' || me.role === 'delegate') && <NotificationBell />}
             <ThemeMenu palette={palette} onPick={setPalette} />

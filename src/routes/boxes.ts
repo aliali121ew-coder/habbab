@@ -46,6 +46,18 @@ interface BoxRow {
 
 const BOX_COLUMNS = 'b.id, b.code, b.holder_name, b.delegate_id, b.phone, b.work, b.address, b.delivered_on, b.status, b.notes';
 
+// A box number belongs to one box: «07», «٧» and «7» are the same number. A returned box keeps its
+// number; only a deleted box frees it.
+export const codeKey = (code: string) => code.trim().replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).toUpperCase().replace(/^0+(?=\d)/, '');
+
+async function checkCode(c: Parameters<typeof first>[0], code: string | null | undefined, exceptId?: number) {
+  if (!code) return;
+  const rows = await all<{ id: number; code: string; holder_name: string }>(c,
+    'SELECT id, code, holder_name FROM charity_boxes WHERE foundation_id = ? AND deleted_at IS NULL AND code IS NOT NULL', fid(c));
+  const taken = rows.find((row) => row.id !== exceptId && codeKey(row.code) === codeKey(code));
+  if (taken) fail(409, `رقم الصندوق ${code} محجوز لصندوق ${taken.holder_name}`);
+}
+
 // A delegate holder's name comes from the users table, so the box never drifts from it.
 async function holder(c: Parameters<typeof first>[0], delegateId: number | null | undefined, name: string) {
   if (!delegateId) {
@@ -146,6 +158,7 @@ boxes.get('/:id', async (c) => {
 boxes.post('/', async (c) => {
   const body = await readJson(c, z.object(boxBody));
   const person = await holder(c, body.delegate_id, body.holder_name);
+  await checkCode(c, body.code);
   const [inserted] = await batch(c, [
     stmt(c,
       `INSERT INTO charity_boxes (foundation_id, code, holder_name, delegate_id, phone, work, address, delivered_on, status, notes, created_by)
@@ -162,6 +175,7 @@ boxes.patch('/:id', async (c) => {
   const body = await readJson(c, z.object(boxBody).partial().strict());
   const current = await first<BoxRow>(c, `SELECT ${BOX_COLUMNS} FROM charity_boxes b WHERE b.id = ? AND b.foundation_id = ? AND b.deleted_at IS NULL`, id, fid(c));
   if (!current) fail(404, 'الصندوق غير موجود');
+  if (body.code !== undefined) await checkCode(c, body.code, id);
   const next: Partial<BoxRow> = {};
   (['code', 'phone', 'work', 'address', 'delivered_on', 'status', 'notes'] as const).forEach((key) => {
     if (body[key] !== undefined) (next as Record<string, unknown>)[key] = body[key];
