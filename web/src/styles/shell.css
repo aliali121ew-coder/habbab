@@ -1234,3 +1234,45 @@ html.theme-switching, html.theme-switching *, html.theme-switching *::before, ht
   :root:not([data-theme="dark"]) .rail .rail-section { color: color-mix(in srgb, var(--ink) 70%, var(--bar-active)); font-weight: 700; }
   :root:not([data-theme="dark"]) .rail .rail-section::before, :root:not([data-theme="dark"]) .rail .rail-section::after { background: color-mix(in srgb, var(--bar-active) 18%, var(--line)); }
 }
+
+/* Side menu foundation card blends into the menu (no shadow):
+   1) the picture is calmed and tinted toward the menu's navy;
+   2) at night its lower part melts into the menu colour instead of ending on a hard line;
+   3) no heavy shadow;
+   4) the close button is a rounded tile like the menu's icon tiles. */
+@media (max-width: 1023.98px) {
+  .drawer-head { border-radius: 0 !important; box-shadow: none !important; padding-bottom: 18px; }
+  .drawer-head::before {
+    content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+    background: color-mix(in srgb, color-mix(in srgb, var(--bar-active) 18%, #0a1122) 30%, transparent);
+    -webkit-backdrop-filter: saturate(.7) brightness(.92);
+    backdrop-filter: saturate(.7) brightness(.92);
+  }
+  :root[data-theme="dark"] .drawer-head::after {
+    content: ""; position: absolute; inset: auto 0 0; height: 55%; z-index: 0; pointer-events: none;
+    background: linear-gradient(180deg, transparent,
+      color-mix(in srgb, color-mix(in srgb, var(--bar-active) 18%, #0a1122) 82%, #070b16));
+  }
+  :root:not([data-theme="dark"]) .drawer-head { border-end-start-radius: 22px !important; border-end-end-radius: 22px !important; }
+  .drawer-crest, .drawer-title { z-index: 1; }
+  .drawer-close {
+    z-index: 2; border-radius: 12px !important;
+    background: color-mix(in srgb, var(--bar-active) 22%, rgb(7 22 48 / 45%)) !important;
+    border: 1px solid color-mix(in srgb, var(--bar-active) 35%, rgb(255 255 255 / 15%));
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  }
+}
+
+/* Foundation card lighting: the card itself glows — a lit edge in the theme colour along its sides
+   and bottom, and a soft light spilling beneath it (the logo and name stay as they were). */
+@media (max-width: 1023.98px) {
+  .drawer-head {
+    border-end-start-radius: 22px !important; border-end-end-radius: 22px !important;
+    box-shadow:
+      inset 0 -1.5px 0 color-mix(in srgb, var(--bar-active) 70%, #fff),
+      inset 1px 0 0 color-mix(in srgb, var(--bar-active) 45%, transparent),
+      inset -1px 0 0 color-mix(in srgb, var(--bar-active) 45%, transparent),
+      0 8px 26px -4px color-mix(in srgb, var(--bar-active) 55%, transparent) !important;
+  }
+  :root[data-theme="dark"] .drawer-head::after { display: none; }
+}
