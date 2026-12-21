@@ -129,3 +129,136 @@
     border-radius: 20px;
   }
 }
+
+/* ── New request on a computer: one tidy panel — a header row (back, title, step and progress),
+   the question, then the six types as wide rows of icon + words (the phone keeps its tiles). ── */
+@media (min-width: 768px) {
+  /* Two columns: everything spans both, but the step and its bar overlay the header row's end. */
+  .rq.rq-wizard { max-width: 1040px; gap: 18px; padding-top: 8px; grid-template-columns: minmax(0, 1fr) minmax(0, 380px); }
+  .rq-wizard > * { grid-column: 1 / -1; }
+  .rq-wizard .rq-topbar {
+    justify-content: flex-start; gap: 12px; min-height: 0; margin: 0; padding: 14px 18px;
+    border: 1px solid var(--line); border-radius: 20px; background: var(--surface);
+  }
+  .rq-wizard .rq-topbar .rq-back {
+    position: static; width: 40px; height: 40px; border: 1px solid var(--line); background: var(--surface);
+  }
+  .rq-wizard .rq-topbar .rq-back:hover { border-color: var(--rq-line); color: var(--rq); }
+  .rq-wizard .rq-topbar h1 { font-size: 1.15rem; }
+  .rq-wizard > .rq-topbar { grid-row: 1; }
+  .rq-wizard > .rq-progress { grid-row: 1; grid-column: 2; align-self: center; position: relative; z-index: 1; padding-inline-end: 20px; font-size: .82rem; }
+  .rq-wizard .rq-ask { text-align: start; padding-inline: 4px; }
+  .rq-wizard .rq-ask h2 { margin: 4px 0 0; font-size: 1.2rem; }
+  .rq-wizard .rq-ask p { font-size: .88rem; }
+  .rq-wizard .rq-kinds { gap: 12px; }
+  .rq-wizard .rq-kind {
+    display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; align-items: center;
+    column-gap: 14px; row-gap: 2px; min-height: 0; padding: 16px 18px; border-radius: 18px;
+    transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease;
+  }
+  .rq-wizard .rq-kind .rq-ic { grid-row: 1 / span 2; width: 48px; height: 48px; border-radius: 14px; }
+  .rq-wizard .rq-kind strong { margin: 0; align-self: end; font-size: .98rem; white-space: nowrap; }
+  .rq-wizard .rq-kind small { align-self: start; font-size: .78rem; line-height: 1.5; }
+  .rq-wizard .rq-kind:hover { border-color: var(--rq-line); box-shadow: 0 10px 24px -18px rgb(15 23 42 / 45%); transform: translateY(-1px); }
+  .rq-wizard .rq-kind:focus-visible { outline: 2px solid var(--rq); outline-offset: 2px; }
+  :root[data-theme="dark"] .rq-wizard .rq-topbar,
+  :root[data-theme="dark"] .rq-wizard .rq-topbar .rq-back { background: var(--glass, var(--surface)); border-color: var(--glass-line, var(--line)); }
+  :root[data-theme="dark"] .rq-wizard .rq-kind:hover { box-shadow: none; }
+}
+@media (min-width: 768px) and (max-width: 900px) {
+  .rq-wizard .rq-kinds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Choosing the type on a computer fills the screen: the whole width, and the six types share the
+   height left under the question as big tiles (icon, name, hint — centred). */
+@media (min-width: 1024px) {
+  .rq.rq-wizard.step-1 {
+    max-width: none; padding-inline: clamp(8px, 1.5vw, 32px); padding-bottom: 16px;
+    min-height: calc(100dvh - 110px); grid-template-rows: auto auto minmax(0, 1fr); align-content: stretch;
+  }
+  .rq-wizard.step-1 .rq-kinds { grid-template-rows: repeat(2, minmax(170px, 1fr)); gap: clamp(12px, 1.2vw, 22px); }
+  .rq-wizard.step-1 .rq-kind {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    padding: 24px; text-align: center; border-radius: 24px;
+  }
+  .rq-wizard.step-1 .rq-kind .rq-ic { width: clamp(56px, 4.4vw, 76px); height: clamp(56px, 4.4vw, 76px); border-radius: 20px; margin-bottom: 10px; }
+  .rq-wizard.step-1 .rq-kind .rq-ic svg { width: 46%; height: 46%; }
+  .rq-wizard.step-1 .rq-kind strong { align-self: center; font-size: clamp(1.05rem, .9rem + .4vw, 1.35rem); }
+  .rq-wizard.step-1 .rq-kind small { align-self: center; font-size: clamp(.82rem, .75rem + .2vw, .95rem); max-width: 32ch; }
+  .rq-wizard.step-1 .rq-kind:hover { transform: translateY(-2px); }
+}
+
+/* The location step on a computer: 90% of the screen, the address card and its fields in a column
+   at the start, a tall map filling the rest — both the height of the screen under the header. */
+@media (min-width: 1024px) {
+  .rq.rq-wizard.step-2 {
+    width: 90%; max-width: none; padding-bottom: 16px;
+    grid-template-columns: clamp(380px, 30vw, 500px) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr); column-gap: 20px; row-gap: 18px;
+    min-height: calc(100dvh - 110px); align-content: stretch;
+  }
+  .rq-wizard.step-2 > .rq-progress { justify-self: end; width: min(380px, 100%); }
+  .rq-wizard.step-2 > .rq-place-sheet {
+    grid-column: 1; grid-row: 2; align-self: stretch; align-content: start; margin: 0; padding: 22px;
+    border: 1px solid var(--line); border-radius: 24px; box-shadow: 0 18px 40px -30px rgb(15 23 42 / 35%);
+  }
+  .rq-wizard.step-2 > .rq-place-sheet .rq-grip { display: none; }
+  /* The button sits at the bottom of the column, however tall the screen. */
+  .rq-wizard.step-2 > .rq-place-sheet { display: flex; flex-direction: column; }
+  .rq-wizard.step-2 > .rq-place-sheet > .rq-primary { margin-top: auto; }
+  .rq-wizard.step-2 > .rq-map-live {
+    grid-column: 2; grid-row: 2; height: auto; min-height: 460px; margin: 0; border-radius: 24px;
+    border: 1px solid var(--line); box-shadow: 0 18px 40px -30px rgb(15 23 42 / 35%);
+  }
+  .rq-wizard.step-2 > .rq-map-live.rq-map-off { height: auto; min-height: 460px; border-style: dashed; border-color: var(--rq-line); font-size: 1rem; }
+  .rq-wizard.step-2 > .rq-map-live.rq-map-off svg { width: 44px; height: 44px; }
+  :root[data-theme="dark"] .rq-wizard.step-2 > .rq-place-sheet,
+  :root[data-theme="dark"] .rq-wizard.step-2 > .rq-map-live { box-shadow: none; }
+  :root[data-theme="dark"] .rq-wizard.step-2 > .rq-place-sheet { background: var(--glass, var(--surface)); border-color: var(--glass-line, var(--line)); }
+}
+
+/* The last step on a computer: one big card the height of the screen (no scrolling) holding the
+   header, then three columns of smaller cards — the summary with the submit button; personal
+   details over the referral; the request's details, its description growing to fill the height. */
+@media (min-width: 1024px) {
+  .rq.rq-wizard.step-3 {
+    width: 90%; max-width: none; height: calc(100dvh - 110px); min-height: 600px; overflow: hidden;
+    padding: 18px; border-radius: 28px; border: 1px solid var(--line); background: var(--surface);
+    box-shadow: 0 24px 50px -36px rgb(15 23 42 / 40%);
+    grid-template-columns: clamp(270px, 21vw, 360px) minmax(0, 1fr) minmax(0, 1.1fr);
+    grid-template-rows: auto minmax(0, auto) minmax(0, 1fr); column-gap: 16px; row-gap: 16px; align-content: stretch;
+  }
+  .rq-wizard.step-3 > .rq-topbar { grid-column: 1 / -1; padding: 0 2px 14px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; }
+  .rq-wizard.step-3 > .rq-progress { grid-column: 3; justify-self: end; width: min(360px, 100%); padding-bottom: 14px; padding-inline-end: 4px; }
+  .rq-wizard.step-3 > .rq-sum { grid-column: 1; grid-row: 2 / span 2; display: flex; flex-direction: column; gap: 14px; padding: 18px; border-radius: 20px; }
+  .rq-wizard.step-3 > .rq-sum .rq-sum-submit { margin-top: auto; }
+  .rq-wizard.step-3 > .rq-fcard {
+    gap: 12px; min-height: 0; padding: 16px 18px; border-radius: 20px; border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--ink) 1.5%, var(--surface));
+  }
+  .rq-wizard.step-3 > .rq-fc-person { grid-column: 2; grid-row: 2; align-content: start; }
+  .rq-wizard.step-3 > .rq-fc-ref { grid-column: 2; grid-row: 3; align-content: start; }
+  .rq-wizard.step-3:not(:has(.rq-fc-ref)) > .rq-fc-person { grid-row: 2 / span 2; }
+  .rq-wizard.step-3 > .rq-fc-details { grid-column: 3; grid-row: 2 / span 2; display: flex; flex-direction: column; }
+  .rq-wizard.step-3 .rq-field-grow { flex: 1; min-height: 0; grid-template-rows: auto minmax(0, 1fr); }
+  .rq-wizard.step-3 .rq-field-grow .rq-area { height: 100%; }
+  .rq-wizard.step-3 .rq-field-grow textarea { height: 100%; min-height: 80px; resize: none; }
+  .rq-wizard.step-3 .rq-section { font-size: 1rem; }
+  .rq-wizard.step-3 .rq-section::before { height: 18px; }
+  .rq-wizard.step-3 .rq-form .rq-input { min-height: 48px; }
+  .rq-wizard.step-3 .rq-two { gap: 12px; }
+  .rq-wizard.step-3 > .rq-submit { display: none; }
+  .rq-wizard.step-3 .rq-sum-checks { display: grid; gap: 8px; padding: 14px 0 2px; border-top: 1px dashed var(--line); }
+  .rq-sum-checks li { display: flex; align-items: center; gap: 8px; font-size: .84rem; color: var(--ink-3); }
+  .rq-sum-checks li svg { color: color-mix(in srgb, var(--ink) 22%, transparent); }
+  .rq-sum-checks li.ok { color: var(--ink); font-weight: 700; }
+  .rq-sum-checks li.ok svg { color: #10b981; }
+  .rq-wizard.step-3 .rq-sum-submit { display: grid; gap: 8px; }
+  :root[data-theme="dark"] .rq.rq-wizard.step-3 { background: var(--glass, var(--surface)); border-color: var(--glass-line, var(--line)); box-shadow: none; }
+  :root[data-theme="dark"] .rq-wizard.step-3 > .rq-fcard { background: color-mix(in srgb, #fff 3%, transparent); border-color: var(--glass-line, var(--line)); }
+}
+/* The referral card fills its share of the height; the delegate rows scroll inside it. */
+@media (min-width: 1024px) {
+  .rq-wizard.step-3 > .rq-fc-ref { display: flex; flex-direction: column; }
+  .rq-wizard.step-3 > .rq-fc-ref .rq-dpick { flex: 1; }
+}

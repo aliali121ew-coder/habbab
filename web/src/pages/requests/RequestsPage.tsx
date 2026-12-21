@@ -5,7 +5,9 @@ import {
   Crosshair, CalendarClock, ClipboardCheck, Copy, Link2, List, Map as MapIcon, Navigation, PackageCheck, RefreshCw, Share2, UserCheck, type LucideIcon,
 } from 'lucide-react';
 import { api, forgetRecent } from '../../api';
+import { numDate, weekdayOf } from '../../format';
 import { StateMessage } from '../../components/StateMessage';
+import { useIsPhone } from '../../useIsPhone';
 import {
   BABIL_DISTRICTS, BABIL_PROVINCE, babilDistrictCoords, distanceKm, formatBabilArea,
   HASHIMIYAH_DISTRICT, HASHIMIYAH_NEIGHBORHOODS, nearestBabilDistrict, parseBabilArea, PROVINCES, provinceCoords,
@@ -601,7 +603,7 @@ function WindowPanel() {
   }
 
   if (!w) return error ? <p className="rq-error">{error}</p> : null;
-  const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString('ar-IQ-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }) : '');
+  const fmt = (iso: string | null) => (iso ? `${weekdayOf(iso)} ${numDate(iso)} · ${new Date(iso).toLocaleTimeString('ar-IQ-u-nu-latn', { hour: 'numeric', minute: '2-digit' })}` : '');
 
   return (
     <section className={`rq-window st-${state}`}>
@@ -666,6 +668,43 @@ function PlaceCard({ r }: { r: Partial<Request> }) {
   );
 }
 
+/** The referral on a computer: every delegate as a row to pick (with «بدون مندوب» first), and a
+ *  search by name when there are many. The phone keeps its drop-down list. */
+function DelegatePicker({ delegates, value, onPick }: { delegates: Delegate[]; value: number | null; onPick: (id: number | null) => void }) {
+  const [query, setQuery] = useState('');
+  const shown = useMemo(() => {
+    const q = query.trim();
+    return q ? delegates.filter((d) => d.name.includes(q)) : delegates;
+  }, [delegates, query]);
+  return (
+    <div className="rq-dpick">
+      {delegates.length > 6 && (
+        <label className="rq-dpick-search">
+          <Search size={16} aria-hidden />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ابحث عن مندوب..." aria-label="بحث عن مندوب" />
+        </label>
+      )}
+      <div className="rq-dpick-list" role="radiogroup" aria-label="المندوب">
+        {!query.trim() && (
+          <button type="button" role="radio" aria-checked={value === null} className={`rq-dpick-row none${value === null ? ' on' : ''}`} onClick={() => onPick(null)}>
+            <span className="rq-dpick-av" aria-hidden>—</span>
+            <span className="rq-dpick-name">بدون مندوب</span>
+            <CheckCircle2 size={18} className="rq-dpick-tick" aria-hidden />
+          </button>
+        )}
+        {shown.map((d) => (
+          <button key={d.id} type="button" role="radio" aria-checked={value === d.id} className={`rq-dpick-row${value === d.id ? ' on' : ''}`} onClick={() => onPick(d.id)}>
+            <span className="rq-dpick-av" aria-hidden>{d.name.trim().charAt(0)}</span>
+            <span className="rq-dpick-name">{d.name}</span>
+            <CheckCircle2 size={18} className="rq-dpick-tick" aria-hidden />
+          </button>
+        ))}
+        {shown.length === 0 && <p className="rq-dpick-empty">لا يوجد مندوب بهذا الاسم</p>}
+      </div>
+    </div>
+  );
+}
+
 /* ───────────── new request: three steps ───────────── */
 
 /** One of a delegate's registered families, to fill a request from. */
@@ -696,6 +735,18 @@ export function NewRequest({ step, draft, setDraft, delegates = [], delegateSlot
 
   const babilArea = useMemo(() => (draft.province === BABIL_PROVINCE ? parseBabilArea(draft.area) : { district: '', neighborhood: '' }), [draft.province, draft.area]);
   const canConfirmPlace = Boolean(draft.province) && (draft.province !== BABIL_PROVINCE || Boolean(babilArea.district));
+  // The location step's summary line («بابل · الهاشمية · حي ...») and how many of its three parts are in.
+  const placeLine = (draft.province === BABIL_PROVINCE
+    ? [draft.province, babilArea.district, babilArea.neighborhood]
+    : [draft.province, draft.area?.trim()]).filter(Boolean).join(' · ');
+  const isPhone = useIsPhone();
+  const kindNow = kindOf(draft.kind ?? 'general');
+  const requiredChecks = [
+    { label: 'الاسم الكامل', ok: (draft.name?.trim().length ?? 0) >= 3 },
+    { label: 'رقم الهاتف', ok: /^07\d{9}$/.test(draft.phone ?? '') },
+    { label: 'عنوان الطلب', ok: (draft.title?.trim().length ?? 0) >= 3 },
+  ];
+  const placeFilled = [draft.province, draft.province === BABIL_PROVINCE ? babilArea.district : draft.area?.trim(), draft.landmark?.trim()].filter(Boolean).length;
 
   type MissingKey = 'province' | 'district' | 'name' | 'phone' | 'title';
   const [missingField, setMissingField] = useState<{ key: MissingKey; msg: string; pulse: number } | null>(null);
@@ -890,12 +941,23 @@ export function NewRequest({ step, draft, setDraft, delegates = [], delegateSlot
               onMove={handleMapMove}
             />
           </Suspense>
-          <div className="rq-place-sheet">
+          <div className="rq-place-sheet rq-loc">
             <span className="rq-grip" aria-hidden />
-            <PlaceCard r={draft} />
+            {/* The address as it stands, and how much of it is filled in. */}
+            <div className={`rq-loc-head${canConfirmPlace ? ' is-set' : ''}`}>
+              <span className="rq-loc-ic">{canConfirmPlace ? <CheckCircle2 size={22} /> : <MapPin size={22} />}</span>
+              <div className="rq-loc-text">
+                <small>{canConfirmPlace ? 'العنوان المختار' : 'عنوان السكن'}</small>
+                <strong>{placeLine || 'اختر المحافظة للبدء'}</strong>
+                {draft.landmark?.trim() && <span>قرب {draft.landmark.trim()}</span>}
+              </div>
+              <span className="rq-loc-count" style={{ ['--p' as string]: `${(placeFilled / 3) * 100}%` }} aria-label={`${placeFilled} من 3 حقول`}>
+                <span><b>{placeFilled}</b>/3</span>
+              </span>
+            </div>
             <div className="rq-fields">
               <label ref={provinceFieldRef} className={`rq-field${fieldWarnClass('province')}`}>
-                <span>المحافظة</span>
+                <span>المحافظة <i className="rq-req" aria-hidden>*</i></span>
                 <span className="rq-input"><MapPin size={18} />
                   <select ref={provinceInputRef} name="province" value={draft.province ?? ''} onChange={(e) => handleProvinceChange(e.target.value)}>
                     <option value="" disabled>اختر المحافظة</option>
@@ -907,7 +969,7 @@ export function NewRequest({ step, draft, setDraft, delegates = [], delegateSlot
               {draft.province === BABIL_PROVINCE ? (
                 <>
                   <label ref={districtFieldRef} className={`rq-field${fieldWarnClass('district')}`}>
-                    <span>القضاء</span>
+                    <span>القضاء <i className="rq-req" aria-hidden>*</i></span>
                     <span className="rq-input"><Crosshair size={18} />
                       <select ref={districtInputRef} name="district" value={babilArea.district} onChange={(e) => handleDistrictChange(e.target.value)}>
                         <option value="" disabled>اختر القضاء</option>
@@ -918,7 +980,7 @@ export function NewRequest({ step, draft, setDraft, delegates = [], delegateSlot
                   </label>
                   {babilArea.district === HASHIMIYAH_DISTRICT && (
                     <label className="rq-field">
-                      <span>الحي</span>
+                      <span>الحي <small className="rq-opt">اختياري</small></span>
                       <span className="rq-input"><Navigation size={18} />
                         <select name="neighborhood" value={babilArea.neighborhood} onChange={(e) => handleNeighborhoodChange(e.target.value)}>
                           <option value="" disabled>اختر الحي</option>
@@ -930,12 +992,12 @@ export function NewRequest({ step, draft, setDraft, delegates = [], delegateSlot
                 </>
               ) : (
                 <label className="rq-field">
-                  <span>المنطقة / الحي</span>
+                  <span>المنطقة / الحي <small className="rq-opt">اختياري</small></span>
                   <span className="rq-input"><Crosshair size={18} /><input name="area" value={draft.area ?? ''} onChange={(e) => set({ area: e.target.value })} placeholder="مثال: الكرخ" /></span>
                 </label>
               )}
               <label className="rq-field">
-                <span>أقرب نقطة دالة</span>
+                <span>أقرب نقطة دالة <small className="rq-opt">اختياري</small></span>
                 <span className="rq-input"><FileText size={18} /><input name="landmark" value={draft.landmark ?? ''} onChange={(e) => set({ landmark: e.target.value })} placeholder="شارع، محلة، قرب..." /></span>
               </label>
             </div>
@@ -948,7 +1010,32 @@ export function NewRequest({ step, draft, setDraft, delegates = [], delegateSlot
 
       {step === 3 && (
         <>
-          <PlaceCard r={draft} />
+          {/* What was chosen in the first two steps, each with a way back, and what is still missing.
+              On a computer it stands beside the form with the submit button under it. */}
+          <aside className="rq-sum" aria-label="ملخص الطلب">
+            <div className="rq-sum-row">
+              <span className={`rq-ic kind-${kindNow.id}`}><kindNow.icon size={20} /></span>
+              <div><small>نوع الطلب</small><strong>{kindNow.title}</strong></div>
+              <button type="button" className="rq-sum-edit" onClick={() => go(1)}>تغيير</button>
+            </div>
+            <div className="rq-sum-row">
+              <span className="rq-sum-pin"><MapPin size={20} /></span>
+              <div><small>العنوان</small><strong>{placeLine || 'غير محدد'}</strong>{draft.landmark?.trim() && <span>قرب {draft.landmark.trim()}</span>}</div>
+              <button type="button" className="rq-sum-edit" onClick={() => go(2)}>تغيير</button>
+            </div>
+            <ul className="rq-sum-checks" aria-label="الحقول المطلوبة">
+              {requiredChecks.map((c) => (
+                <li key={c.label} className={c.ok ? 'ok' : ''}><CheckCircle2 size={16} aria-hidden />{c.label}</li>
+              ))}
+            </ul>
+            <div className="rq-sum-submit">
+              {error && <p className="rq-error" role="alert">{error}</p>}
+              <button type="button" className="rq-primary rq-wide" disabled={busy} onClick={handleSubmitClick}>
+                {busy ? 'جارٍ الإرسال…' : editing ? 'حفظ التعديل' : submitLabel ?? 'تقديم الطلب'}
+              </button>
+            </div>
+          </aside>
+          <section className="rq-fcard rq-form rq-fc-person">
           {families && (
             <>
               <h3 className="rq-section">العائلة</h3>
@@ -969,19 +1056,30 @@ export function NewRequest({ step, draft, setDraft, delegates = [], delegateSlot
           )}
           <h3 className="rq-section">{families ? 'بيانات العائلة' : 'المعلومات الشخصية'}</h3>
           <label ref={nameFieldRef} className={`rq-field${fieldWarnClass('name')}`}>
-            <span>الاسم الكامل</span>
+            <span>الاسم الكامل <i className="rq-req" aria-hidden>*</i></span>
             <span className="rq-input"><User size={18} /><input ref={nameInputRef} value={draft.name ?? ''} onChange={(e) => set({ name: e.target.value })} placeholder="أدخل اسمك الكامل" /></span>
             {missingField?.key === 'name' && <small className="rq-field-req" role="alert">{missingField.msg}</small>}
           </label>
+          <div className="rq-two rq-two-wide">
           <label ref={phoneFieldRef} className={`rq-field${fieldWarnClass('phone')}`}>
-            <span>رقم الهاتف</span>
+            <span>رقم الهاتف <i className="rq-req" aria-hidden>*</i></span>
             <span className="rq-input"><Phone size={18} /><input ref={phoneInputRef} dir="ltr" inputMode="numeric" maxLength={11} value={draft.phone ?? ''}
               onChange={(e) => set({ phone: e.target.value.replace(/\D/g, '') })} placeholder="07xxxxxxxxx" /></span>
             {missingField?.key === 'phone' && <small className="rq-field-req" role="alert">{missingField.msg}</small>}
           </label>
+          <label className="rq-field">
+            <span>عدد أفراد الأسرة</span>
+            <span className="rq-input"><Users size={18} /><input type="number" min={1} max={30} value={draft.members ?? 1} onChange={(e) => set({ members: Math.max(1, Number(e.target.value) || 1) })} /></span>
+          </label>
+          </div>
+          </section>
+
           {/* The manager picks any delegate; the public page shows only a registered family's own
               delegate (delegateSlot); a delegate's own request needs no field (it is theirs). */}
-          {delegateSlot ?? (delegates.length > 0 && (
+          {(delegateSlot || delegates.length > 0) && (
+          <section className="rq-fcard rq-form rq-fc-ref">
+          <h3 className="rq-section">الإحالة</h3>
+          {delegateSlot ?? (!isPhone ? <DelegatePicker delegates={delegates} value={draft.delegateId ?? null} onPick={(id) => set({ delegateId: id })} /> : (
           <label className="rq-field">
             <span>المندوب</span>
             <span className="rq-input"><UserCheck size={18} />
@@ -992,23 +1090,21 @@ export function NewRequest({ step, draft, setDraft, delegates = [], delegateSlot
             </span>
           </label>
           ))}
+          </section>
+          )}
 
+          <section className="rq-fcard rq-form rq-fc-details">
           <h3 className="rq-section">تفاصيل الطلب</h3>
           <label ref={titleFieldRef} className={`rq-field${fieldWarnClass('title')}`}>
-            <span>عنوان الطلب</span>
+            <span>عنوان الطلب <i className="rq-req" aria-hidden>*</i></span>
             <span className="rq-input"><Type size={18} /><input ref={titleInputRef} value={draft.title ?? ''} onChange={(e) => set({ title: e.target.value })} placeholder="وصف موجز للطلب" /></span>
             {missingField?.key === 'title' && <small className="rq-field-req" role="alert">{missingField.msg}</small>}
           </label>
-          <label className="rq-field">
-            <span>وصف تفصيلي</span>
+          <label className="rq-field rq-field-grow">
+            <span>وصف تفصيلي <small className="rq-opt">اختياري</small></span>
             <span className="rq-input rq-area"><FileText size={18} /><textarea rows={4} value={draft.details ?? ''} onChange={(e) => set({ details: e.target.value })} placeholder="اشرح حالتك بالتفصيل..." /></span>
           </label>
-          <div className="rq-two">
-            <label className="rq-field">
-              <span>عدد أفراد الأسرة</span>
-              <span className="rq-input"><Users size={18} /><input type="number" min={1} max={30} value={draft.members ?? 1} onChange={(e) => set({ members: Math.max(1, Number(e.target.value) || 1) })} /></span>
-            </label>
-            <label className="rq-field">
+          <label className="rq-field">
               <span>الأولوية</span>
               <span className="rq-input"><AlertTriangle size={18} />
                 <select value={draft.priority ?? 'normal'} onChange={(e) => set({ priority: e.target.value as Priority })}>
@@ -1016,7 +1112,7 @@ export function NewRequest({ step, draft, setDraft, delegates = [], delegateSlot
                 </select>
               </span>
             </label>
-          </div>
+          </section>
 
           <div className="rq-submit">
             {error && <p className="rq-error" role="alert">{error}</p>}

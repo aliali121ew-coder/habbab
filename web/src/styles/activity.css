@@ -122,42 +122,111 @@
 :root[data-theme="dark"] .alog-item.tone-money .alog-icon { background: color-mix(in srgb, #f59e0b 20%, transparent); color: #fcd34d; }
 
 .alog-card {
-  flex: 1; min-width: 0; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
-  padding: 12px 16px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface);
+  flex: 1; min-width: 0; display: grid; gap: 8px;
+  padding: 12px 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface);
 }
 .alog-item.tone-denied .alog-card { border-color: color-mix(in srgb, #ef4444 40%, var(--line)); }
-.alog-card-main { display: grid; gap: 6px; min-width: 0; justify-items: start; }
-.alog-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; }
-.alog-title-row h3 { margin: 0; font-size: .95rem; font-weight: 800; color: var(--ink); }
-.alog-item.tone-denied .alog-title-row h3 { color: #dc2626; }
-:root[data-theme="dark"] .alog-item.tone-denied .alog-title-row h3 { color: #fca5a5; }
-.alog-user { display: inline-flex; align-items: center; gap: 6px; font-size: .8rem; color: var(--ink-3); }
-.alog-user small { padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 6%, var(--surface)); font-size: .68rem; }
+.alog-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-width: 0; }
+.alog-card-head h3 { margin: 0; min-width: 0; font-size: .92rem; font-weight: 800; color: var(--ink); line-height: 1.4; }
+.alog-item.tone-denied .alog-card-head h3 { color: #dc2626; }
+:root[data-theme="dark"] .alog-item.tone-denied .alog-card-head h3 { color: #fca5a5; }
+.alog-time { flex: none; font-size: .74rem; color: var(--ink-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* The record and its figures: name at the start, figures at the end (they drop under a long name). */
+.alog-card-body {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; min-width: 0;
+  padding: 8px 10px; border-radius: 12px; background: color-mix(in srgb, var(--ink) 3.5%, var(--surface));
+}
+:root[data-theme="dark"] .alog-card-body { background: color-mix(in srgb, #fff 5%, transparent); }
+.alog-subject { font-size: .86rem; font-weight: 700; color: var(--ink); }
+.alog-facts { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px 0; font-size: .8rem; color: var(--ink-2); line-height: 1.6; }
+.alog-item.tone-money .alog-facts { font-weight: 800; color: var(--ink); }
+.alog-fact + .alog-fact::before { content: '·'; margin-inline: 7px; color: var(--ink-3); }
+.alog-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.alog-user { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: .76rem; color: var(--ink-3); white-space: nowrap; }
+.alog-user small { padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 6%, var(--surface)); font-size: .66rem; }
 .alog-avatar {
   width: 22px; height: 22px; flex: none; border-radius: 50%; object-fit: cover; display: inline-grid; place-items: center;
   background: color-mix(in srgb, var(--bar-active) 16%, var(--surface)); color: var(--bar-active); font-size: .7rem; font-weight: 800;
 }
-.alog-facts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 0; margin: 0; font-size: .84rem; color: var(--ink-2); line-height: 1.7; }
-.alog-facts b { color: var(--ink); font-weight: 700; }
-.alog-sep { margin-inline-end: 6px; }
-.alog-fact + .alog-fact::before { content: '·'; margin-inline: 8px; color: var(--ink-3); }
 .alog-tag {
-  padding: 2px 10px; border-radius: 8px; font-size: .72rem; font-weight: 800;
+  flex: none; padding: 2px 10px; border-radius: 8px; font-size: .7rem; font-weight: 800;
   background: color-mix(in srgb, var(--ink) 6%, var(--surface)); color: var(--ink-2);
 }
-.alog-item.tone-denied .alog-tag { background: color-mix(in srgb, #ef4444 10%, var(--surface)); color: #b91c1c; }
-:root[data-theme="dark"] .alog-item.tone-denied .alog-tag { background: color-mix(in srgb, #ef4444 18%, transparent); color: #fca5a5; }
-.alog-time { flex: none; font-size: .76rem; color: var(--ink-3); white-space: nowrap; }
 @media (max-width: 560px) {
   .alog-item { gap: 8px; }
   .alog-icon { width: 36px; height: 36px; border-radius: 12px; }
   .alog-item:not(:last-child)::before { inset-inline-start: 17px; top: 40px; }
-  .alog-card { padding: 10px 12px; flex-direction: column; gap: 4px; }
-  .alog-time { order: -1; }
-  .alog-title-row h3 { font-size: .88rem; }
-  .alog-facts { font-size: .8rem; }
+  .alog-card { padding: 10px 12px; gap: 7px; }
+  .alog-card-head h3 { font-size: .88rem; }
 }
 
 .alog-skeleton { height: 76px; border-radius: 16px; background: color-mix(in srgb, var(--bar-active) 6%, var(--surface)); animation: alog-pulse 1.2s ease-in-out infinite; }
 @keyframes alog-pulse { 50% { opacity: .55; } }
 .alog-more { justify-self: center; min-width: 200px; }
+
+/* Computer: the operations in a table (the phone keeps its cards). */
+@media (min-width: 768px) {
+  .alog-stats { gap: 10px; }
+  .alog-stat { padding: 12px 14px !important; gap: 12px !important; border-radius: 16px !important; min-height: 0 !important; }
+  .alog-stat-icon { width: 38px; height: 38px; border-radius: 12px; }
+  .alog-stat p { font-size: 1.25rem; }
+  .alog-day + .alog-day { margin-top: 16px; }
+}
+.alog-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.alog-table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+.alog-table thead th {
+  padding: 10px 14px; text-align: start; white-space: nowrap; font-size: .74rem; font-weight: 700; color: var(--ink-3);
+  background: color-mix(in srgb, var(--bar-active) 6%, var(--surface)); border-bottom: 1px solid var(--line);
+}
+.alog-table td { padding: 9px 14px; vertical-align: middle; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
+.alog-table tbody tr:last-child td { border-bottom: 0; }
+.alog-table tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--ink) 2%, transparent); }
+.alog-table tbody tr:hover td { background: color-mix(in srgb, var(--bar-active) 6%, transparent); }
+.alog-table tr { --tone: var(--bar-active); }
+.alog-table tr.tone-create { --tone: #10b981; }
+.alog-table tr.tone-delete, .alog-table tr.tone-denied { --tone: #ef4444; }
+.alog-table tr.tone-money { --tone: #f59e0b; }
+.alog-table tr.tone-access { --tone: #94a3b8; }
+.alog-table td:first-child { box-shadow: inset -3px 0 0 var(--tone); }
+.alog-t-op { white-space: nowrap; }
+.alog-t-op b { font-weight: 800; color: var(--ink); vertical-align: middle; }
+.alog-t-op .alog-icon { display: inline-grid; width: 30px; height: 30px; margin-inline-end: 10px; border-radius: 9px; vertical-align: middle; }
+.alog-table tr.tone-create .alog-icon { background: color-mix(in srgb, #10b981 14%, var(--surface)); color: #059669; }
+.alog-table tr.tone-update .alog-icon { background: color-mix(in srgb, var(--bar-active) 12%, var(--surface)); color: var(--bar-active); }
+.alog-table tr.tone-delete .alog-icon, .alog-table tr.tone-denied .alog-icon { background: color-mix(in srgb, #ef4444 12%, var(--surface)); color: #dc2626; }
+.alog-table tr.tone-money .alog-icon { background: color-mix(in srgb, #f59e0b 16%, var(--surface)); color: #b45309; }
+.alog-table tr.tone-access .alog-icon { background: color-mix(in srgb, #94a3b8 16%, var(--surface)); color: #64748b; }
+.alog-table tr.tone-denied .alog-t-op b { color: #dc2626; }
+.alog-t-rec { min-width: 160px; }
+.alog-t-rec b { font-weight: 700; color: var(--ink); }
+.alog-t-det { min-width: 180px; color: var(--ink-2); }
+.alog-table tr.tone-money .alog-t-det { font-weight: 800; color: var(--ink); }
+.alog-t-det bdi + bdi::before { content: ' · '; color: var(--ink-3); }
+.alog-t-none { color: var(--ink-3); }
+.alog-t-user { white-space: nowrap; }
+.alog-t-time { white-space: nowrap; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+:root[data-theme="dark"] .alog-table-wrap { background: var(--glass, var(--surface)); border-color: var(--glass-line, var(--line)); }
+:root[data-theme="dark"] .alog-table thead th { background: color-mix(in srgb, var(--bar-active) 12%, transparent); }
+:root[data-theme="dark"] .alog-table tr.tone-create .alog-icon { background: color-mix(in srgb, #10b981 18%, transparent); color: #6ee7b7; }
+:root[data-theme="dark"] .alog-table tr.tone-update .alog-icon { background: color-mix(in srgb, var(--bar-active) 22%, transparent); color: color-mix(in srgb, var(--bar-active) 65%, #fff); }
+:root[data-theme="dark"] .alog-table tr.tone-delete .alog-icon, :root[data-theme="dark"] .alog-table tr.tone-denied .alog-icon { background: color-mix(in srgb, #ef4444 20%, transparent); color: #fca5a5; }
+:root[data-theme="dark"] .alog-table tr.tone-money .alog-icon { background: color-mix(in srgb, #f59e0b 20%, transparent); color: #fcd34d; }
+
+/* Phone card, calmer: the record's name in a regular weight (the figures stay a little stronger),
+   a thin border around each part, and the user as an account chip — photo (or a profile silhouette),
+   name and role. */
+.alog-card { border-color: color-mix(in srgb, var(--ink) 14%, var(--line)); }
+.alog-card-body { border: 1px solid var(--line); background: color-mix(in srgb, var(--ink) 2%, var(--surface)); }
+.alog-subject { font-weight: 500; color: var(--ink-2); }
+.alog-item.tone-money .alog-facts { font-weight: 700; }
+.alog-card-foot { padding-top: 8px; border-top: 1px dashed var(--line); }
+.alog-card-foot .alog-user {
+  padding: 3px 4px 3px 10px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink-2);
+}
+.alog-card-foot .alog-user > span { font-weight: 600; }
+.alog-avatar { width: 24px; height: 24px; box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px color-mix(in srgb, var(--bar-active) 30%, var(--line)); }
+.alog-avatar.is-blank { color: #fff; background: linear-gradient(145deg, color-mix(in srgb, var(--bar-active) 80%, #fff), var(--bar-active)); }
+.alog-card-foot .alog-tag { border: 1px solid var(--line); }
+:root[data-theme="dark"] .alog-card-body { background: color-mix(in srgb, #fff 4%, transparent); }
+:root[data-theme="dark"] .alog-card-foot .alog-user { background: color-mix(in srgb, #fff 4%, transparent); }

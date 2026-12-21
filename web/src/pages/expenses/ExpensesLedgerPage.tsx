@@ -378,7 +378,7 @@ function YearView({ me, year }: { me: Me; year: number }) {
               // Cash donations from the «المساعدات» register.
               value={gifts ? <bdi>{formatNumber(gifts.months[focus])}</bdi> : '—'} unit={gifts ? me.currency : undefined}
               foot={gifts
-                ? <><a className="yl-foot-label yl-foot-link" href="#/soon/aid"><bdi>{formatNumber(gifts.donors[focus])}</bdi> متبرع · {MONTH_NAMES[focus]}</a><Pill value={focus > 0 ? change(gifts.months[focus - 1], gifts.months[focus]) : null} goodUp /></>
+                ? <><a className="yl-foot-label yl-foot-link" href="#/soon/donations"><bdi>{formatNumber(gifts.donors[focus])}</bdi> متبرع · {MONTH_NAMES[focus]}</a><Pill value={focus > 0 ? change(gifts.months[focus - 1], gifts.months[focus]) : null} goodUp /></>
                 : <span className="yl-foot-label">غير متاح لمؤسستك</span>}
               spark={gifts && gifts.months.some((value) => value > 0) ? gifts.months.slice(0, focus + 1) : undefined}
               currency={me.currency}

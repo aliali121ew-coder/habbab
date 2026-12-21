@@ -717,3 +717,28 @@
     linear-gradient(180deg, color-mix(in srgb, var(--fp-primary) 7%, transparent), transparent 60%);
   border-color: color-mix(in srgb, var(--fp-primary) 14%, var(--line));
 }
+
+/* ملخص المنجز: the kinds of aid as tiles (each with its own quiet colour); the picked one is outlined. */
+.pr-kinds { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin: 18px 0 0; }
+.pr-kind-tile {
+  display: flex; align-items: center; gap: 10px; min-width: 0; padding: 12px; border-radius: 16px; text-align: start;
+  border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer;
+  transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
+}
+.pr-kind-tile:hover { border-color: color-mix(in srgb, var(--tone) 40%, var(--line)); }
+.pr-kind-tile:focus-visible { outline: 2px solid var(--tone); outline-offset: 2px; }
+.pr-kind-tile[aria-pressed="true"] { border-color: var(--tone); background: color-mix(in srgb, var(--tone) 7%, var(--surface)); box-shadow: 0 10px 22px -18px var(--tone); }
+.pr-kind-ic { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 12px; color: var(--tone); background: color-mix(in srgb, var(--tone) 13%, var(--surface)); }
+.pr-kind-tile[aria-pressed="true"] .pr-kind-ic { color: #fff; background: var(--tone); }
+.pr-kind-text { display: grid; gap: 2px; min-width: 0; }
+.pr-kind-text b { font-size: .86rem; font-weight: 800; white-space: nowrap; }
+.pr-kind-text small { font-size: .74rem; color: var(--ink-3); white-space: nowrap; }
+:root[data-theme="dark"] .pr-kind-tile { background: color-mix(in srgb, #fff 3%, transparent); }
+:root[data-theme="dark"] .pr-kind-ic { color: color-mix(in srgb, var(--tone) 55%, #fff); background: color-mix(in srgb, var(--tone) 22%, transparent); }
+:root[data-theme="dark"] .pr-kind-tile[aria-pressed="true"] { background: color-mix(in srgb, var(--tone) 16%, transparent); box-shadow: none; }
+@media (max-width: 1279.98px) { .pr-kinds { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 767.98px) {
+  .pr-kinds { display: flex; gap: 8px; margin-inline: -14px; padding: 2px 14px; overflow-x: auto; scrollbar-width: none; }
+  .pr-kinds::-webkit-scrollbar { display: none; }
+  .pr-kind-tile { flex: none; padding: 10px; }
+}

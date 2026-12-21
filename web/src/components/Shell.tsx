@@ -8,7 +8,7 @@ import { NotificationBell } from './NotificationBell';
 import { BottomNav } from './BottomNav';
 import { InstallBanner } from './InstallBanner';
 import { useBranding } from '../branding';
-import { initialOf } from '../format';
+import { initialOf, numDate, weekdayOf } from '../format';
 import { useRoute } from '../route';
 import { SOON_PAGES } from '../soonPages';
 import { Breadcrumbs, type Crumb } from './Breadcrumbs';
@@ -166,7 +166,7 @@ function navActive(item: NavItem, route: ReturnType<typeof useRoute>, me: Me): b
 }
 
 const greeting = () => (new Date().getHours() < 12 ? 'صباح الخير' : 'مساء الخير');
-const todayLabel = () =>new Intl.DateTimeFormat('ar-IQ-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
+const todayLabel = () =>`${weekdayOf(new Date())} ${numDate(new Date())}`;
 const shortBrandName = (name?: string) => {
   const clean = (name ?? '').trim();
   if (!clean) return 'مؤسسة أحباب الحسين';

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity, Banknote, Download, FileText, Lock, LogIn, type LucideIcon, Pencil, Plus, RefreshCw, RotateCcw, Save, Search,
-  ShieldAlert, ShieldCheck, Trash2, UserCog, UsersRound, Database, Eye, LogOut, PackageCheck,
+  ShieldAlert, ShieldCheck, Trash2, UserCog, UserRound, UsersRound, Database, Eye, LogOut, PackageCheck,
 } from 'lucide-react';
 import { api, type Me } from '../../api';
 import { StateMessage } from '../../components/StateMessage';
 import { PhonePageTitle } from '../../components/PhonePageTitle';
+import { useIsPhone } from '../../useIsPhone';
 import { MONTH_NAMES, formatNumber } from '../../format';
 
 import { describe, dayKey, dayTitle, ROLE, timeOf, type Entry } from './describeEntry';
@@ -45,7 +46,7 @@ function Avatar({ entry }: { entry: Entry }) {
   const [broken, setBroken] = useState(false);
   return entry.user_avatar && !broken
     ? <img className="alog-avatar" src={entry.user_avatar} alt="" loading="lazy" width={22} height={22} onError={() => setBroken(true)} />
-    : <span className="alog-avatar" aria-hidden>{initialOf(entry.user_name)}</span>;
+    : <span className="alog-avatar is-blank" aria-hidden title={initialOf(entry.user_name)}><UserRound size={14} /></span>;
 }
 
 function EntryCard({ entry, currency }: { entry: Entry; currency: string }) {
@@ -54,26 +55,49 @@ function EntryCard({ entry, currency }: { entry: Entry; currency: string }) {
   return (
     <li className={`alog-item tone-${said.tone}`}>
       <span className="alog-icon" aria-hidden><Icon size={17} /></span>
+      {/* Phone card: what happened + when · the record and its figures · who did it + section. */}
       <article className="alog-card">
-        <div className="alog-card-main">
-          <div className="alog-title-row">
-            <h3>{said.title}</h3>
-            <span className="alog-user"><Avatar entry={entry} /><span>{entry.user_name ?? 'النظام'}</span>{entry.user_role && <small>{ROLE[entry.user_role]}</small>}</span>
+        <header className="alog-card-head">
+          <h3>{said.title}</h3>
+          <time className="alog-time" dateTime={entry.created_at}>{timeOf(entry.created_at)}</time>
+        </header>
+        {(said.subject || said.facts.length > 0) && (
+          <div className="alog-card-body">
+            {said.subject && <b className="alog-subject">{said.subject}</b>}
+            {said.facts.length > 0 && (
+              <span className="alog-facts">
+                {said.facts.map((fact, index) => <bdi key={index} className="alog-fact">{fact}</bdi>)}
+              </span>
+            )}
           </div>
-          {(said.subject || said.facts.length > 0) && (
-            <p className="alog-facts">
-              {said.subject && <b>{said.subject}</b>}
-              {said.subject && said.facts.length > 0 && <span className="alog-sep">:</span>}
-              {said.facts.map((fact, index) => (
-                <span key={index} className="alog-fact"><bdi>{fact}</bdi></span>
-              ))}
-            </p>
-          )}
+        )}
+        <footer className="alog-card-foot">
+          <span className="alog-user"><Avatar entry={entry} /><span>{entry.user_name ?? 'النظام'}</span>{entry.user_role && <small>{ROLE[entry.user_role]}</small>}</span>
           <span className="alog-tag">{said.tag}</span>
-        </div>
-        <time className="alog-time" dateTime={entry.created_at}>{timeOf(entry.created_at)}</time>
+        </footer>
       </article>
     </li>
+  );
+}
+
+// Computer: one table row per operation — العملية · السجل · التفاصيل · القسم · المستخدم · الوقت.
+function EntryRow({ entry, currency }: { entry: Entry; currency: string }) {
+  const said = describe(entry, currency);
+  const Icon = said.icon;
+  return (
+    <tr className={`tone-${said.tone}`}>
+      <td className="alog-t-op">
+        <span className="alog-icon" aria-hidden><Icon size={16} /></span>
+        <b>{said.title}</b>
+      </td>
+      <td className="alog-t-rec">{said.subject ? <b>{said.subject}</b> : <span className="alog-t-none">—</span>}</td>
+      <td className="alog-t-det">
+        {said.facts.length > 0 ? said.facts.map((fact, index) => <bdi key={index}>{fact}</bdi>) : <span className="alog-t-none">—</span>}
+      </td>
+      <td><span className="alog-tag">{said.tag}</span></td>
+      <td className="alog-t-user"><span className="alog-user"><Avatar entry={entry} /><span>{entry.user_name ?? 'النظام'}</span>{entry.user_role && <small>{ROLE[entry.user_role]}</small>}</span></td>
+      <td className="alog-t-time"><time dateTime={entry.created_at}>{timeOf(entry.created_at)}</time></td>
+    </tr>
   );
 }
 
@@ -92,6 +116,7 @@ function StatCard({ icon: Icon, tone, title, value, note }: { icon: LucideIcon; 
 
 // سجل العمليات: who did what, to which record, when — with every changed field.
 export function ActivityPage({ me }: { me: Me }) {
+  const isPhone = useIsPhone();
   const [category, setCategory] = useState<Category>('all');
   const [period, setPeriod] = useState<Period>('week');
   const [userId, setUserId] = useState('');
@@ -252,9 +277,22 @@ export function ActivityPage({ me }: { me: Me }) {
               {days.map((day) => (
                 <section key={day.key} className="alog-day" aria-label={dayTitle(day.key)}>
                   <h2 className="alog-day-head"><span>{dayTitle(day.key)}</span><small>{countLabel(day.entries.length)}</small></h2>
-                  <ol className="alog-list">
-                    {day.entries.map((entry) => <EntryCard key={entry.id} entry={entry} currency={me.currency} />)}
-                  </ol>
+                  {isPhone ? (
+                    <ol className="alog-list">
+                      {day.entries.map((entry) => <EntryCard key={entry.id} entry={entry} currency={me.currency} />)}
+                    </ol>
+                  ) : (
+                    <div className="alog-table-wrap">
+                      <table className="alog-table">
+                        <thead>
+                          <tr><th scope="col">العملية</th><th scope="col">السجل</th><th scope="col">التفاصيل</th><th scope="col">القسم</th><th scope="col">المستخدم</th><th scope="col">الوقت</th></tr>
+                        </thead>
+                        <tbody>
+                          {day.entries.map((entry) => <EntryRow key={entry.id} entry={entry} currency={me.currency} />)}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                 </section>
               ))}
               {next && (

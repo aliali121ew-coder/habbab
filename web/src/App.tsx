@@ -35,7 +35,6 @@ const pages = {
   ledger: () => import('./pages/expenses/ExpensesLedgerPage'),
   boxes: () => import('./pages/boxes/BoxesPage'),
   box: () => import('./pages/boxes/BoxDetailPage'),
-  aid: () => import('./pages/aid/AidPage'),
   donations: () => import('./pages/donations/DonationsPage'),
   donor: () => import('./pages/donations/DonorPage'),
   donors: () => import('./pages/donations/DonorsPage'),
@@ -66,7 +65,6 @@ const HomePage = lazy(() => pages.home().then((m) => ({ default: m.HomePage })))
 const DonorsPage = lazy(() => pages.donors().then((m) => ({ default: m.DonorsPage })));
 const DonorPage = lazy(() => pages.donor().then((m) => ({ default: m.DonorPage })));
 const DonationsPage = lazy(() => pages.donations().then((m) => ({ default: m.DonationsPage })));
-const AidPage = lazy(() => pages.aid().then((m) => ({ default: m.AidPage })));
 const BoxesPage = lazy(() => pages.boxes().then((m) => ({ default: m.BoxesPage })));
 const BoxDetailPage = lazy(() => pages.box().then((m) => ({ default: m.BoxDetailPage })));
 const ExpensesPage = lazy(() => pages.expenses().then((m) => ({ default: m.ExpensesPage })));
@@ -304,8 +302,6 @@ export function App() {
         ? <DonorPage key={route} me={me} name={route.slice(6)} />
         : route === 'soon:donations' && me.role === 'admin'
         ? <DonationsPage me={me} />
-        : route === 'soon:aid' && me.role === 'admin'
-        ? <AidPage me={me} />
         : route === 'soon:activity' && me.role === 'admin'
         ? <ActivityPage me={me} />
         : route === 'soon:settings' && me.role === 'admin'

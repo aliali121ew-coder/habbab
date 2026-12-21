@@ -2972,3 +2972,117 @@
 .pt-reg-table .pt-who-text b, .pt-who-text small, .pt-date-cell small {
   white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word; line-height: 1.45;
 }
+
+/* ── The wide «cards» dialog (إضافة مريض): a blurred backdrop, a coloured header, the fields
+   in three cards side by side on a computer; on a phone a sheet from the bottom, cards stacked. ── */
+.pdl-cards::backdrop { background: rgb(15 23 42 / 0.38); backdrop-filter: blur(10px) saturate(1.1); -webkit-backdrop-filter: blur(10px) saturate(1.1); }
+.pdl.pdl-cards { width: min(1180px, 92vw); border-radius: 28px; border: 0; box-shadow: 0 40px 90px -30px rgb(15 23 42 / 0.55); }
+.pdl-cards .pdl-head {
+  position: relative; align-items: center; gap: 14px; padding: 22px 26px; border-bottom: 0; color: #fff;
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgb(255 255 255 / 0.18), transparent 55%),
+    linear-gradient(120deg, var(--bar-active), color-mix(in srgb, var(--bar-active) 62%, #0f172a));
+}
+.pdl-cards .pdl-head-icon {
+  width: 52px; height: 52px; display: grid; place-items: center; border-radius: 16px; color: #fff;
+  background: rgb(255 255 255 / 0.18); border: 1px solid rgb(255 255 255 / 0.28);
+}
+.pdl-cards .pdl-head h2 { font-size: 1.25rem; font-weight: 800; color: #fff; }
+.pdl-cards .pdl-head p { font-size: .82rem; color: rgb(255 255 255 / 0.82); }
+.pdl-cards .pdl-x { width: 40px; height: 40px; color: #fff; background: rgb(255 255 255 / 0.16); border: 1px solid rgb(255 255 255 / 0.25); }
+.pdl-cards .pdl-x:hover { background: rgb(255 255 255 / 0.28); }
+.pdl-cards .pdl-body {
+  grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; gap: 16px; padding: 20px 22px;
+  background: color-mix(in srgb, var(--bar-active) 3%, var(--surface));
+}
+.pdl-card { --tone: var(--bar-active); display: flex; flex-direction: column; min-width: 0; border-radius: 20px; border: 1px solid var(--line); background: var(--surface); }
+.pdl-card.tone-blue { --tone: #3b82f6; }
+.pdl-card.tone-rose { --tone: #e11d48; }
+.pdl-card.tone-green { --tone: #059669; }
+.pdl-card-head { display: flex; align-items: center; gap: 10px; border-radius: 19px 19px 0 0; padding: 14px 16px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--tone) 6%, var(--surface)); }
+.pdl-card-ic { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 11px; color: #fff; background: var(--tone); box-shadow: 0 8px 16px -10px var(--tone); }
+.pdl-card-head h3 { margin: 0; font-size: .92rem; font-weight: 800; color: var(--ink); }
+.pdl-card-head p { margin: 1px 0 0; font-size: .72rem; color: var(--ink-3); }
+.pdl-card-body { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-content: start; gap: 14px; padding: 16px; }
+.pdl-card-body > .wide { grid-column: 1 / -1; }
+.pdl-cards .pdl-field > span { font-size: .78rem; }
+.pdl-cards .pdl-field :is(input, textarea) { background: color-mix(in srgb, var(--ink) 2.5%, var(--surface)); }
+.pdl-cards .pdl-field :is(input, textarea):focus { background: var(--surface); }
+.pdl-cards .pfw { grid-template-columns: 1fr; }
+.pdl-cards .pdl-foot { align-items: center; padding: 16px 22px; background: var(--surface); }
+.pdl-foot-note { flex: 1; margin: 0; font-size: .76rem; color: var(--ink-3); }
+.pdl-cards .pdl-save { min-width: 160px; box-shadow: 0 12px 24px -14px var(--bar-active); }
+@media (min-width: 768px) and (max-width: 1099.98px) {
+  .pdl-cards .pdl-body { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pdl-cards .pdl-card:last-child { grid-column: 1 / -1; }
+  .pdl-cards .pdl-card:last-child .pfw { grid-template-columns: 1fr 1fr; }
+}
+/* Phone: a sheet rising from the bottom, the cards one under another, buttons held at the foot. */
+@media (max-width: 767.98px) {
+  .pdl.pdl-cards { width: 100vw; max-height: 94dvh; margin: auto 0 0; border-radius: 26px 26px 0 0; }
+  .pdl-cards .pdl-form { max-height: 94dvh; }
+  .pdl-cards .pdl-head { padding: 16px 16px 18px; }
+  .pdl-cards .pdl-head-icon { width: 44px; height: 44px; border-radius: 14px; }
+  .pdl-cards .pdl-head h2 { font-size: 1.08rem; }
+  .pdl-cards .pdl-body { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 14px; }
+  .pdl-card-head { padding: 12px 14px; }
+  .pdl-card-body { padding: 14px; gap: 12px; }
+  .pdl-cards .pdl-foot { flex-wrap: wrap; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); }
+  .pdl-foot-note { flex-basis: 100%; text-align: center; }
+  .pdl-cards .pdl-foot button { flex: 1; }
+}
+:root[data-theme="dark"] .pdl-cards .pdl-body { background: color-mix(in srgb, var(--bar-active) 6%, var(--surface)); }
+:root[data-theme="dark"] .pdl-card-head { background: color-mix(in srgb, var(--tone) 12%, transparent); }
+:root[data-theme="dark"] .pdl-card-ic { box-shadow: none; }
+:root[data-theme="dark"] .pdl-cards .pdl-field :is(input, textarea) { background: color-mix(in srgb, #fff 3%, transparent); }
+
+/* تسجيل مساعدة in the wide dialog: the aid and the doctor in the first column, the delegates in a
+   tall card beside them showing the whole list. */
+.pdl-cards:has(.pdl-dl) .pdl-body { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); grid-template-rows: auto auto; }
+.pdl-cards:has(.pdl-dl) .pdl-card:nth-child(1) { grid-column: 1; grid-row: 1; }
+.pdl-cards:has(.pdl-dl) .pdl-card:nth-child(2) { grid-column: 2; grid-row: 1 / span 2; }
+.pdl-cards:has(.pdl-dl) .pdl-card:nth-child(3) { grid-column: 1; grid-row: 2; }
+.pdl-cards .pdl-total { display: flex; align-items: center; justify-content: space-between; margin: 0; padding: 12px 14px; border-radius: 14px; }
+.pdl-cards .pdl-total b { font-size: 1.1rem; }
+.pdl-dl-wrap { display: flex; min-height: 0; }
+.pdl-dl { flex: 1; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.pdl-dl-search {
+  display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 12px; border-radius: 12px;
+  border: 1px solid var(--line); background: color-mix(in srgb, var(--ink) 2.5%, var(--surface)); color: var(--ink-3);
+}
+.pdl-dl-search:focus-within { border-color: var(--bar-active); background: var(--surface); }
+.pdl-dl-search input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; font: inherit; font-size: .86rem; color: var(--ink); }
+.pdl-dl-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); align-content: start; gap: 8px; }
+.pdl-dl-row {
+  display: flex; align-items: center; gap: 10px; min-width: 0; height: 46px; padding: 0 10px; border-radius: 13px;
+  border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; text-align: start; cursor: pointer;
+  transition: border-color .15s ease, background .15s ease;
+}
+.pdl-dl-row:hover { border-color: color-mix(in srgb, var(--bar-active) 40%, var(--line)); }
+.pdl-dl-row:focus-visible { outline: 2px solid var(--bar-active); outline-offset: 2px; }
+.pdl-dl-av {
+  width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 50%; font-size: .8rem; font-weight: 800;
+  background: color-mix(in srgb, var(--bar-active) 12%, var(--surface)); color: var(--bar-active);
+}
+.pdl-dl-row.none .pdl-dl-av { background: color-mix(in srgb, var(--ink) 6%, var(--surface)); color: var(--ink-3); }
+.pdl-dl-name { flex: 1; min-width: 0; font-size: .84rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pdl-dl-tick { flex: none; color: transparent; }
+.pdl-dl-row.on { border-color: var(--bar-active); background: color-mix(in srgb, var(--bar-active) 8%, var(--surface)); }
+.pdl-dl-row.on .pdl-dl-av { background: var(--bar-active); color: #fff; }
+.pdl-dl-row.on .pdl-dl-tick { color: var(--bar-active); }
+.pdl-dl-empty { grid-column: 1 / -1; margin: 8px 0; font-size: .82rem; color: var(--ink-3); text-align: center; }
+:root[data-theme="dark"] .pdl-dl-row, :root[data-theme="dark"] .pdl-dl-search { background: color-mix(in srgb, #fff 3%, transparent); }
+:root[data-theme="dark"] .pdl-dl-row.on { background: color-mix(in srgb, var(--bar-active) 18%, transparent); }
+:root[data-theme="dark"] .pdl-dl-av { background: color-mix(in srgb, var(--bar-active) 22%, transparent); color: color-mix(in srgb, var(--bar-active) 60%, #fff); }
+@media (max-width: 767.98px) {
+  .pdl-cards:has(.pdl-dl) .pdl-body { grid-template-columns: minmax(0, 1fr); }
+  .pdl-cards:has(.pdl-dl) .pdl-card:nth-child(n) { grid-column: 1; grid-row: auto; }
+  .pdl-dl-list { grid-template-columns: minmax(0, 1fr); max-height: 300px; overflow-y: auto; padding: 2px; }
+}
+/* The delegates card takes the height the other two give it (it adds none), and its rows scroll inside. */
+@media (min-width: 768px) {
+  .pdl-cards:has(.pdl-dl) .pdl-card:nth-child(2) { contain: size; min-height: 360px; }
+  .pdl-cards:has(.pdl-dl) .pdl-card:nth-child(2) .pdl-card-body { min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+  .pdl-cards:has(.pdl-dl) .pdl-dl-wrap { flex: 1; }
+  .pdl-cards .pdl-dl-list { flex: 1; min-height: 0; overflow-y: auto; padding: 2px; scrollbar-width: thin; }
+}

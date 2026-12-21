@@ -84,8 +84,6 @@ export function WorshipPage() {
           {!section ? (
             <>
               <PhonePageTitle icon={<Mosque />} title="العبادات" />
-              {/* Top Prayer Times Card ABOVE the Worship Cards */}
-              <PrayerTopBannerCard onOpen={() => setSection('prayers')} />
 
               <div className="wsp-grid">
                 {TILES.map(({ slug, title, hint, tone, icon: Icon }) => (
@@ -99,6 +97,8 @@ export function WorshipPage() {
 
               {/* Phone-only: 6 stacked luxury illustrated cards with crisp live Arabic titles & دخول CTA */}
               <div className="wsp-phone-cards" aria-label="أقسام العبادات">
+                {/* Prayer times first: across the top on a phone, a big card beside the sections on a computer. */}
+                <PrayerTopBannerCard onOpen={() => setSection('prayers')} />
                 {TILES.map(({ slug, title, hint, cardImg }, idx) => (
                   <button
                     key={slug}

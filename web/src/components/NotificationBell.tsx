@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Bell, MapPinned, PackageCheck } from 'lucide-react';
 import { api, forgetRecent } from '../api';
+import { numDate } from '../format';
 
 /* The bell in the top bar: messages for this user (a request given to a delegate, help delivered).
    It asks the server every 30 seconds while the app is open and at once when the phone comes back
@@ -14,7 +15,7 @@ const ago = (iso: string) => {
   if (min < 1) return 'الآن';
   if (min < 60) return `قبل ${min} د`;
   const h = Math.round(min / 60);
-  return h < 24 ? `قبل ${h} س` : new Date(iso).toLocaleDateString('ar-IQ-u-nu-latn', { day: 'numeric', month: 'long' });
+  return h < 24 ? `قبل ${h} س` : numDate(iso);
 };
 
 export function NotificationBell() {

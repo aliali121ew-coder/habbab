@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, ArrowLeft, BarChart3, CalendarDays, ChevronLeft, Clock, Eye, FileText, Library, ListChecks, Printer, Search } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, BarChart3, CalendarDays, ChevronLeft, Clock, Eye, FileText, HandCoins, HandHeart, HeartHandshake, HeartPulse, Library, ListChecks, Printer, Receipt, Search, Users, type LucideIcon } from 'lucide-react';
 import { api, type Me, type Overview } from '../../api';
-import { formatNumber } from '../../format';
+import { formatNumber, numDate } from '../../format';
 import { DateRangePicker, type Range } from '../home/DateRangePicker';
 import { flows } from './catalog';
 import { printedLog } from './PrintPreview';
@@ -166,7 +166,7 @@ export function ReportsDashboard({ me, period, periodKind, setPeriodKind, setCus
 }
 
 // ---------- سجل ملفات الطباعة: every report is one print file, with how often and when it was printed ----------
-const fmt = (iso: string) => new Date(iso).toLocaleDateString('ar-IQ-u-nu-latn', { day: '2-digit', month: 'long', year: 'numeric' });
+const fmt = (iso: string) => numDate(iso);
 
 interface SumRow { key: string; section: string; label: string; flow: 'in' | 'out' | 'count'; count: number; amount: number | null; last: string | null }
 const FLOW_LABEL = { in: 'وارد', out: 'صرف', count: 'عدد' } as const;
@@ -182,10 +182,36 @@ function Ring({ pct, flow }: { pct: number; flow: SumRow['flow'] }) {
   );
 }
 
+// The kinds of aid (where each was recorded), as tiles over the summary: each shows its count and
+// amount for the period, and picking one narrows the strip and the table to it.
+type AidSource = 'families' | 'patients' | 'expenses' | 'subscribers' | 'requests';
+const AID_KINDS: { id: AidSource; label: string; section: string; icon: LucideIcon; tone: string }[] = [
+  { id: 'families', label: 'العوائل المتعففة', section: 'families', icon: HeartHandshake, tone: '#2f7d62' },
+  { id: 'patients', label: 'المرضى', section: 'patients', icon: HeartPulse, tone: '#b0546a' },
+  { id: 'expenses', label: 'الحركات المالية', section: 'money', icon: Receipt, tone: '#146c43' },
+  { id: 'subscribers', label: 'المشتركون', section: 'subscribers', icon: Users, tone: '#3d6aa8' },
+  { id: 'requests', label: 'طلبات المساعدة', section: 'requests', icon: HandHeart, tone: '#6b5a9e' },
+];
+
 // «ملخص المنجز»: what every part of the programme did in the period — one row per kind of work.
 function PrintRegister({ sections, period }: { reports: ReportDef[]; sections: SectionDef[]; period: Period; onOpen: (r: ReportDef) => void }) {
   const [q, setQ] = useState('');
   const [rows, setRows] = useState<SumRow[] | null>(null);
+  const [aid, setAid] = useState<{ source: AidSource; amount: number | null }[] | null>(null);
+  const [kind, setKind] = useState<AidSource | 'all'>('all');
+  useEffect(() => {
+    let live = true;
+    setAid(null);
+    api<{ items: { source: AidSource; amount: number | null }[] }>(`/aid/register?from=${period.from}&to=${period.to}`)
+      .then((r) => { if (live) setAid(r.items); })
+      .catch(() => { if (live) setAid([]); });
+    return () => { live = false; };
+  }, [period.from, period.to]);
+  const aidBy = (id: AidSource | 'all') => {
+    const items = (aid ?? []).filter((i) => id === 'all' || i.source === id);
+    return { count: items.length, amount: items.reduce((t, i) => t + (i.amount ?? 0), 0) };
+  };
+  const kindMeta = kind === 'all' ? null : AID_KINDS.find((k) => k.id === kind) ?? null;
   useEffect(() => {
     let live = true;
     setRows(null);
@@ -206,7 +232,8 @@ function PrintRegister({ sections, period }: { reports: ReportDef[]; sections: S
     const whole = r.flow === 'in' ? inSum : r.flow === 'out' ? outSum : countSum;
     return whole ? ((r.flow === 'count' ? r.count : r.amount ?? 0) / whole) * 100 : 0;
   };
-  const list = shown.filter((r) => !q.trim() || r.label.includes(q.trim()) || (secOf.get(r.section)?.label ?? '').includes(q.trim()));
+  const picked = kindMeta ? aidBy(kindMeta.id) : null;
+  const list = shown.filter((r) => !kindMeta || r.section === kindMeta.section).filter((r) => !q.trim() || r.label.includes(q.trim()) || (secOf.get(r.section)?.label ?? '').includes(q.trim()));
 
   return (
     <section className="pr-reg" aria-labelledby="pr-reg-t">
@@ -222,11 +249,27 @@ function PrintRegister({ sections, period }: { reports: ReportDef[]; sections: S
         <div className="pr-prog-p"><span className="g">{pct}% من الوارد</span><span>{inSum > outSum ? `باقٍ ${n(inSum - outSum)} د.ع` : inSum < outSum ? `زيادة ${n(outSum - inSum)} د.ع` : '—'}</span></div>
       </div>
 
+      <div className="pr-kinds" role="group" aria-label="أنواع المساعدات">
+        <button type="button" className="pr-kind-tile" aria-pressed={kind === 'all'} onClick={() => setKind('all')} style={{ ['--tone' as string]: '#475569' }}>
+          <span className="pr-kind-ic" aria-hidden><HandCoins size={18} /></span>
+          <span className="pr-kind-text"><b>الكل</b><small><bdi>{n(aidBy('all').count)}</bdi> مساعدة</small></span>
+        </button>
+        {AID_KINDS.map((k) => {
+          const f = aidBy(k.id);
+          return (
+            <button key={k.id} type="button" className="pr-kind-tile" aria-pressed={kind === k.id} onClick={() => setKind(kind === k.id ? 'all' : k.id)} style={{ ['--tone' as string]: k.tone }}>
+              <span className="pr-kind-ic" aria-hidden><k.icon size={18} /></span>
+              <span className="pr-kind-text"><b>{k.label}</b><small><bdi>{n(f.count)}</bdi> · <bdi>{n(f.amount)}</bdi> د.ع</small></span>
+            </button>
+          );
+        })}
+      </div>
+
       <div className="pr-strip">
-        <div><b>{n(aidCount)}</b><small>عدد المساعدات</small></div>
-        <div><b>{n(outSum)} <em className="pr-cur">د.ع</em></b><small>المبلغ الكلي</small></div>
+        <div><b>{n(picked ? picked.count : aidCount)}</b><small>{kindMeta ? `مساعدات ${kindMeta.label}` : 'عدد المساعدات'}</small></div>
+        <div><b>{n(picked ? picked.amount : outSum)} <em className="pr-cur">د.ع</em></b><small>{kindMeta ? 'مبلغ هذا النوع' : 'المبلغ الكلي'}</small></div>
         <div><b>{n(inSum)} <em className="pr-cur">د.ع</em></b><small>الوارد الكلي</small></div>
-        <div><b>{period.from === period.to ? fmt(period.from) : `${fmt(period.from)} – ${fmt(period.to)}`}</b><small>الفترة</small></div>
+        <div><b><bdi dir="ltr">{period.from === period.to ? fmt(period.from) : `${fmt(period.from)} – ${fmt(period.to)}`}</bdi></b><small>الفترة</small></div>
       </div>
 
       <div className="pr-tools">
@@ -248,7 +291,7 @@ function PrintRegister({ sections, period }: { reports: ReportDef[]; sections: S
                   <td><span className={`pr-file s-${r.section}`}><Icon size={16} aria-hidden /></span><b>{sec?.label ?? '—'}</b></td>
                   <td><span className="pr-kind">{r.label}</span><small className="pr-sub"><i className={`pr-flow f-${r.flow}`}>{FLOW_LABEL[r.flow]}</i> {n(r.count)} {r.flow === 'count' ? '' : 'عملية'}</small></td>
                   <td className="num">{r.amount === null ? '—' : <>{n(r.amount)} <em className="pr-cur">د.ع</em></>}</td>
-                  <td>{r.last ? fmt(r.last) : '—'}</td>
+                  <td>{r.last ? <bdi dir="ltr">{fmt(r.last)}</bdi> : '—'}</td>
                   <td><Ring pct={share(r)} flow={r.flow} /></td>
                 </tr>
               );

@@ -8,6 +8,14 @@ export const formatCompact = (value: number) => compactFormat.format(value);
 export const formatPercent = (value: number) => `${Math.round(value)}%`;
 
 export const today = () => new Date().toISOString().slice(0, 10);
+/** A date in digits only, year first and no leading zeros: «2026-1-1» (never the month's Arabic name). */
+export const numDate = (value: string | Date): string => {
+  const plain = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const d = plain ? new Date(`${value}T12:00:00`) : new Date(value);
+  return Number.isNaN(d.getTime()) ? '' : `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+};
+/** The weekday's Arabic name («السبت»). */
+export const weekdayOf = (value: string | Date) => new Intl.DateTimeFormat('ar-IQ', { weekday: 'long' }).format(new Date(value));
 export const monthIndex = (period: string) => Number(period.slice(5, 7)) - 1;
 
 export const isPaid = (mask: number, month: number) => (mask & (1 << month)) !== 0;

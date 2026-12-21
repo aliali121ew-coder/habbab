@@ -4,7 +4,7 @@ import type { Route } from './route';
 /** Features a foundation can have, in the order the system admin sees them. */
 export const FEATURE_LIST: { id: Feature; label: string; hint: string }[] = [
   { id: 'subscribers', label: 'المشتركون والتحصيل', hint: 'المشتركون، المندوبون، التسديد الشهري، الإقفال' },
-  { id: 'aid', label: 'المساعدات', hint: 'البرامج وسجل المساعدات' },
+  { id: 'aid', label: 'المساعدات', hint: 'تقارير المساعدات في صفحة التقارير' },
   { id: 'expenses', label: 'الحركات المالية', hint: 'المصاريف وسجلها السنوي' },
   { id: 'families', label: 'العوائل المتعففة', hint: 'ملفات العوائل ومساعداتها' },
   { id: 'patients', label: 'المرضى', hint: 'سجل المرضى والوصفات' },

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CalendarClock, CheckCircle2, HandHeart, Lock, UserCheck } from 'lucide-react';
 import { api } from '../../api';
+import { numDate, weekdayOf } from '../../format';
 import { NewRequest, type Request } from './RequestsPage';
 
 /* The public page a foundation shares with families: #/apply/<code>. No account. While the
@@ -12,7 +13,7 @@ import { NewRequest, type Request } from './RequestsPage';
 interface Info { foundation: string; state: 'open' | 'scheduled' | 'closed'; from: string | null; until: string | null; mapToken: string | null }
 
 const fmt = (iso: string | null) => (iso
-  ? new Date(iso).toLocaleString('ar-IQ-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })
+  ? `${weekdayOf(iso)} ${numDate(iso)} · ${new Date(iso).toLocaleTimeString('ar-IQ-u-nu-latn', { hour: 'numeric', minute: '2-digit' })}`
   : '');
 
 export function ApplyPage({ code }: { code: string }) {

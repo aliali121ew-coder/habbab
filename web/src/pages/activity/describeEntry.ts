@@ -1,8 +1,8 @@
 // How one entry of the activity log reads: shared by سجل العمليات and the home page's latest operations.
 import {
-  Activity, Banknote, Database, Eye, FileText, Lock, LogIn, LogOut, PackageCheck, Pencil, Plus, RotateCcw, Save, ShieldAlert, Trash2, UserCog, type LucideIcon,
+  Activity, Archive, Banknote, Database, Gift, Trophy, Wallet, Eye, FileText, Lock, LogIn, LogOut, PackageCheck, Pencil, Plus, RotateCcw, Save, ShieldAlert, Trash2, UserCog, type LucideIcon,
 } from 'lucide-react';
-import { MONTH_NAMES, formatNumber } from '../../format';
+import { MONTH_NAMES, formatNumber, numDate, weekdayOf } from '../../format';
 
 export interface Entry {
   id: number;
@@ -35,6 +35,7 @@ const FIELD: Record<string, string> = {
   ent_salary: 'الراتب الشهري', ent_aid: 'المساعدات', ent_medicine: 'الدواء', ent_checkups: 'الكشفيات', relation: 'الصلة', age: 'العمر',
   gender: 'الجنس', chronic: 'مرض مزمن', condition: 'الحالة المرضية', given_on: 'التاريخ', cash: 'نقد', medicine: 'دواء',
   exams: 'كشفية', doctor: 'الطبيب', delegate: 'المندوب', note: 'التفاصيل',
+  code: 'رقم الصندوق', holder_name: 'صاحب الصندوق', work: 'المكان', delivered_on: 'تاريخ التسليم', collected_on: 'تاريخ الاستلام', received_on: 'تاريخ الاستلام', donor_name: 'المتبرع',
   family_id: 'العائلة', kind: 'نوع الطلب', title: 'عنوان الطلب', province: 'المحافظة', area: 'المنطقة', landmark: 'نقطة دالة', members: 'عدد الأفراد', urgent: 'الأولوية', lat: 'خط العرض', lng: 'خط الطول', priority: 'الأولوية', open_from: 'يُفتح', open_until: 'يُغلق',
 };
 
@@ -70,6 +71,13 @@ function showValue(key: string, value: unknown, currency: string): string {
   if (Array.isArray(value)) return value.join('، ');
   return String(value);
 }
+
+const VERB: Record<string, string> = { create: 'إضافة', update: 'تعديل', delete: 'حذف', remove_image: 'إزالة صورة', update_image: 'تغيير صورة', update_photo: 'تغيير صورة', deliver: 'تسليم', reopen: 'إعادة فتح', status: 'تغيير حالة' };
+const ENTITY: Record<string, string> = {
+  subscriber: 'مشترك', user: 'حساب', transaction: 'حركة مالية', expense: 'قيد صرف', family: 'عائلة', patient: 'مريض',
+  charity_box: 'صندوق صدقات', charity_box_collection: 'استلام صندوق', donation: 'تبرع', donor: 'متبرع', contest: 'مسابقة',
+  contest_entry: 'مشاركة', contest_award: 'جائزة', help_request: 'طلب مساعدة', program: 'برنامج', prescription: 'وصفة', foundation: 'المؤسسة', ad: 'إعلان',
+};
 
 export interface Said { tone: Tone; icon: LucideIcon; title: string; tag: string; subject?: string; facts: string[] }
 
@@ -162,12 +170,47 @@ export function describe(entry: Entry, currency: string): Said {
     case 'window_close:help_request': return base('update', Lock, 'إغلاق استقبال الطلبات', 'البيانات');
     case 'window_link:help_request': return base('update', Pencil, 'رابط جديد لاستقبال الطلبات', 'البيانات');
     case 'deliver:help_request': return base('money', PackageCheck, 'تسليم مساعدة لطلب', 'المالية', [detail.label, detail.note]);
+    case 'create:charity_box': return base('create', Archive, 'إضافة صندوق صدقات', 'البيانات');
+    case 'update:charity_box': return base('update', Pencil, 'تعديل صندوق صدقات', 'البيانات');
+    case 'delete:charity_box': return base('delete', Trash2, 'حذف صندوق صدقات', 'البيانات');
+    case 'create:charity_box_collection': return base('money', Banknote, 'استلام مبلغ صندوق', 'المالية', [money]);
+    case 'update:charity_box_collection': return base('update', Pencil, 'تعديل استلام صندوق', 'المالية');
+    case 'delete:charity_box_collection': return base('delete', Trash2, 'حذف استلام صندوق', 'المالية', [money]);
+    case 'create:donation': return base('money', Gift, 'تسجيل تبرع', 'المالية', [money]);
+    case 'update:donation': return base('update', Pencil, 'تعديل تبرع', 'المالية');
+    case 'delete:donation': return base('delete', Trash2, 'حذف تبرع', 'المالية', [money]);
+    case 'update_photo:donor': return base('update', FileText, 'تغيير صورة متبرع', 'الملفات');
+    case 'create:contest': return base('create', Trophy, 'إنشاء مسابقة', 'البيانات');
+    case 'update:contest': return base('update', Pencil, 'تعديل مسابقة', 'البيانات');
+    case 'delete:contest': return base('delete', Trash2, 'حذف مسابقة', 'البيانات');
+    case 'update_image:contest': return base('update', FileText, 'تغيير صورة مسابقة', 'الملفات');
+    case 'remove_image:contest': return base('delete', FileText, 'إزالة صورة مسابقة', 'الملفات');
+    case 'create:contest_entry': return base('create', Plus, 'مشاركة في مسابقة', 'البيانات');
+    case 'delete:contest_entry': return base('delete', Trash2, 'حذف مشاركة في مسابقة', 'البيانات');
+    case 'reopen:contest_entry': return base('update', RotateCcw, 'إعادة فتح مشاركة', 'البيانات');
+    case 'deliver:contest_award': return base('money', PackageCheck, 'تسليم جائزة', 'المالية');
+    case 'set_balance:foundation': {
+      let raw: { amount?: number; date?: string } = {};
+      try { raw = entry.detail ? JSON.parse(entry.detail) as typeof raw : {}; } catch { /* old entry */ }
+      return { tone: 'money', icon: Wallet, title: 'تعديل الرصيد الحالي', tag: 'المالية', facts: [
+        raw.amount !== undefined ? `${formatNumber(Number(raw.amount))} ${currency}` : undefined,
+        raw.date ? `من ${raw.date}` : undefined,
+      ].filter((f): f is string => !!f) };
+    }
     case 'create_foundation:foundation': return base('create', Plus, 'إنشاء مؤسسة', 'الحسابات', [detail.text]);
     case 'update_foundation:foundation': return base('update', Pencil, 'تعديل إعدادات المؤسسة', 'الحسابات');
     default:
       if (entry.action === 'denied') return { tone: 'denied', icon: ShieldAlert, title: 'تعديل مرفوض', tag: detail.label ?? 'بيانات عامة', facts: [detail.note ?? 'لا يملك صلاحية'] };
       if (entry.action === 'logout') return base('access', LogOut, 'تسجيل خروج', 'الدخول');
-      return base('update', Activity, entry.action, 'بيانات عامة', [detail.text]);
+      {
+        // Anything not listed above still reads in Arabic: the verb, then what it was done to.
+        const verb = VERB[entry.action] ?? 'عملية على';
+        const what = ENTITY[entry.entity] ?? 'سجل';
+        const tone: Tone = entry.action.startsWith('delete') || entry.action.startsWith('remove') ? 'delete'
+          : entry.action.startsWith('create') || entry.action.startsWith('add') ? 'create' : 'update';
+        const icon = tone === 'delete' ? Trash2 : tone === 'create' ? Plus : Pencil;
+        return base(tone, icon, `${verb} ${what}`, 'البيانات', [detail.text]);
+      }
   }
 }
 
@@ -175,6 +218,6 @@ export const dayKey = (iso: string) => new Date(iso).toLocaleDateString('en-CA')
 export function dayTitle(key: string): string {
   if (key === new Date().toLocaleDateString('en-CA')) return 'اليوم';
   if (key === new Date(Date.now() - 86_400_000).toLocaleDateString('en-CA')) return 'أمس';
-  return new Intl.DateTimeFormat('ar-IQ-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${key}T12:00:00`));
+  return `${weekdayOf(`${key}T12:00:00`)} ${numDate(key)}`;
 }
 export const timeOf = (iso: string) => new Intl.DateTimeFormat('ar-IQ-u-nu-latn', { hour: '2-digit', minute: '2-digit' }).format(new Date(iso));

@@ -174,8 +174,10 @@ function Signed({ value }: { value: number }) {
 
 // The month's money in five cards across both phone and desktop: spending, income (each with its
 // change on last month), charity boxes, cash donations, and the current balance.
-function BalanceCards({ flow, currency }: { flow: Flow | null; year?: number; month?: number; currency: string }) {
-  const closing = flow ? flow.opening + flow.income + flow.boxes + flow.donations - flow.spent : 0;
+function BalanceCards({ flow, currency, current }: { flow: Flow | null; year?: number; month?: number; currency: string; current?: number | null }) {
+  // «الرصيد الحالي» is the same figure as on the home page (GET /balance) when the manager has set
+  // it; otherwise it falls back to the running total worked out here.
+  const closing = typeof current === 'number' ? current : flow ? flow.opening + flow.income + flow.boxes + flow.donations - flow.spent : 0;
   // Change pill under the figure (green when it moved the good way).
   const pill = (value: number | null, goodUp: boolean) => {
     if (value === null) return <span className="bal-pill flat" title="مقارنة بالشهر السابق">— عن السابق</span>;
@@ -213,9 +215,9 @@ function BalanceCards({ flow, currency }: { flow: Flow | null; year?: number; mo
         <p className="bal-value">{amount(flow?.donations)}</p>
         {flow && pill(change(flow.prevDonations, flow.donations), true)}
       </article>
-      <article className={`bal-card bal-now${flow && closing < 0 ? ' neg' : ''}`}>
+      <article className={`bal-card bal-now${(flow || typeof current === 'number') && closing < 0 ? ' neg' : ''}`}>
         <h2>الرصيد الحالي</h2>
-        <p className="bal-value">{amount(flow ? closing : undefined, true)}</p>
+        <p className="bal-value">{amount(flow || typeof current === 'number' ? closing : undefined, true)}</p>
       </article>
     </section>
   );
@@ -358,6 +360,18 @@ export function ExpensesPage({ me }: { me: Me }) {
   }, [range.from, range.to]);
 
   useEffect(() => { setSheet(null); void load(); }, [load]);
+
+  // The home page's «الرصيد الحالي» (manager only), read again whenever the sheet reloads so a new
+  // expense shows in both places.
+  const [homeBalance, setHomeBalance] = useState<number | null>(null);
+  useEffect(() => {
+    if (me.role !== 'admin' || !sheet) return undefined;
+    let live = true;
+    api<{ set: boolean; current?: number }>('/balance')
+      .then((data) => { if (live) setHomeBalance(data.set && typeof data.current === 'number' ? data.current : null); })
+      .catch(() => undefined);
+    return () => { live = false; };
+  }, [me.role, sheet]);
 
   // The balance runs from the start of last year: its months and this year's months before the
   // chosen one carry in; the chosen month's payments come in and its spending goes out.
@@ -543,7 +557,7 @@ export function ExpensesPage({ me }: { me: Me }) {
 
       {figures && sheet && (
         <>
-          <BalanceCards flow={flow} year={year} month={month} currency={me.currency} />
+          <BalanceCards flow={flow} year={year} month={month} currency={me.currency} current={homeBalance} />
 
           <section className="register exp-board" aria-labelledby="exp-board-title">
             <header className="exp-board-head">

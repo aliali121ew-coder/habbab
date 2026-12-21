@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import type { Me } from '../../api';
 import { PhonePageTitle } from '../../components/PhonePageTitle';
-import { MONTH_NAMES } from '../../format';
+import { MONTH_NAMES, numDate } from '../../format';
 import { usePatients } from '../../data/patients';
 import { CATEGORIES, type ExpenseCategory } from '../expenses/categories';
 import { ExpensesPrintModal } from '../expenses/ExpensesPrintModal';
@@ -202,7 +202,7 @@ export function ReportsPage({ me }: { me: Me }) {
           </div>
           <div>
             <small>آخر طباعة</small>
-            <b>{last ? new Date(last.at).toLocaleDateString('ar-IQ', { day: 'numeric', month: 'short' }) : '—'}</b>
+            <b>{last ? <bdi dir="ltr">{numDate(last.at)}</bdi> : '—'}</b>
           </div>
           <button type="button" className="rp-rep-go" aria-label={r.build ? `معاينة ${r.title}` : `إعداد ${r.title}`} title={r.build ? 'معاينة وطباعة' : 'إعداد الطباعة'}
             onClick={(e) => { e.stopPropagation(); open(r); }}>

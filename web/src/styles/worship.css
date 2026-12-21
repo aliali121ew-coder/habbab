@@ -95,7 +95,8 @@
 .wsp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .wsp-phone-cards { display: none; }
 
-@media (max-width: 767.98px) {
+/* The illustrated cards (first made for the phone) on every screen; the plain tiles are no longer shown. */
+@media all {
   .wsp-grid { display: none; }
   .wsp-phone-cards {
     display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding-bottom: 6px;
@@ -2363,8 +2364,8 @@
 
 /* On phones, the top bar already displays "العبادات", so the illustrated Prayer Times card sits cleanly right at the top above the cards */
 .pt-phone-hero-card { display: none; }
-@media (max-width: 767.98px) {
-  .wsp-hero-hub { display: none; }
+@media (max-width: 767.98px) { .wsp-hero-hub { display: none; } }
+@media all {
   .pt-desktop-hero-card { display: none !important; }
   .pt-phone-hero-card { display: block; }
   .wsp-pcard-prayers { background: #3b0d1b; }
@@ -3577,4 +3578,158 @@
   border-color: rgb(232 199 122 / 34%);
   background: rgb(20 54 48 / 76%);
   color: #f5dc9e;
+}
+
+
+/* العبادات on a computer: the same illustrated cards as the phone. From 1280px five columns — the
+   prayer-times card two columns by two rows (its picture keeps its frame), the six sections three by
+   two beside it; narrower screens two columns with the prayer card across the top. */
+@media (min-width: 768px) {
+  .wsp-phone-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .wsp-phone-cards > .wsp-pcard-prayers { grid-column: 1 / -1; }
+  .wsp-pcard-content strong { font-size: clamp(1.2rem, .9rem + .8vw, 1.7rem); }
+  .wsp-pcard-content small { font-size: clamp(.8rem, .7rem + .25vw, .95rem); }
+  @media (hover: hover) {
+    .wsp-pcard:hover { transform: translateY(-3px); border-color: #f3d58d; box-shadow: 0 22px 36px -18px rgb(7 26 24 / 70%), 0 0 0 2px rgb(243 213 141 / 30%); }
+    .wsp-pcard:hover img { transform: scale(1.06); }
+    .wsp-pcard:hover .wsp-pcard-cta { background: rgb(243 213 141 / 24%); border-color: #fdf1c8; color: #fff; }
+  }
+}
+@media (min-width: 1280px) {
+  /* Prayer times tall on the right, the six sections beside it in two columns by three rows. */
+  .wsp-phone-cards {
+    grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px;
+    grid-template-areas: "p p a b" "p p c d" "p p e f";
+  }
+  .wsp-phone-cards > .wsp-pcard-prayers { grid-area: p; aspect-ratio: auto; height: 100%; }
+  .wsp-phone-cards > .wsp-pcard-prayers img { object-position: 22% center; }
+  .wsp-phone-cards > .wsp-pcard-quran { grid-area: a; }
+  .wsp-phone-cards > .wsp-pcard-duas { grid-area: b; }
+  .wsp-phone-cards > .wsp-pcard-ziyarat { grid-area: c; }
+  .wsp-phone-cards > .wsp-pcard-amal { grid-area: d; }
+  .wsp-phone-cards > .wsp-pcard-qibla { grid-area: e; }
+  .wsp-phone-cards > .wsp-pcard-istikhara { grid-area: f; }
+  .wsp-phone-cards > .wsp-pcard-prayers .wsp-pcard-content strong { font-size: clamp(1.8rem, 1rem + 1.4vw, 2.8rem); }
+  .wsp-phone-cards > .wsp-pcard-prayers .wsp-pcard-content small { font-size: clamp(1rem, .8rem + .3vw, 1.2rem); }
+  .wsp-phone-cards > .wsp-pcard-prayers .wsp-pcard-cta { height: 42px; min-width: 120px; font-size: .95rem; }
+  .wsp-pcard-content { width: 56%; }
+  .wsp-pcard-content strong { font-size: clamp(1.2rem, .7rem + .75vw, 1.75rem); }
+  .wsp-pcard-content small { font-size: clamp(.82rem, .7rem + .2vw, 1rem); }
+  .wsp-pcard-cta { height: 32px; min-width: 84px; padding: 0 18px; font-size: .82rem; }
+}
+
+/* Computer: every card sits inside one mother card with its own border, the cards evenly spaced in it. */
+@media (min-width: 768px) {
+  .wsp-phone-cards {
+    padding: 18px; border-radius: 26px;
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    border: 1px solid color-mix(in srgb, #c9a24a 38%, var(--line));
+    box-shadow: 0 18px 40px -26px rgb(7 26 24 / 45%), inset 0 1px 0 rgb(255 255 255 / 60%);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  }
+  .wsp-phone-cards .wsp-pcard { border-width: 1.5px; border-color: rgb(201 162 74 / 70%); }
+  :root[data-theme="dark"] .wsp-phone-cards {
+    background: color-mix(in srgb, #fff 4%, transparent);
+    border-color: rgb(232 199 122 / 26%);
+    box-shadow: 0 18px 40px -26px rgb(0 0 0 / 70%), inset 0 1px 0 rgb(255 255 255 / 6%);
+  }
+}
+@media (min-width: 1280px) { .wsp-phone-cards { padding: 22px; gap: 20px; } }
+
+/* ══ مواقيت الصلاة on a computer / tablet ══════════════════════════════════════════════════════
+   One wide card instead of the phone column: the shrine picture is a tall panel on the right
+   (title and buttons over it), everything else to its left with bigger type. Tablets keep the
+   picture on top, wider and shorter. The phone (under 768px) is untouched. */
+@media (min-width: 768px) {
+  .pt-v2-shell {
+    max-width: 760px; margin: 8px auto 18px; border-radius: 28px;
+    border: 1.5px solid rgb(217 182 100 / 45%);
+    box-shadow: 0 24px 50px -30px rgb(6 40 30 / 45%);
+  }
+  .pt-v2-hero { aspect-ratio: 16 / 7; }
+  .pt-v2-hero-img { object-position: 50% 0; }
+  .pt-v2-topbar { top: 16px; inset-inline: 18px; }
+  .pt-tpl-icon-btn { width: 40px; height: 40px; }
+  .pt-v2-body { gap: 16px; padding: 0 22px 24px; }
+  .pt-v2-next-card { padding: 20px 22px; border-radius: 24px; }
+  .pt-v2-next-right small { font-size: .9rem; }
+  .pt-v2-next-right strong { font-size: 2.6rem; }
+  .pt-v2-next-clock { font-size: 1.05rem; }
+  .pt-v2-next-dates span { font-size: .9rem; }
+  .pt-v2-next-dates small { font-size: .8rem; }
+  .pt-v2-hms-pill { max-width: 210px; padding: 9px 16px; font-size: 1.5rem; }
+  .pt-v2-hms-labels { gap: 28px; font-size: .76rem; }
+  .pt-v2-five-row { gap: 10px; }
+  .pt-v2-five-card { padding-block: 14px; border-radius: 18px; }
+  .pt-v2-five-name { font-size: .88rem; }
+  .pt-v2-mid-row { gap: 14px; }
+  .pt-v2-mid-card { border-radius: 22px; }
+  .pt-v2-date-kind { font-size: .74rem; }
+  .pt-v2-date-day { font-size: 1.6rem; }
+  .pt-v2-date-month { font-size: .86rem; }
+  .pt-v2-date-year { font-size: .74rem; }
+  .pt-v2-adhkar-card { padding: 14px 16px; border-radius: 22px; grid-template-columns: 40px auto 1fr 40px; gap: 12px; }
+  .pt-v2-adhkar-nav { width: 38px; height: 38px; }
+  .pt-v2-mushaf { width: 74px; height: 74px; }
+  .pt-v2-adhkar-body strong { font-size: .9rem; }
+  .pt-v2-adhkar-body p { font-size: .95rem; }
+  .pt-v2-adhkar-body small { font-size: .76rem; }
+  .pt-v2-bottom-dock { gap: 10px; }
+  .pt-v2-dock-btn { padding: 13px 6px; border-radius: 18px; font-size: .8rem; }
+  @media (hover: hover) {
+    .pt-v2-dock-btn, .pt-v2-five-card, .pt-v2-qibla-card { transition: transform .16s ease, box-shadow .16s ease; }
+    .pt-v2-dock-btn:hover, .pt-v2-qibla-card:hover { transform: translateY(-2px); box-shadow: 0 14px 24px -14px rgb(6 40 30 / 70%); }
+  }
+}
+
+@media (min-width: 1100px) {
+  /* The shrine picture keeps its own shape (no stretching, frame and moon whole) at the top right;
+     beside it qibla and the date, then the next prayer beside the adhkar, then the five prayers
+     beside the shortcuts. */
+  .pt-v2-shell {
+    max-width: min(1480px, 100%);
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "hero mid" "next adhkar" "five dock";
+    gap: 18px; padding: 20px; align-items: stretch;
+    background: linear-gradient(160deg, #0b4f3a 0%, #0f5a43 40%, #cfe7db 85%, #e8f3ee 100%);
+  }
+  :root[data-theme="dark"] .pt-v2-shell { background: linear-gradient(160deg, #04241a 0%, #073829 45%, #062a20 100%); }
+  .pt-v2-body { display: contents; }
+  .pt-v2-hero {
+    grid-area: hero; aspect-ratio: 1024 / 571; border-radius: 22px;
+    border: 1.5px solid rgb(217 182 100 / 60%);
+    box-shadow: 0 16px 34px -20px rgb(0 0 0 / 60%);
+  }
+  .pt-v2-hero-img { object-position: center; -webkit-mask-image: none; mask-image: none; }
+  .pt-v2-hero-fade { display: none; }
+  .pt-v2-mid-row { grid-area: mid; }
+  .pt-v2-mid-row .pt-v2-mid-card { height: 100%; }
+  .pt-v2-next-card { grid-area: next; padding: 22px 26px; }
+  .pt-v2-adhkar-card { grid-area: adhkar; }
+  .pt-v2-five-row { grid-area: five; }
+  .pt-v2-bottom-dock { grid-area: dock; }
+  .pt-alert-toast { grid-column: 1 / -1; }
+  .pt-v2-next-right strong { font-size: 3rem; }
+  .pt-v2-hms-pill { max-width: 240px; font-size: 1.7rem; }
+  .pt-v2-five-card { padding-block: 16px; }
+  .pt-v2-five-name { font-size: .95rem; }
+  .pt-v2-dock-btn { align-content: center; }
+  .pt-v2-compass-dial { width: 150px; height: 150px; }
+  .pt-v2-mid-title { font-size: .95rem; }
+}
+
+/* Computer: qibla and date cards — the compass in the middle of its card and bigger, the dates bigger,
+   so neither card looks empty. */
+@media (min-width: 1100px) {
+  .pt-v2-qibla-card .pt-v2-live-compass { flex: 1; align-content: center; gap: 12px; }
+  .pt-v2-compass-dial { width: min(190px, 70%); height: auto; aspect-ratio: 1; }
+  .pt-v2-dial-deg { font-size: 1rem; }
+  .pt-v2-hijri-cols { margin-top: 0; }
+  .pt-v2-hijri-col { gap: 6px; }
+  .pt-v2-date-icon { width: 22px; height: 22px; }
+  .pt-v2-date-kind { font-size: .9rem; }
+  .pt-v2-date-day { font-size: 2.6rem; }
+  .pt-v2-date-month { font-size: 1.1rem; }
+  .pt-v2-date-year { font-size: .9rem; }
+  .pt-v2-mid-card { padding: 16px 16px 18px; }
 }
