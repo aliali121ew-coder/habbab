@@ -36,6 +36,15 @@
 ## الصور المطلوبة
 | المادة | المقاس | الملف |
 |---|---|---|
+| أيقونة التطبيق | 512×512 PNG | `store-listing/icon/play-store-icon-512.png` |
+| صورة الواجهة (Feature graphic) | 1024×500 PNG | `store-listing/play/feature-graphic-1024x500.png` |
+| لقطات الهاتف (7) بعناوين | 1080×1920 PNG | `store-listing/play/screenshots/` — ارفعها بالترتيب 01 → 07 |
+| لقطات بدون إطار (احتياط) | 1080×1920 PNG | `store-listing/play/raw/` |
+
+كل اللقطات من نسخة تجريبية بأسماء وأرقام وهمية؛ لا يظهر فيها أي اسم حقيقي.
+نفس اللقطات تصلح لـ App Store (مقاس iPhone 6.5″ يقبل 1242×2688؛ إذا طلبه المطوّر أجهّزه).
+
+---|---|---|
 | أيقونة التطبيق | 512×512 PNG | `android/store_icon.png` |
 | صورة الواجهة (Feature graphic) | 1024×500 PNG/JPG | `store-listing/feature-graphic.png` |
 | لقطات الهاتف (2 إلى 8) | 1080×1920 | `store-listing/screenshots/` (بيانات وهمية فقط) |
