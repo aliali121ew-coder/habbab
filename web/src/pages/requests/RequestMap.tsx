@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft, ArrowRight, ArrowUp, Bookmark, BookmarkPlus, Box, Check, Clock, CloudDownload, Trash2, CornerUpLeft, CornerUpRight, Crosshair, Flag, Gauge, ListOrdered,
-  LoaderCircle, LocateFixed, MapPin, Minus, Navigation, Phone, Plus, Route as RouteIcon, Search, Undo2, Volume2, VolumeX, X,
+  LoaderCircle, LocateFixed, MapPin, Maximize2, Minimize2, Minus, Navigation, Phone, Plus, Route as RouteIcon, Search, Undo2, Volume2, VolumeX, X,
 } from 'lucide-react';
 import {
   createMap, formatDistance, formatDuration, geocodeIraq, mapboxgl, precisePosition, prepareMapbox, roadRoute, straightDistance,
@@ -11,6 +11,7 @@ import {
   availableMaps, downloadMap, formatSize, nearestSaved, offlineSupported, PROVINCES, removeMap, savedMaps,
   type Available, type Saved,
 } from '../../maps/offline';
+import guideImg from './assets/map-guide.webp';
 import { nearestProvince } from './locations';
 import {
   approveMapPlace, createMapPlace, createPlaceMarkerEl, deleteMapPlace, fetchMapPlaces, loadCachedPlaces,
@@ -114,10 +115,24 @@ async function locateOn(map: mapboxgl.Map, puck: MePuck, onHint: (t: string) => 
 
 export interface FlyTarget { lat: number; lng: number; zoom: number; seq: number }
 
-export function PickMap({ lat, lng, flyTo, onMove, token }: {
+/** A person who says what to do, for five seconds each time the map opens. */
+function MapGuide() {
+  return (
+    <div className="rq-guide" role="status">
+      <img src={guideImg} alt="" width={247} height={420} />
+      <span>حرّك على الموقع المطلوب</span>
+    </div>
+  );
+}
+
+export function PickMap({ lat, lng, flyTo, onMove, token, fixed, onFix, placeLabel }: {
   lat?: number | null; lng?: number | null; token?: string | null;
   flyTo?: FlyTarget | null;
   onMove: (lat: number, lng: number, province: string, zoom: number) => void;
+  /** The place was confirmed: the map holds still until «تغيير». */
+  fixed: boolean; onFix: (fixed: boolean) => void;
+  /** The address under the pin, as chosen so far. */
+  placeLabel: string;
 }) {
   const ready = useToken(token);
   const box = useRef<HTMLDivElement>(null);
@@ -129,6 +144,23 @@ export function PickMap({ lat, lng, flyTo, onMove, token }: {
   const appliedSeq = useRef(0);
   const [locating, setLocating] = useState(false);
   const [hint, setHint] = useState('');
+  const [asking, setAsking] = useState(false);
+  const [is3d, setIs3d] = useState(false);
+  const [full, setFull] = useState(false);
+  const [guide, setGuide] = useState(true);
+
+  // Five seconds from when the map is on screen; it comes back on every visit to the map.
+  useEffect(() => {
+    if (!ready) return undefined;
+    const t = window.setTimeout(() => setGuide(false), 5000);
+    return () => window.clearTimeout(t);
+  }, [ready]);
+  // Notes about the GPS or the zoom leave by themselves too.
+  useEffect(() => {
+    if (!hint || locating) return undefined;
+    const t = window.setTimeout(() => setHint(''), 5000);
+    return () => window.clearTimeout(t);
+  }, [hint, locating]);
 
   useEffect(() => {
     if (!ready || !box.current) return;
@@ -138,6 +170,7 @@ export function PickMap({ lat, lng, flyTo, onMove, token }: {
     if (flyTo) appliedSeq.current = flyTo.seq;
     const m = createMap(box.current, { center: initialCenter, zoom: initialZoom, style: 'streets' });
     const markGesture = () => { userGesture.current = true; };
+    m.on('movestart', () => setAsking(false));
     m.on('dragstart', markGesture);
     m.on('touchstart', markGesture);
     m.on('wheel', markGesture);
@@ -162,10 +195,48 @@ export function PickMap({ lat, lng, flyTo, onMove, token }: {
     m.flyTo({ center: [flyTo.lng, flyTo.lat], zoom: flyTo.zoom, speed: 1.5, essential: true });
   }, [flyTo]);
 
+  // A confirmed place holds still: the finger no longer moves the map until «تغيير».
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    for (const h of [m.dragPan, m.scrollZoom, m.doubleClickZoom, m.touchZoomRotate, m.dragRotate, m.keyboard]) {
+      if (fixed) h.disable(); else h.enable();
+    }
+  }, [fixed, ready]);
+
+  // Full screen: the page behind does not scroll, and Escape leaves it.
+  useEffect(() => {
+    if (!full) return undefined;
+    const before = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setFull(false); };
+    window.addEventListener('keydown', onKey);
+    return () => { document.body.style.overflow = before; window.removeEventListener('keydown', onKey); };
+  }, [full]);
+  useEffect(() => { map.current?.resize(); }, [full]);
+
   if (ready === null) return <NoMap className="rq-map-live" />;
+
+  function toggle3d() {
+    const next = !is3d;
+    setIs3d(next);
+    map.current?.easeTo(next ? { pitch: 60, bearing: -20, zoom: Math.max(map.current.getZoom(), 16), duration: 900 } : { pitch: 0, bearing: 0, duration: 700 });
+  }
+
+  // Tapping the pin takes the point under its tip, then asks before holding it.
+  function askToFix() {
+    const m = map.current;
+    if (!m || fixed) return;
+    if (m.getZoom() < 13) { setHint('قرّب الخريطة إلى مكان البيت أولاً، ثم اضغط الدبوس'); return; }
+    const c = m.getCenter();
+    moved.current(c.lat, c.lng, nearestProvince(c.lat, c.lng), m.getZoom());
+    setHint('');
+    setAsking(true);
+  }
 
   async function locate() {
     if (!map.current || !puck.current) return;
+    onFix(false);
     setLocating(true);
     try {
       const fix = await locateOn(map.current, puck.current, setHint);
@@ -178,17 +249,36 @@ export function PickMap({ lat, lng, flyTo, onMove, token }: {
   }
 
   return (
-    <div className="rq-map-live">
+    <div className={`rq-map-live${full ? ' is-full' : ''}`}>
       <div ref={box} className="rq-map-canvas" />
-      <GpsPin className="rq-map-pin" />
-      <div className="rq-map-tools">
+      <button type="button" className={`rq-pin-btn${fixed ? ' is-fixed' : ''}`} onClick={askToFix} aria-label={fixed ? 'الموقع مثبّت' : 'تثبيت الموقع هنا'}>
+        <GpsPin className="rq-map-pin" />
+      </button>
+      {asking && !fixed && (
+        <div className="rq-pin-ask" role="dialog" aria-label="تثبيت الموقع">
+          <strong>هل تريد تثبيت الموقع هنا؟</strong>
+          {placeLabel && <small>{placeLabel}</small>}
+          <div>
+            <button type="button" className="rq-pin-yes" autoFocus onClick={() => { setAsking(false); onFix(true); setFull(false); }}><Check size={17} /> نعم، ثبّت</button>
+            <button type="button" className="rq-pin-no" onClick={() => setAsking(false)}>لا</button>
+          </div>
+        </div>
+      )}
+      <div className="rq-map-tools rq-pick-tools">
+        <button type="button" onClick={() => setFull((v) => !v)} aria-label={full ? 'إغلاق ملء الشاشة' : 'ملء الشاشة'} className={full ? 'on' : ''}>
+          {full ? <Minimize2 size={20} /> : <Maximize2 size={20} />}
+        </button>
+        <button type="button" onClick={toggle3d} aria-label={is3d ? 'عرض مسطح' : 'عرض ثلاثي الأبعاد'} aria-pressed={is3d} className={`rq-tool-dim${is3d ? ' on' : ''}`}>{is3d ? '2D' : '3D'}</button>
         <button type="button" onClick={() => map.current?.zoomIn()} aria-label="تكبير"><Plus size={22} /></button>
         <button type="button" onClick={() => map.current?.zoomOut()} aria-label="تصغير"><Minus size={22} /></button>
         <button type="button" className="rq-tool-accent" onClick={locate} aria-label="موقعي" disabled={locating}>
           {locating ? <LoaderCircle size={22} className="rq-spin" /> : <LocateFixed size={22} />}
         </button>
       </div>
-      <span className="rq-map-hint">{hint || 'حرّك الخريطة حتى يكون الدبوس على الموقع، أو اضغط «موقعي»'}</span>
+      {fixed ? (
+        <span className="rq-map-hint rq-map-fixed"><Check size={16} /> تم تثبيت الموقع <button type="button" onClick={() => onFix(false)}>تغيير</button></span>
+      ) : hint && <span className="rq-map-hint" role="status">{hint}</span>}
+      {guide && ready && !fixed && !asking && <MapGuide />}
     </div>
   );
 }

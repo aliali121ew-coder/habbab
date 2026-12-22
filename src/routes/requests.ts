@@ -56,7 +56,7 @@ export const zRequest = z.object({
   phone: z.string({ error: 'رقم الهاتف مطلوب' }).trim().regex(/^07\d{9}$/, 'رقم الهاتف يبدأ بـ 07 ومن 11 رقماً'),
   province: z.string({ error: 'المحافظة مطلوبة' }).trim().min(2).max(40),
   area: z.string().trim().max(120).optional(),
-  landmark: z.string().trim().max(200).optional(),
+  landmark: z.string({ error: 'أقرب نقطة دالة مطلوبة' }).trim().min(2, 'أقرب نقطة دالة مطلوبة').max(200),
   members: z.coerce.number().int().min(1).max(30).default(1),
   priority: z.enum(['normal', 'medium', 'high']).default('normal'),
   delegateId: z.number().int().positive().nullable().optional(),

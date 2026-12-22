@@ -1,0 +1,145 @@
+/* The new-request wizard, part 2: the place picker's extra tools (confirming the pin, 3D, full
+   screen) on every screen, and the phone design of the last step (details). */
+
+/* ── the pin is a button: a tap asks before holding the place ── */
+.rq-pin-btn {
+  position: absolute; left: 50%; top: 50%; z-index: 500; width: 56px; height: 64px; margin: -64px 0 0 -28px;
+  padding: 0; border: 0; border-radius: 28px 28px 8px 8px; background: transparent; cursor: pointer;
+}
+.rq-pin-btn .rq-map-pin { left: 6px; top: 6px; margin: 0; transition: transform .16s ease; transform-origin: 50% 100%; }
+.rq-pin-btn:active .rq-map-pin { transform: scale(.92); }
+.rq-pin-btn:focus-visible { outline: 3px solid var(--bar-active); outline-offset: 2px; }
+.rq-pin-btn.is-fixed { cursor: default; }
+.rq-pin-btn.is-fixed .rq-map-pin { --pin: #059669; }
+
+.rq-pin-ask {
+  position: absolute; left: 50%; top: 50%; z-index: 510; width: 232px; margin: 14px 0 0 -116px; padding: 12px;
+  display: grid; gap: 6px; text-align: center; border-radius: 18px; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--line); box-shadow: 0 18px 36px -16px rgb(15 23 42 / 55%); animation: rq-ask-in .18s ease-out;
+}
+.rq-pin-ask::before {
+  content: ""; position: absolute; top: -7px; left: 50%; width: 12px; height: 12px; margin-left: -6px; rotate: 45deg;
+  background: inherit; border: 1px solid var(--line); border-right: 0; border-bottom: 0;
+}
+.rq-pin-ask strong { font-size: .88rem; font-weight: 800; line-height: 1.5; }
+.rq-pin-ask small { font-size: .76rem; line-height: 1.6; color: var(--ink-2); }
+.rq-pin-ask > div { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 4px; }
+.rq-pin-ask button {
+  height: 44px; padding: 0 16px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border-radius: 12px; border: 1px solid var(--line); background: transparent; color: var(--ink-2);
+  font: inherit; font-size: .84rem; font-weight: 700; cursor: pointer; white-space: nowrap;
+}
+.rq-pin-ask .rq-pin-yes { border-color: transparent; background: #047857; color: #fff; }
+@keyframes rq-ask-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+
+.rq-map-fixed { display: inline-flex; align-items: center; gap: 6px; padding-block: 0; min-height: 40px; color: #047857; }
+.rq-map-fixed button { height: 40px; padding: 0 8px; border: 0; background: none; color: var(--bar-active); font: inherit; font-weight: 800; cursor: pointer; }
+:root[data-theme="dark"] .rq-map-fixed { color: #6ee7b7; }
+:root[data-theme="dark"] .rq-map-fixed button { color: color-mix(in srgb, var(--bar-active) 60%, #fff); }
+
+/* the person and their message: in for five seconds, never in the way of a finger */
+.rq-guide {
+  position: absolute; right: 8px; bottom: 0; z-index: 505; pointer-events: none;
+  display: flex; align-items: flex-end; gap: 4px; animation: rq-guide 5s ease both;
+}
+.rq-guide img { width: auto; height: 132px; flex: none; filter: drop-shadow(0 6px 10px rgb(15 23 42 / 30%)); }
+.rq-guide span {
+  margin-bottom: 22px; padding: 9px 12px; white-space: nowrap; border-radius: 16px 16px 4px 16px; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--line); box-shadow: 0 12px 26px -14px rgb(15 23 42 / 55%); font-size: .82rem; font-weight: 700; line-height: 1.6;
+}
+@keyframes rq-guide {
+  0% { opacity: 0; transform: translateY(14px); } 7%, 92% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(14px); }
+}
+
+/* five tools in one column */
+.rq-pick-tools { gap: 6px; }
+.rq-pick-tools button { width: 44px; height: 44px; }
+.rq-pick-tools .rq-tool-dim { font: inherit; font-size: .84rem; font-weight: 800; }
+
+/* ── full screen ── */
+.rq .rq-map-live.is-full, .rq.rq-wizard.step-2 > .rq-map-live.is-full {
+  position: fixed; inset: 0; z-index: 200; height: 100dvh; min-height: 0; margin: 0; border: 0; border-radius: 0;
+}
+.rq-map-live.is-full .rq-map-hint { top: calc(12px + env(safe-area-inset-top)); }
+.rq-map-live.is-full .rq-map-tools { bottom: calc(56px + env(safe-area-inset-bottom)); }
+:root:has(.rq-map-live.is-full) :is(.bottom-nav, .topbar) { visibility: hidden; }
+
+@media (prefers-reduced-motion: reduce) { .rq-pin-ask, .rq-guide { animation: none; } .rq-pin-btn .rq-map-pin { transition: none; } }
+
+@media (max-width: 767.98px) {
+  .rq-map-live:not(.is-full) .rq-guide { bottom: 24px; } /* standing on the edge of the address sheet */
+  /* The wizard's main colour follows the theme on the phone. */
+  :root .rq.rq-wizard {
+    --rq: var(--bar-active); --rq-2: color-mix(in srgb, var(--bar-active) 78%, #000);
+    --rq-soft: color-mix(in srgb, var(--bar-active) 9%, var(--surface));
+  }
+  :root[data-theme="dark"] .rq.rq-wizard { --rq: var(--bar-active); --rq-2: color-mix(in srgb, var(--bar-active) 78%, #000); --rq-soft: color-mix(in srgb, var(--bar-active) 16%, transparent); }
+
+  /* ── last step ── the bottom bar gives its place to the submit button */
+  :root:has(.rq-wizard.step-3) .bottom-nav { display: none; }
+  .page:has(.rq-wizard.step-3) { padding-bottom: 0 !important; }
+  .rq-wizard.step-3 { gap: 12px; padding-bottom: 0; }
+  .rq-wizard.step-3 .rq-track { height: 6px; }
+
+  /* what was chosen: one quiet card */
+  .rq-wizard.step-3 .rq-sum { gap: 8px; padding: 12px 14px; border-radius: 22px; box-shadow: 0 10px 26px -22px rgb(15 23 42 / 45%); }
+  .rq-wizard.step-3 .rq-sum-row + .rq-sum-row { padding-top: 8px; border-top-style: solid; }
+  .rq-wizard.step-3 .rq-sum-row strong { font-size: .88rem; }
+  .rq-wizard.step-3 .rq-sum-edit { height: 44px; padding: 0 12px; border-color: transparent; background: var(--rq-soft); border-radius: 12px; }
+
+  /* each group in its own card, its icon beside the title */
+  .rq-wizard.step-3 .rq-fcard {
+    gap: 16px; padding: 16px 14px; border-radius: 22px; border: 1px solid var(--line); background: var(--surface);
+    box-shadow: 0 10px 26px -22px rgb(15 23 42 / 45%);
+  }
+  .rq-wizard.step-3 .rq-section { margin: 0; gap: 10px; font-size: 1rem; }
+  .rq-wizard.step-3 .rq-section::before { display: none; }
+  .rq-wizard.step-3 .rq-section > svg { box-sizing: content-box; padding: 8px; border-radius: 12px; color: #fff; background: linear-gradient(145deg, color-mix(in srgb, var(--rq) 80%, #fff), var(--rq)); }
+
+  /* calm fields: a filled box, a plain icon, the theme's ring when typing */
+  .rq-wizard.step-3 .rq-two { gap: 16px; }
+  .rq-wizard.step-3 .rq-input { min-height: 52px; padding-inline: 14px; gap: 10px; border-color: transparent; border-radius: 14px; background: color-mix(in srgb, var(--ink) 5%, var(--surface)); }
+  .rq-wizard.step-3 .rq-input > svg, .rq-wizard.step-3 .rq-input:focus-within > svg { padding: 0; border-radius: 0; background: none; color: var(--ink-3); }
+  .rq-wizard.step-3 .rq-input:focus-within { border-color: var(--rq); background: var(--surface); }
+  .rq-wizard.step-3 .rq-input:focus-within > svg { color: var(--rq); }
+  .rq-wizard.step-3 .rq-area textarea { min-height: 96px; }
+
+  /* members: − 1 + on the label's own line */
+  .rq-wizard.step-3 .rq-count { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .rq-stepper { display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 14px; background: color-mix(in srgb, var(--ink) 5%, var(--surface)); }
+  .rq-stepper button { width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 11px; background: var(--surface); color: var(--rq); cursor: pointer; box-shadow: 0 2px 6px -3px rgb(15 23 42 / 35%); }
+  .rq-stepper button:disabled { color: var(--ink-3); opacity: .5; box-shadow: none; }
+  .rq-stepper output { min-width: 40px; text-align: center; font-size: 1.05rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+  /* priority: three choices side by side */
+  .rq-prio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 14px; background: color-mix(in srgb, var(--ink) 5%, var(--surface)); --p: var(--rq); }
+  .rq-prio button { height: 44px; border: 1px solid transparent; border-radius: 11px; background: none; color: var(--ink-2); font: inherit; font-size: .86rem; font-weight: 700; cursor: pointer; }
+  .rq-prio .prio-medium { --p: #b45309; } .rq-prio .prio-high { --p: #dc2626; }
+  .rq-prio button[aria-checked="true"] { color: var(--p); background: color-mix(in srgb, var(--p) 10%, var(--surface)); border-color: color-mix(in srgb, var(--p) 35%, transparent); font-weight: 800; }
+  .rq-wizard.step-3 :is(.rq-stepper, .rq-prio, .rq-sum-edit) button:focus-visible { outline: 2px solid var(--rq); outline-offset: 1px; }
+
+  /* the submit bar, always in reach */
+  .rq-wizard.step-3 .rq-submit { z-index: 5; margin: 4px -14px 0; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); display: grid; gap: 8px; border-radius: 22px 22px 0 0; box-shadow: 0 -14px 30px -24px rgb(15 23 42 / 55%); }
+  .rq-wizard.step-3 .rq-submit .rq-error { margin: 0; }
+  .rq-left { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: .78rem; font-weight: 600; color: var(--ink-2); }
+  .rq-left-dots { display: flex; gap: 5px; }
+  .rq-left-dots i { width: 20px; height: 5px; border-radius: 5px; background: color-mix(in srgb, var(--ink) 14%, transparent); transition: background .2s ease; }
+  .rq-left-dots i.ok { background: #10b981; }
+
+  :root[data-theme="dark"] .rq-wizard.step-3 :is(.rq-fcard, .rq-sum) { background: var(--glass, var(--surface)); border-color: var(--glass-line, var(--line)); box-shadow: none; }
+  :root[data-theme="dark"] .rq-wizard.step-3 .rq-input, :root[data-theme="dark"] :is(.rq-stepper, .rq-prio) { background: color-mix(in srgb, #fff 6%, transparent); }
+  :root[data-theme="dark"] .rq-wizard.step-3 .rq-input > svg { background: none; }
+  :root[data-theme="dark"] .rq-stepper button { background: color-mix(in srgb, #fff 9%, transparent); color: color-mix(in srgb, var(--rq) 60%, #fff); box-shadow: none; }
+  :root[data-theme="dark"] .rq-prio button[aria-checked="true"] { color: color-mix(in srgb, var(--p) 50%, #fff); background: color-mix(in srgb, var(--p) 26%, transparent); }
+  :root[data-theme="dark"] .rq-wizard.step-3 .rq-sum-edit { color: color-mix(in srgb, var(--rq) 60%, #fff); }
+}
+@media (max-width: 767.98px) and (max-height: 640px) {
+  .rq-pick-tools { gap: 5px; bottom: 48px; }
+  .rq-pick-tools button { height: 38px; }
+  /* the question fits between the pin and the sheet, clear of the tools */
+  .rq-pin-ask { width: 196px; margin: 10px 0 0 -98px; padding: 8px 10px; gap: 2px; }
+  .rq-pin-ask strong { font-size: .8rem; }
+  .rq-pin-ask small { display: none; }
+  .rq-pin-ask button { height: 40px; padding: 0 12px; }
+}
+@media (max-width: 360px) { .rq-guide img { height: 104px; } .rq-guide span { padding: 7px 9px; font-size: .72rem; } .rq-map-live .rq-map-hint { font-size: .74rem; padding-inline: 10px; } }

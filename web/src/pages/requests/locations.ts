@@ -28,7 +28,7 @@ export const PROVINCES = PROVINCE_LIST.map((p) => p.name);
 
 export const BABIL_DISTRICTS: { name: string; lat: number; lng: number }[] = [
   { name: 'قضاء الحلة (مركز المحافظة)', lat: 32.4682, lng: 44.4217 },
-  { name: 'قضاء الهاشمية', lat: 32.3523, lng: 44.6067 },
+  { name: 'قضاء الهاشمية', lat: 32.3685, lng: 44.6563 },
   { name: 'قضاء المحاويل', lat: 32.6614, lng: 44.4085 },
   { name: 'قضاء المسيب', lat: 32.7786, lng: 44.29 },
   { name: 'قضاء الكفل', lat: 32.2242, lng: 44.3767 },

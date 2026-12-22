@@ -144,7 +144,7 @@ export interface MapSearchResult {
 
 const normalize = (s: string) => s.trim().toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
 
-const HASHIMIYAH_CENTER = BABIL_DISTRICTS.find((d) => d.name === HASHIMIYAH_DISTRICT) ?? { lat: 32.3523, lng: 44.6067 };
+const HASHIMIYAH_CENTER = BABIL_DISTRICTS.find((d) => d.name === HASHIMIYAH_DISTRICT) ?? { lat: 32.3685, lng: 44.6563 };
 
 /** Instant local search across saved places, open request families, and Iraqi areas/districts. */
 export function searchLocalAreas(query: string): MapSearchResult[] {
