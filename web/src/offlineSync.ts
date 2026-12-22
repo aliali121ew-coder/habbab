@@ -8,7 +8,7 @@
 //   work offline (offlineData.ts).
 // - Pages opened online are remembered and refreshed on each run, so any page seen once stays.
 // Progress is announced with the `ahbab:offline-sync` event for the bar at the top of the page.
-import type { Me, Overview } from './api';
+import type { Me } from './api';
 import { forgetOfflineRegister, offlineRegisterPath } from './offlineData';
 
 const STATE_KEY = 'ahbab:offline-sync';
@@ -103,8 +103,11 @@ function startingPaths(me: Me): string[] {
   if (admin && (has('donations') || has('aid'))) paths.push(`/donations?year=${year}`, '/donations/donors', '/donations/delegates');
   if (admin && has('aid')) paths.push(`/aid/register?from=${month.from}&to=${month.to}`);
   if (has('families') && (admin || me.role === 'delegate')) paths.push('/families', '/families/summary');
-  if (has('patients')) paths.push('/patients', '/patients/count', '/patients/links');
-  if (has('requests') && (admin || me.role === 'delegate')) paths.push('/requests', '/requests/delegates', '/requests/window', '/map-places');
+  // Only what this role may open: a refused path (403) is a wasted request and database read.
+  if (has('patients') && me.role !== 'accountant') paths.push('/patients', '/patients/count');
+  if (has('patients') && (admin || me.role === 'health')) paths.push('/patients/links');
+  if (has('requests') && (admin || me.role === 'delegate')) paths.push('/requests', '/map-places');
+  if (has('requests') && admin) paths.push('/requests/delegates', '/requests/window');
   return paths;
 }
 
@@ -112,7 +115,7 @@ function startingPaths(me: Me): string[] {
 const get = async (path: string, signal: AbortSignal): Promise<Response | null> => {
   try {
     // Low priority: what the person opens always goes before this background download.
-    const response = await fetch(`/api${path}`, { credentials: 'same-origin', signal, priority: 'low' } as RequestInit);
+    const response = await fetch(`/api${path}`, { credentials: 'same-origin', signal, priority: 'low', headers: { 'x-sync': '1' } } as RequestInit);
     return response;
   } catch {
     return null;
@@ -182,10 +185,9 @@ export async function syncForOffline(me: Me, { force = false } = {}) {
     }
   }, signal);
 
-  // Each delegate's register page (admin), and the family and patient files.
+  // The family and patient files. Each delegate's register page is not fetched here (one request per
+  // delegate, hundreds in a big foundation): the pages a manager opened are in `seen` and come above.
   const more: string[] = [];
-  const overview = lists[`/collections/overview?year=${year}`] as Overview | null | undefined;
-  for (const d of overview?.delegates ?? []) more.push(`/collections/overview?year=${year}&delegate=${d.id}`);
   if (wantDetails) {
     const families = (lists['/families'] as { items?: { id: number }[] } | null)?.items ?? [];
     for (const f of families.slice(0, DETAILS_MAX)) more.push(`/families/${f.id}`);

@@ -4,7 +4,7 @@ import type { AppEnv } from '../env';
 import { requireRole } from '../lib/auth';
 import { decryptText, encryptText, hmac } from '../lib/crypto';
 import { all, auditDetail, auditInsertedStmt, auditStmt, batch, diff, fid, first, nextCursor, PAGE_SIZE, SECRET, stmt } from '../lib/db';
-import { cursorParam, fail, idParam, parseOrFail, readJson, zDate, zId, zText } from '../lib/http';
+import { cursorParam, fail, idParam, parseOrFail, readJson, zId, zPastDate, zText } from '../lib/http';
 import { maskNationalId, maskPhone, normalizeDigits, normalizeName, prefixRange } from '../lib/text';
 
 const zPhone = z.string().transform(normalizeDigits).pipe(z.string().min(7, 'رقم هاتف غير صحيح').max(15, 'رقم هاتف غير صحيح'));
@@ -15,7 +15,7 @@ const fields = {
   phone: zPhone.nullable().optional(),
   national_id: zNational.nullable().optional(),
   status: z.enum(['alive', 'deceased']).optional(),
-  death_date: zDate.nullable().optional(),
+  death_date: zPastDate.nullable().optional(),
   delegate_id: zId.nullable().optional(),
   family_size: z.number().int().min(1).max(50).optional(),
   monthly_fee: z.number().int().min(0).max(1_000_000_000).optional(),

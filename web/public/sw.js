@@ -81,9 +81,22 @@ const fromDevice = async (saved) => new Response(await saved.blob(), {
 function dataNetworkFirst(event) {
   const { request } = event;
   const epoch = cacheEpoch;
-  const network = fetch(request).then(async (response) => {
+  // A saved answer with a tag (the whole families and patients lists) is sent back with it: the server
+  // then answers 304 when nothing changed, and the saved copy is used without reading the list again.
+  const network = (async () => {
+    const saved = await caches.match(request, { cacheName: DATA_CACHE });
+    const tag = saved && saved.headers.get('etag');
+    if (!tag) return fetch(request);
+    const headers = new Headers(request.headers);
+    headers.set('if-none-match', tag);
+    const response = await fetch(new Request(request, { headers }));
+    if (response.status !== 304) return response;
+    if (epoch === cacheEpoch) return Object.assign(saved, { unchanged: true });
+    return fetch(request);
+  })().then(async (response) => {
     // Only real answers from the current session epoch are kept; a lost session (401) clears
     // saved data. 403 (a section switched off, a page not for this role) concerns that page only.
+    if (response.unchanged) return response;
     if (response.status === 401) {
       cacheEpoch += 1;
       await caches.delete(DATA_CACHE);
@@ -231,6 +244,10 @@ self.addEventListener('fetch', (event) => {
   }
   if (url.pathname.startsWith('/api/worship/audio/')) { event.respondWith(worshipAudioCacheFirst(event)); return; }
   if (url.pathname.startsWith('/api/')) { event.respondWith(dataNetworkFirst(event)); return; }
+
+  // The public pages Google Play links to (privacy, terms, account deletion) and /.well-known are
+  // plain files: straight from the network, never saved as the app's shell.
+  if (/^\/(?:[a-z-]+\.html|\.well-known\/)/.test(url.pathname) && url.pathname !== '/index.html') return;
 
   // The app's pages (#/… routes all load "/"): fresh from the network (with timeout), cached shell offline.
   if (request.mode === 'navigate') {

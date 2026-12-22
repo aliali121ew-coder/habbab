@@ -69,7 +69,10 @@ app.route('/api/apply', apply);
 const api = new Hono<AppEnv>();
 api.use('*', requireAuth);
 api.use('*', async (c, next) => {
-  const limit = await c.env.API_LIMITER?.limit({ key: String(c.get('user').id) });
+  // The phone's background download for offline use has its own allowance, so it never uses up
+  // what the person needs for the pages they open and the records they save.
+  const limiter = c.req.header('x-sync') === '1' ? c.env.SYNC_LIMITER : c.env.API_LIMITER;
+  const limit = await limiter?.limit({ key: String(c.get('user').id) });
   if (limit && !limit.success) fail(429, 'طلبات كثيرة، انتظر قليلاً');
   await next();
 });

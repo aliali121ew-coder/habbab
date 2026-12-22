@@ -3,9 +3,10 @@ import { z } from 'zod';
 import type { AppEnv } from '../env';
 import { requireRole } from '../lib/auth';
 import { all, auditDetail, auditStmt, batch, diff, fid, first, stmt } from '../lib/db';
-import { fail, idParam, readJson, zDate } from '../lib/http';
+import { fail, idParam, readJson, zPastDate } from '../lib/http';
 import { normalizeName } from '../lib/text';
 import { putEncrypted, readImage, signFileLink } from './prescriptions';
+import { notModified, versioned } from '../lib/versions';
 
 // المرضى. Each patient comes with every aid it received: this foundation's in full, and, when
 // another foundation confirmed it holds the same patient, that foundation's aid too (cash,
@@ -96,7 +97,7 @@ async function loadPatient(c: Ctx, id: number) {
 
 // The families and delegates a patient can be linked to (for the manager and health officer,
 // who have no families page of their own).
-patients.get('/links', async (c) => {
+patients.get('/links', versioned('patients','families','users'), async (c) => {
   if (c.get('user').role === 'delegate') fail(403, 'ليست لديك صلاحية لهذا الإجراء');
   const [families, delegates] = await Promise.all([
     all<{ id: number; name: string; delegate_name: string | null }>(c,
@@ -112,11 +113,18 @@ patients.get('/links', async (c) => {
 });
 
 // How many patients there are (for the home page), without sending the list and its aid records.
+// A delegate's patients: given to them directly, or through one of their families without a delegate
+// of its own. Read through the delegate and family indexes, not the foundation's whole register.
+const DELEGATE_PATIENT_IDS = `SELECT id FROM patients WHERE foundation_id = ? AND delegate_id = ? AND deleted_at IS NULL
+  UNION SELECT p2.id FROM families f2 JOIN patients p2 ON p2.family_id = f2.id
+    WHERE f2.delegate_id = ? AND f2.foundation_id = ? AND f2.deleted_at IS NULL AND p2.delegate_id IS NULL AND p2.deleted_at IS NULL`;
+const delegatePatientParams = (c: Ctx) => [fid(c), c.get('user').id, c.get('user').id, fid(c)];
+
 patients.get('/count', async (c) => {
+  const unchanged = await notModified(c, 'patients', 'patient-count');
+  if (unchanged) return unchanged;
   const row = c.get('user').role === 'delegate'
-    ? await first<{ n: number }>(c, `SELECT COUNT(*) AS n FROM patients p
-        LEFT JOIN families f ON f.id = p.family_id AND f.foundation_id = p.foundation_id AND f.deleted_at IS NULL
-        WHERE p.foundation_id = ? AND p.deleted_at IS NULL AND COALESCE(p.delegate_id, f.delegate_id) = ?`, fid(c), c.get('user').id)
+    ? await first<{ n: number }>(c, `SELECT COUNT(*) AS n FROM (${DELEGATE_PATIENT_IDS})`, ...delegatePatientParams(c))
     : await first<{ n: number }>(c, 'SELECT COUNT(*) AS n FROM patients WHERE foundation_id = ? AND deleted_at IS NULL', fid(c));
   return c.json({ total: row?.n ?? 0 });
 });
@@ -203,15 +211,30 @@ async function patientsPage(c: Ctx) {
 
 patients.get('/', async (c) => {
   if (c.req.query('page')) return patientsPage(c);
-  const [rows, aids, foundation] = await Promise.all([
-    c.get('user').role === 'delegate'
-      ? all<PatientRow>(c, `${SELECT_PATIENT} WHERE p.foundation_id = ? AND p.deleted_at IS NULL AND COALESCE(p.delegate_id, f.delegate_id) = ? ORDER BY p.id DESC LIMIT 5000`, fid(c), c.get('user').id)
+  // Unchanged since the copy this device holds: answer 304 for two rows read instead of the whole register.
+  const unchanged = await notModified(c, 'patients');
+  if (unchanged) return unchanged;
+  const delegate = c.get('user').role === 'delegate';
+  const [rows, foundation] = await Promise.all([
+    // The candidates come through the delegate and family indexes (given directly, or through one of
+    // the delegate's families), then the same rule as everywhere: the direct delegate, else the family's.
+    delegate
+      ? all<PatientRow>(c, `${SELECT_PATIENT} WHERE p.id IN (${DELEGATE_PATIENT_IDS})
+        AND p.foundation_id = ? AND p.deleted_at IS NULL AND COALESCE(p.delegate_id, f.delegate_id) = ? ORDER BY p.id DESC LIMIT 5000`,
+        ...delegatePatientParams(c), fid(c), c.get('user').id)
       : all<PatientRow>(c, `${SELECT_PATIENT} WHERE p.foundation_id = ? AND p.deleted_at IS NULL ORDER BY p.id DESC LIMIT 5000`, fid(c)),
-    all<AidRow>(c, `SELECT a.id, a.patient_id, a.given_on, a.cash, a.medicine, a.exams, a.doctor, a.delegate, a.note
-      FROM patient_aids a JOIN patients p ON p.id = a.patient_id
-      WHERE a.foundation_id = ? AND a.deleted_at IS NULL AND p.deleted_at IS NULL ORDER BY a.given_on DESC, a.id DESC LIMIT 20000`, fid(c)),
     ownName(c),
   ]);
+  // A delegate's few patients: read only their aid, not every aid of the foundation.
+  const aids = delegate
+    ? rows.length
+      ? await all<AidRow>(c, `SELECT id, patient_id, given_on, cash, medicine, exams, doctor, delegate, note FROM patient_aids
+          WHERE patient_id IN (SELECT value FROM json_each(?)) AND foundation_id = ? AND deleted_at IS NULL ORDER BY given_on DESC, id DESC`,
+        JSON.stringify(rows.map((r) => r.id)), fid(c))
+      : []
+    : await all<AidRow>(c, `SELECT a.id, a.patient_id, a.given_on, a.cash, a.medicine, a.exams, a.doctor, a.delegate, a.note
+      FROM patient_aids a JOIN patients p ON p.id = a.patient_id
+      WHERE a.foundation_id = ? AND a.deleted_at IS NULL AND p.deleted_at IS NULL ORDER BY a.given_on DESC, a.id DESC LIMIT 20000`, fid(c));
   const shared = await sharedFor(c, [...new Set(rows.map((r) => r.link_id).filter((l): l is number => l !== null))]);
   const aidsBy = new Map<number, AidRow[]>();
   for (const a of aids) aidsBy.set(a.patient_id, [...(aidsBy.get(a.patient_id) ?? []), a]);
@@ -223,6 +246,9 @@ patients.get('/', async (c) => {
 
 patients.get('/:id', async (c) => {
   const row = await loadPatient(c, idParam(c.req.param('id')));
+  // The file is allowed (checked above); unchanged since the device's copy: 304.
+  const unchanged = await notModified(c, 'patients', `patient-${row.id}`);
+  if (unchanged) return unchanged;
   const [aids, shared, foundation] = await Promise.all([
     all<AidRow>(c, `SELECT id, patient_id, given_on, cash, medicine, exams, doctor, delegate, note FROM patient_aids
       WHERE patient_id = ? AND foundation_id = ? AND deleted_at IS NULL ORDER BY given_on DESC, id DESC LIMIT 2000`, row.id, fid(c)),
@@ -340,7 +366,7 @@ patients.delete('/:id', requireRole('admin'), async (c) => {
 });
 
 const zAid = z.object({
-  date: zDate,
+  date: zPastDate,
   cash: z.coerce.number().int().min(0).max(100_000_000).default(0),
   medicine: z.coerce.number().int().min(0).max(100_000_000).default(0),
   exams: z.coerce.number().int().min(0).max(100_000_000).default(0),

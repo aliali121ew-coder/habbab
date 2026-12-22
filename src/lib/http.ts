@@ -34,8 +34,18 @@ export function isValidCalendarDate(value: string): boolean {
 export const zDate = z.string({ error: 'التاريخ مطلوب' })
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'تاريخ غير صحيح')
   .refine(isValidCalendarDate, 'تاريخ غير صحيح');
+// The day something happened (paid, spent, given, visited): never later than tomorrow — a day's
+// slack for a phone a time zone ahead. A typing slip such as 2031 is refused instead of moving the
+// balance, the month's figures and the reports years ahead.
+export const zPastDate = zDate.refine((value) => {
+  const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  return value <= tomorrow;
+}, 'التاريخ في المستقبل');
 export const zMonth = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'شهر غير صحيح');
+// One record's amount: up to a billion dinars. Larger is almost always extra zeros typed by mistake,
+// and one such slip would swamp every total, balance and report.
+export const MAX_AMOUNT = 1_000_000_000;
 export const zAmount = z.number({ error: 'مبلغ غير صحيح' })
-  .int('يجب أن يكون المبلغ رقماً صحيحاً').positive('يجب أن يكون المبلغ أكبر من صفر').max(100_000_000_000, 'المبلغ كبير جداً');
+  .int('يجب أن يكون المبلغ رقماً صحيحاً').positive('يجب أن يكون المبلغ أكبر من صفر').max(MAX_AMOUNT, 'المبلغ كبير جداً، تأكد من عدد الأصفار');
 export const zId = z.number().int().positive();
 export const zText = (max: number) => z.string().trim().max(max, 'النص طويل جداً');

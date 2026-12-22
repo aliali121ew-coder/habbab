@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { AppEnv } from '../env';
 import { requireRole } from '../lib/auth';
 import { all, auditDetail, auditInsertedStmt, auditStmt, batch, fid, first, nextCursor, PAGE_SIZE, stmt } from '../lib/db';
-import { cursorParam, fail, idParam, parseOrFail, readJson, zAmount, zDate, zId, zMonth, zText } from '../lib/http';
+import { cursorParam, fail, idParam, parseOrFail, readJson, zAmount, zId, zMonth, zPastDate, zText } from '../lib/http';
 import { currentMonth } from '../lib/text';
 
 const zType = z.enum(['general_aid', 'monthly_aid', 'program_aid', 'delegate_receipt']);
@@ -50,7 +50,7 @@ transactions.post('/', requireRole('admin', 'accountant'), async (c) => {
   const body = await readJson(c, z.object({
     type: zType,
     amount: zAmount,
-    tx_date: zDate,
+    tx_date: zPastDate,
     subscriber_id: zId.nullable().optional(),
     delegate_id: zId.nullable().optional(),
     program_id: zId.nullable().optional(),

@@ -1,0 +1,47 @@
+/* The public pages Google Play links to (privacy, terms, account deletion). They open without signing in
+   and without the app's scripts, so they work for anyone and for Google's review. */
+@font-face {
+  font-family: "Noto Kufi Arabic";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(/fonts/noto-kufi-arabic-arabic-wght-normal.woff2) format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+@font-face {
+  font-family: "Noto Kufi Arabic";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(/fonts/noto-kufi-arabic-latin-wght-normal.woff2) format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+:root { color-scheme: light dark; --bg: #f4f1e8; --card: #fff; --ink: #173a2f; --ink-2: #4d5d57; --line: #e4dccb; --gold: #b98b2f; --accent: #1d6b54; --danger: #b42318; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0d1714; --card: #15221e; --ink: #e9efe9; --ink-2: #a9b8b1; --line: #26372f; --gold: #d8b25e; --accent: #4fb38f; --danger: #f07468; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Noto Kufi Arabic", system-ui, sans-serif; line-height: 1.9; font-size: 15px; }
+.legal { width: min(760px, 100%); margin: 0 auto; padding: 28px 16px 48px; }
+.legal-head { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+.legal-head img { width: 64px; height: 64px; flex: none; }
+.legal-head p { margin: 0; color: var(--ink-2); font-size: .85rem; }
+.legal-head strong { display: block; font-size: 1.05rem; }
+.legal-card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 22px 20px; }
+h1 { margin: 0 0 4px; font-size: 1.45rem; line-height: 1.5; }
+.legal-date { margin: 0 0 16px; color: var(--ink-2); font-size: .85rem; }
+h2 { margin: 22px 0 6px; font-size: 1.05rem; color: var(--accent); }
+p, li { color: var(--ink); }
+ul { padding-inline-start: 22px; margin: 6px 0; }
+a { color: var(--accent); }
+.legal-nav { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 20px; font-size: .88rem; }
+/* the deletion form */
+.del-form { display: grid; gap: 12px; margin-top: 14px; }
+.del-form label { display: grid; gap: 4px; font-size: .9rem; color: var(--ink-2); }
+.del-form input { width: 100%; min-height: 46px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--ink); font: inherit; }
+.del-form button { min-height: 48px; border: 0; border-radius: 12px; background: var(--danger); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.del-form button:disabled { opacity: .55; cursor: default; }
+.del-msg { margin: 0; padding: 10px 12px; border-radius: 10px; font-size: .92rem; }
+.del-msg.bad { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+.del-msg.good { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+.del-note { padding: 10px 14px; border-inline-start: 3px solid var(--gold); background: color-mix(in srgb, var(--gold) 10%, transparent); border-radius: 8px; }

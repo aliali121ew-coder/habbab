@@ -11,8 +11,11 @@ import { fail, readJson } from '../lib/http';
 
 // Ten wrong tries lock an account for 15 minutes. The answer is the same as for a wrong password, so a
 // lock tells a stranger nothing about whether the account exists.
-const MAX_FAILURES = 10;
-const LOCK_MINUTES = 15;
+// Five wrong passwords in a row lock the account for five minutes. Until then the person is told only
+// that the name or password is wrong; from the fifth, that they must wait.
+const MAX_FAILURES = 5;
+const LOCK_MINUTES = 5;
+const LOCKED = `تكررت المحاولات الخاطئة ${MAX_FAILURES} مرات، انتظر ${LOCK_MINUTES} دقائق ثم حاول مرة أخرى`;
 // Verified when the username is unknown, so response time does not reveal which usernames exist.
 // One line per refused sign-in or sign-up, for Workers Logs: the kind and the country only. No name,
 // phone, e-mail, password or code is ever written, so the log holds nothing worth stealing.
@@ -44,18 +47,24 @@ interface UserRow {
 export const auth = new Hono<AppEnv>();
 
 auth.post('/login', async (c) => {
-  const ip = c.req.header('cf-connecting-ip') ?? 'local';
-  const limiter = await c.env.LOGIN_LIMITER?.limit({ key: ip });
-  if (limiter && !limiter.success) {
-    authEvent(c, `limited:${c.req.path}`);
-    fail(429, 'محاولات كثيرة، حاول بعد دقيقة');
-  }
-
   const { username, password, remember } = await readJson(c, z.object({
     username: z.string().trim().min(1, 'اسم المستخدم مطلوب').max(64),
     password: z.string().min(1, 'كلمة المرور مطلوبة').max(128),
     remember: z.boolean().optional(),
   }));
+
+  // Counted per account on each address, so a whole office or a mobile network that shares one address
+  // (common with Iraqi carriers) can sign in together; a looser count per address still slows anyone
+  // trying many accounts, and the account lock below stops guessing one password.
+  const ip = c.req.header('cf-connecting-ip') ?? 'local';
+  const [perAccount, perAddress] = await Promise.all([
+    c.env.LOGIN_LIMITER?.limit({ key: `${ip}|${username.toLowerCase()}` }),
+    c.env.LOGIN_IP_LIMITER?.limit({ key: ip }),
+  ]);
+  if ((perAccount && !perAccount.success) || (perAddress && !perAddress.success)) {
+    authEvent(c, `limited:${c.req.path}`);
+    fail(429, 'محاولات كثيرة، حاول بعد دقيقة');
+  }
 
   // A phone number signs in a member (an account made from «إنشاء حساب»); anything else is a staff username.
   const phone = normalisePhone(username);
@@ -69,14 +78,14 @@ auth.post('/login', async (c) => {
     username,
   );
   const ok = await verifyPassword(password, user?.password_hash ?? DUMMY_HASH);
-  const invalid = 'اسم المستخدم أو كلمة المرور غير صحيحة، أو تكررت المحاولات فانتظر 15 دقيقة';
+  const invalid = 'اسم المستخدم أو كلمة المرور غير صحيحة';
   if (!user || !user.active) {
     authEvent(c, user ? 'staff_inactive' : 'staff_unknown');
     fail(401, invalid);
   }
   if (user.locked_until && user.locked_until > Date.now()) {
     authEvent(c, 'staff_locked');
-    fail(401, invalid);
+    fail(401, LOCKED);
   }
 
   if (!ok) {
@@ -89,7 +98,7 @@ auth.post('/login', async (c) => {
                WHERE id = ?`, MAX_FAILURES, MAX_FAILURES, lockUntil, user.id),
       stmt(c, "INSERT INTO audit_log (foundation_id, user_id, action, entity, entity_id) VALUES (?, ?, 'login_failed', 'user', ?)", user.foundation_id, user.id, user.id),
     ]);
-    fail(401, invalid);
+    fail(401, user.failed_logins + 1 >= MAX_FAILURES ? LOCKED : invalid);
   }
   if (user.foundation_status !== 'active' && !user.is_system) fail(403, 'حساب المؤسسة موقوف، راجع مدير النظام');
 
@@ -105,21 +114,21 @@ auth.post('/login', async (c) => {
 interface MemberRow { id: number; full_name: string; foundation_id: number; password_hash: string; token_version: number; active: number; email_verified: number; locked_until: number | null }
 
 async function memberLogin(c: Context<AppEnv>, phone: string, password: string, remember: boolean | undefined) {
-  const member = await first<MemberRow & { foundation_status: string }>(
+  const member = await first<MemberRow & { foundation_status: string; failed_logins: number }>(
     c,
-    `SELECT m.id, m.full_name, m.foundation_id, m.password_hash, m.token_version, m.active, m.email_verified, m.locked_until, f.status AS foundation_status
+    `SELECT m.id, m.full_name, m.foundation_id, m.password_hash, m.token_version, m.active, m.email_verified, m.failed_logins, m.locked_until, f.status AS foundation_status
      FROM members m JOIN foundations f ON f.id = m.foundation_id WHERE m.phone = ?`,
     phone,
   );
   const ok = await verifyPassword(password, member?.password_hash ?? DUMMY_HASH);
-  const invalid = 'رقم الهاتف أو كلمة المرور غير صحيحة، أو تكررت المحاولات فانتظر 15 دقيقة';
+  const invalid = 'رقم الهاتف أو كلمة المرور غير صحيحة';
   if (!member || !member.active) {
     authEvent(c, member ? 'member_inactive' : 'member_unknown');
     fail(401, invalid);
   }
   if (member.locked_until && member.locked_until > Date.now()) {
     authEvent(c, 'member_locked');
-    fail(401, invalid);
+    fail(401, LOCKED);
   }
   if (!ok) {
     const lockUntil = Date.now() + LOCK_MINUTES * 60_000;
@@ -131,7 +140,7 @@ async function memberLogin(c: Context<AppEnv>, phone: string, password: string, 
                WHERE id = ?`, MAX_FAILURES, MAX_FAILURES, lockUntil, member.id),
     ]);
     authEvent(c, 'member_wrong_password');
-    fail(401, invalid);
+    fail(401, member.failed_logins + 1 >= MAX_FAILURES ? LOCKED : invalid);
   }
   if (!member.email_verified) authEvent(c, 'member_unverified');
   if (!member.email_verified) fail(403, 'لم يكتمل إنشاء هذا الحساب، أنشئه من جديد ليصلك رمز التأكيد');
@@ -339,6 +348,58 @@ auth.post('/logout', async (c) => {
     ]).catch(() => undefined);
   }
   endSession(c);
+  return c.json({ ok: true });
+});
+
+// «حذف الحساب» (required by Google Play): a member deletes their own account and everything kept for it.
+// Signed in: the password confirms it (an account opened with Google has none, so the word «حذف» does).
+// Not signed in (the public page /delete-account): the phone and password. Staff accounts are made and
+// removed by their foundation's manager, so they are told to ask them.
+auth.post('/delete-account', async (c) => {
+  const ip = c.req.header('cf-connecting-ip') ?? 'local';
+  const limiter = await c.env.LOGIN_LIMITER?.limit({ key: `del:${ip}` });
+  if (limiter && !limiter.success) {
+    authEvent(c, `limited:${c.req.path}`);
+    fail(429, 'محاولات كثيرة، حاول بعد دقيقة');
+  }
+  const body = await readJson(c, z.strictObject({
+    phone: z.string().max(32).optional(),
+    password: z.string().max(128).optional(),
+    confirm: z.literal('حذف', { error: 'اكتب كلمة «حذف» للتأكيد' }),
+  }));
+
+  const claims = await readSessionClaims(c);
+  if (claims && claims.k !== 'm') fail(403, 'حسابات العاملين تُدار من مدير مؤسستك، اطلب منه حذف حسابك');
+
+  let memberId: number;
+  const session = claims ? await readMemberSession(c) : null;
+  if (session) {
+    const row = await first<{ password_hash: string }>(c, 'SELECT password_hash FROM members WHERE id = ?', session.id);
+    if (!row) fail(401, 'انتهت الجلسة، يرجى تسجيل الدخول');
+    if (row.password_hash !== 'google' && !(await verifyPassword(body.password ?? '', row.password_hash))) {
+      fail(422, 'كلمة المرور غير صحيحة');
+    }
+    memberId = session.id;
+  } else {
+    const phone = normalisePhone(body.phone ?? '');
+    if (!phone) fail(422, 'رقم الهاتف غير صحيح، اكتبه بصيغة 07XXXXXXXXX');
+    const row = await first<{ id: number; password_hash: string }>(c, 'SELECT id, password_hash FROM members WHERE phone = ?', phone);
+    // the same answer whether the phone is unknown or the password wrong
+    const ok = await verifyPassword(body.password ?? '', row?.password_hash ?? DUMMY_HASH);
+    if (!row || !ok) {
+      authEvent(c, 'delete_refused');
+      fail(401, 'رقم الهاتف أو كلمة المرور غير صحيحة');
+    }
+    memberId = row.id;
+  }
+
+  await batch(c, [
+    // scope-ok: the member's own account, confirmed above by its session or password
+    stmt(c, 'DELETE FROM member_codes WHERE member_id = ?', memberId),
+    stmt(c, 'DELETE FROM members WHERE id = ?', memberId),
+  ]);
+  authEvent(c, 'member_deleted');
+  if (session) endSession(c);
   return c.json({ ok: true });
 });
 

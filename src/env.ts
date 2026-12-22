@@ -18,6 +18,8 @@ export interface Env {
   CURRENCY: string;
   LOGIN_LIMITER?: Limiter;
   API_LIMITER?: Limiter;
+  LOGIN_IP_LIMITER?: Limiter;
+  SYNC_LIMITER?: Limiter;
   /** Requests sent from the public family link, per address. */
   APPLY_LIMITER?: Limiter;
   /** New accounts made from the sign-in page, per address. */

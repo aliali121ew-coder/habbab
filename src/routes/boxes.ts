@@ -3,8 +3,9 @@ import { z } from 'zod';
 import type { AppEnv } from '../env';
 import { requireRole } from '../lib/auth';
 import { all, auditDetail, auditInsertedStmt, auditStmt, batch, fid, first, stmt } from '../lib/db';
-import { fail, idParam, parseOrFail, readJson, zAmount, zDate, zId, zText } from '../lib/http';
+import { fail, idParam, parseOrFail, readJson, zAmount, zId, zPastDate, zText } from '../lib/http';
 import { currentMonth } from '../lib/text';
+import { versioned } from '../lib/versions';
 
 // Charity boxes (صناديق الصدقات): who holds each box and what was collected from it, month by month.
 export const boxes = new Hono<AppEnv>();
@@ -20,14 +21,14 @@ const boxBody = {
   phone: optionalText(30),
   work: optionalText(80),
   address: optionalText(160),
-  delivered_on: zDate,
+  delivered_on: zPastDate,
   status: z.enum(['active', 'returned']).optional(),
   notes: optionalText(300),
 };
 
 const collectionBody = {
   amount: zAmount,
-  collected_on: zDate,
+  collected_on: zPastDate,
   note: optionalText(200),
 };
 
@@ -73,7 +74,7 @@ async function holder(c: Parameters<typeof first>[0], delegateId: number | null 
 // The year's boxes with each one's twelve monthly totals and its latest collection, plus the
 // delegates (for the holder picker) and the foundation's monthly box income for the year before
 // January (for January's change).
-boxes.get('/', async (c) => {
+boxes.get('/', versioned('boxes','users'), async (c) => {
   const year = parseOrFail(zYear, c.req.query('year') || currentMonth().slice(0, 4));
   const [rows, cells, latest, delegates, december] = await Promise.all([
     all<BoxRow & { delegate_name: string | null }>(c,
@@ -126,7 +127,7 @@ boxes.get('/', async (c) => {
 });
 
 // The foundation's box income per month of a year, for the yearly money record.
-boxes.get('/monthly', async (c) => {
+boxes.get('/monthly', versioned('boxes','users'), async (c) => {
   const year = parseOrFail(zYear, c.req.query('year') || currentMonth().slice(0, 4));
   const rows = await all<{ month: string; total: number }>(c,
     `SELECT month, SUM(amount) AS total FROM charity_box_collections

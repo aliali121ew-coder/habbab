@@ -109,7 +109,7 @@ export function GoogleComplete({ onBack, onDone }: { onBack: () => void; onDone:
       <div className="signup-agree">
         <label>
           <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
-          <span>أوافق على الشروط وسياسة الخصوصية</span>
+          <span>أوافق على <a className="signup-terms-link" href="/terms.html" target="_blank" rel="noopener">الشروط</a> و<a className="signup-terms-link" href="/privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a></span>
         </label>
       </div>
 

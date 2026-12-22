@@ -5,10 +5,15 @@
 //   1. refuse unless on main with nothing uncommitted (what goes live is exactly a commit)
 //   2. type-check the server and the app
 //   3. build the app
-//   4. apply database migrations (they only ever add, so the old code keeps working meanwhile)
-//   5. deploy to Cloudflare
-//   6. push main to GitHub, so GitHub always matches what is live
+//   4. try every migration on a new, empty local database first, so a broken one stops here and
+//      not halfway through the live database
+//   5. apply database migrations (they only ever add, so the old code keeps working meanwhile)
+//   6. deploy to Cloudflare
+//   7. push main to GitHub, so GitHub always matches what is live
 import { execSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const run = (label, command) => {
   console.log(`\n▶ ${label}`);
@@ -23,6 +28,12 @@ if (dirty) throw new Error(`Commit or discard these changes first:\n${dirty}`);
 
 run('Type check', 'npm run typecheck');
 run('Build', 'npm run build');
+const trial = mkdtempSync(join(tmpdir(), 'ahbab-migrations-'));
+try {
+  run('Migrations on an empty local database', `npx wrangler d1 migrations apply ahbab-db --local --persist-to "${trial}"`);
+} finally {
+  rmSync(trial, { recursive: true, force: true });
+}
 run('Database migrations', 'npx wrangler d1 migrations apply ahbab-db --remote');
 run('Deploy to Cloudflare', 'npx wrangler deploy');
 run('Push to GitHub', 'git push origin main');

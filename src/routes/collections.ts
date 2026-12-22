@@ -5,11 +5,12 @@ import { requireRole } from '../lib/auth';
 import { invalidateRefData, kvCached, refData } from '../lib/cache';
 import { hashPassword } from '../lib/crypto';
 import { all, auditDetail, auditInsertedStmt, auditStmt, batch, diff, fid, first, nextCursor, PAGE_SIZE, stmt } from '../lib/db';
-import { cursorParam, fail, idParam, parseOrFail, readJson, zAmount, zDate, zId, zMonth } from '../lib/http';
+import { cursorParam, fail, idParam, parseOrFail, readJson, zAmount, zId, zMonth, zPastDate } from '../lib/http';
 import { currentMonth, maskPhone } from '../lib/text';
 import { zPassword } from './auth';
 import { putEncrypted, readImage, signFileLink } from './prescriptions';
 import { searchRows } from './subscribers';
+import { versioned } from '../lib/versions';
 
 const zYear = z.coerce.number().int().min(2000).max(2100);
 const zStatus = z.enum(['alive', 'deceased']);
@@ -109,7 +110,7 @@ collections.get('/payments-log', requireRole('admin'), async (c) => {
   return c.json({ items, more: rows.length > size, page });
 });
 
-collections.get('/overview', async (c) => {
+collections.get('/overview', versioned('subscribers','users'), async (c) => {
   const year = parseOrFail(zYear, c.req.query('year'));
   const delegateId = scopedDelegate(c, optionalId(c.req.query('delegate')));
   const key = delegateId ?? 0;
@@ -330,7 +331,7 @@ collections.get('/pay-counts', async (c) => {
 // list, filter and search it with no connection (web/src/offlineData.ts). Phones stay masked as
 // in the grid. Columns: id, full_name, name_norm, phone, alive (1/0), delegate_id, family_size,
 // monthly_fee, paid_mask. About two rows read per subscriber; the app asks at most once an hour.
-collections.get('/offline', async (c) => {
+collections.get('/offline', versioned('subscribers','users'), async (c) => {
   const year = parseOrFail(zYear, c.req.query('year'));
   const delegateId = scopedDelegate(c, null);
   const rows = await all<{
@@ -455,7 +456,7 @@ collections.post('/pay', async (c) => {
     subscriber_id: zId,
     period: zMonth,
     amount: zAmount,
-    tx_date: zDate,
+    tx_date: zPastDate,
   }));
   const subscriber = await first<{ full_name: string; delegate_id: number | null }>(
     c, 'SELECT full_name, delegate_id FROM subscribers WHERE id = ? AND foundation_id = ? AND deleted_at IS NULL', body.subscriber_id, fid(c),
@@ -620,7 +621,7 @@ collections.patch('/delegates/:id/profile', requireRole('admin'), async (c) => {
     full_name: z.string().trim().min(3, 'الاسم قصير جداً').max(120).optional(),
     phone: z.string().trim().regex(/^\+?[\d\s-]{7,20}$/, 'رقم الهاتف غير صالح').or(z.literal('')).transform((value) => value || null).nullable().optional(),
     address: optionalText(200),
-    birth_date: zDate.or(z.literal('')).transform((value) => value || null).nullable().optional(),
+    birth_date: zPastDate.or(z.literal('')).transform((value) => value || null).nullable().optional(),
     joined_year: z.coerce.number().int().min(1990, 'سنة غير صالحة').max(new Date().getUTCFullYear(), 'سنة غير صالحة').nullable().optional(),
   }));
   const current = await findDelegate(c, id);

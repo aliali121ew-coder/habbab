@@ -3,9 +3,10 @@ import { z } from 'zod';
 import type { AppEnv } from '../env';
 import { requireRole } from '../lib/auth';
 import { all, auditDetail, auditStmt, batch, diff, fid, first, stmt } from '../lib/db';
-import { fail, idParam, readJson, zDate } from '../lib/http';
+import { fail, idParam, readJson, zPastDate } from '../lib/http';
 import { currentMonth, normalizeName } from '../lib/text';
 import { putEncrypted, readImage, signFileLink } from './prescriptions';
+import { notModified } from '../lib/versions';
 
 // العوائل المتعففة. Answers in the shape the families pages already use (camelCase, nested
 // delegate and entitlements), so the pages only change where their data comes from.
@@ -83,17 +84,22 @@ async function loadFamily(c: Ctx, id: number) {
 // every family with its members, payments and visits: how many families, how many still owe
 // this month, the visits and the families they covered, and the aid paid out.
 families.get('/summary', async (c) => {
+  const unchanged = await notModified(c, 'families', 'family-summary');
+  if (unchanged) return unchanged;
   const month = currentMonth();
   const scope = isDelegate(c) ? c.get('user').id : null;
   const byDelegate = scope === null ? '' : ' AND f.delegate_id = ?';
   const scopeParams = scope === null ? [] : [scope];
+  // A delegate's sums over their own families only.
+  const mine = scope === null ? '' : ' AND family_id IN (SELECT id FROM families WHERE delegate_id = ? AND foundation_id = ? AND deleted_at IS NULL)';
+  const mineParams = scope === null ? [] : [scope, fid(c)];
   const [counts, visits, aid] = await Promise.all([
     first<{ total: number; arrears: number | null }>(c, `SELECT COUNT(*) AS total,
         SUM(CASE WHEN f.ent_salary + f.ent_aid + f.ent_medicine + f.ent_checkups > COALESCE(p.paid, 0) THEN 1 ELSE 0 END) AS arrears
       FROM families f
       LEFT JOIN (SELECT family_id, SUM(amount) AS paid FROM family_payments
-        WHERE foundation_id = ? AND month = ? AND deleted_at IS NULL GROUP BY family_id) p ON p.family_id = f.id
-      WHERE f.foundation_id = ? AND f.deleted_at IS NULL${byDelegate}`, fid(c), month, fid(c), ...scopeParams),
+        WHERE foundation_id = ? AND month = ? AND deleted_at IS NULL${mine} GROUP BY family_id) p ON p.family_id = f.id
+      WHERE f.foundation_id = ? AND f.deleted_at IS NULL${byDelegate}`, fid(c), month, ...mineParams, fid(c), ...scopeParams),
     first<{ visits: number; visited: number }>(c, `SELECT COUNT(*) AS visits, COUNT(DISTINCT v.family_id) AS visited
       FROM family_visits v JOIN families f ON f.id = v.family_id
       WHERE v.foundation_id = ? AND v.visited_on >= ? AND v.deleted_at IS NULL AND f.deleted_at IS NULL${byDelegate}`,
@@ -136,10 +142,13 @@ async function familiesPage(c: Ctx) {
   const scope = isDelegate(c) ? c.get('user').id : null;
 
   // Every family of this user with what the page sorts and filters on, worked out in the database.
+  // A delegate's sums are worked out over their own families only, not the whole foundation's.
+  const mine = scope === null ? '' : ' AND family_id IN (SELECT id FROM families WHERE delegate_id = ? AND foundation_id = ? AND deleted_at IS NULL)';
+  const mineParams = scope === null ? [] : [scope, fid(c)];
   const base = `WITH paid AS (SELECT family_id, SUM(amount) AS paid FROM family_payments
-        WHERE foundation_id = ? AND month = ? AND deleted_at IS NULL GROUP BY family_id),
+        WHERE foundation_id = ? AND month = ? AND deleted_at IS NULL${mine} GROUP BY family_id),
       lastv AS (SELECT family_id, MAX(visited_on) AS last_visit FROM family_visits
-        WHERE foundation_id = ? AND deleted_at IS NULL GROUP BY family_id),
+        WHERE foundation_id = ? AND deleted_at IS NULL${mine} GROUP BY family_id),
       b AS (SELECT f.id, f.name, f.category, f.delegate_id, u.full_name AS dname, f.ent_salary,
           f.ent_salary + f.ent_aid + f.ent_medicine + f.ent_checkups AS due, COALESCE(p.paid, 0) AS paid, lv.last_visit,
           (SELECT fp.type FROM family_payments fp WHERE fp.family_id = f.id AND fp.month = ? AND fp.deleted_at IS NULL AND fp.type <> 'راتب شهري'
@@ -148,7 +157,7 @@ async function familiesPage(c: Ctx) {
         FROM families f LEFT JOIN users u ON u.id = f.delegate_id
         LEFT JOIN paid p ON p.family_id = f.id LEFT JOIN lastv lv ON lv.family_id = f.id
         WHERE f.foundation_id = ? AND f.deleted_at IS NULL${scope === null ? '' : ' AND f.delegate_id = ?'})`;
-  const baseParams = [fid(c), month, fid(c), month, fid(c), ...(scope === null ? [] : [scope])];
+  const baseParams = [fid(c), month, ...mineParams, fid(c), ...mineParams, month, fid(c), ...(scope === null ? [] : [scope])];
 
   const where: string[] = [];
   const params: unknown[] = [];
@@ -211,10 +220,14 @@ async function familiesPage(c: Ctx) {
 
 families.get('/', async (c) => {
   if (c.req.query('page') || c.req.query('all') === '1') return familiesPage(c);
+  // Unchanged since the copy this device holds: answer 304 for two rows read instead of the whole register.
+  const unchanged = await notModified(c, 'families');
+  if (unchanged) return unchanged;
   const month = currentMonth();
   const scope = isDelegate(c) ? c.get('user').id : null;
   const byDelegate = scope === null ? '' : ' AND f.delegate_id = ?';
   const scopeParams = scope === null ? [] : [scope];
+  if (scope !== null) return c.json({ items: await delegateFamilies(c, scope, month), month });
   const [rows, members, payments, visits, lastVisits] = await Promise.all([
     all<FamilyRow>(c, `SELECT ${FAMILY_COLUMNS} FROM families f LEFT JOIN users u ON u.id = f.delegate_id
       WHERE f.foundation_id = ? AND f.deleted_at IS NULL${byDelegate} ORDER BY f.id DESC LIMIT 5000`, fid(c), ...scopeParams),
@@ -250,9 +263,46 @@ families.get('/', async (c) => {
   return c.json({ items, month });
 });
 
+// A delegate's own families, read by their ids through each table's family index, so a delegate with
+// twenty families reads those twenty families' members, payments and visits, not the whole foundation's.
+async function delegateFamilies(c: Ctx, delegateId: number, month: string) {
+  const rows = await all<FamilyRow>(c, `SELECT ${FAMILY_COLUMNS} FROM families f LEFT JOIN users u ON u.id = f.delegate_id
+    WHERE f.delegate_id = ? AND f.foundation_id = ? AND f.deleted_at IS NULL ORDER BY f.id DESC LIMIT 5000`, delegateId, fid(c));
+  if (!rows.length) return [];
+  const ids = JSON.stringify(rows.map((r) => r.id));
+  const inIds = 'family_id IN (SELECT value FROM json_each(?)) AND deleted_at IS NULL';
+  const [members, payments, visits, lastVisits] = await Promise.all([
+    all<MemberRow>(c, `SELECT id, family_id, name, relation, age, gender, status, chronic, phone, notes FROM family_members
+      WHERE foundation_id = ? AND ${inIds} ORDER BY family_id, sort, id`, fid(c), ids),
+    all<PaymentRow>(c, `SELECT id, family_id, paid_on, amount, type, received_by, paid_by FROM family_payments
+      WHERE foundation_id = ? AND ${inIds} AND month = ? ORDER BY paid_on DESC, id DESC`, fid(c), ids, month),
+    all<VisitRow>(c, `SELECT id, family_id, visited_on, delegate_name, note FROM family_visits
+      WHERE foundation_id = ? AND ${inIds} AND visited_on >= ? ORDER BY visited_on DESC, id DESC`, fid(c), ids, `${month}-01`),
+    all<{ family_id: number; last: string }>(c, `SELECT family_id, MAX(visited_on) AS last FROM family_visits
+      WHERE foundation_id = ? AND ${inIds} GROUP BY family_id`, fid(c), ids),
+  ]);
+  const group = <T extends { family_id: number }>(list: T[]) => {
+    const map = new Map<number, T[]>();
+    for (const item of list) map.set(item.family_id, [...(map.get(item.family_id) ?? []), item]);
+    return map;
+  };
+  const membersBy = group(members);
+  const paymentsBy = group(payments);
+  const visitsBy = group(visits);
+  const lastBy = new Map(lastVisits.map((v) => [v.family_id, v.last]));
+  return Promise.all(rows.map(async (row) => {
+    const own = paymentsBy.get(row.id) ?? [];
+    const shaped = await shape(c, row, membersBy.get(row.id) ?? [], own, visitsBy.get(row.id) ?? [], own.reduce((sum, p) => sum + p.amount, 0));
+    return { ...shaped, lastVisit: lastBy.get(row.id) ?? null };
+  }));
+}
+
 // One family in full, with what other foundations that confirmed the same family gave it.
 families.get('/:id', async (c) => {
   const row = await loadFamily(c, idParam(c.req.param('id')));
+  // The file is allowed (checked above); unchanged since the device's copy: 304.
+  const unchanged = await notModified(c, 'families', `family-${row.id}`);
+  if (unchanged) return unchanged;
   const month = currentMonth();
   const [members, payments, visits, shared] = await Promise.all([
     all<MemberRow>(c, `SELECT id, family_id, name, relation, age, gender, status, chronic, phone, notes FROM family_members
@@ -412,7 +462,7 @@ families.patch('/:id', async (c) => {
 });
 
 const zPayment = z.object({
-  date: zDate,
+  date: zPastDate,
   amount: z.coerce.number().int().positive().max(100_000_000),
   type: z.string().trim().min(2).max(60),
   receivedBy: z.string().trim().max(120).optional(),
@@ -436,7 +486,7 @@ families.post('/:id/payments', async (c) => {
 families.post('/bulk-pay', requireRole('admin'), async (c) => {
   const { ids, date, type } = await readJson(c, z.object({
     ids: z.array(z.number().int().positive()).min(1).max(100),
-    date: zDate,
+    date: zPastDate,
     type: z.string().trim().min(2).max(60).default('راتب شهري'),
   }));
   const month = date.slice(0, 7);
@@ -470,7 +520,7 @@ families.post('/bulk-pay', requireRole('admin'), async (c) => {
 
 families.post('/:id/visits', async (c) => {
   const id = idParam(c.req.param('id'));
-  const body = await readJson(c, z.object({ date: zDate, delegateName: z.string().trim().max(120).optional(), note: z.string().trim().max(1000).optional() }));
+  const body = await readJson(c, z.object({ date: zPastDate, delegateName: z.string().trim().max(120).optional(), note: z.string().trim().max(1000).optional() }));
   const family = await loadFamily(c, id);
   await batch(c, [
     stmt(c, `INSERT INTO family_visits (foundation_id, family_id, visited_on, delegate_name, note, created_by) VALUES (?, ?, ?, ?, ?, ?)`,

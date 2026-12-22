@@ -6,6 +6,7 @@ import { all, auditDetail, auditInsertedStmt, auditStmt, batch, diff, fid, first
 import { fail, idParam, readJson } from '../lib/http';
 import { notifyStmt } from './notifications';
 import { normalizeName } from '../lib/text';
+import { versioned } from '../lib/versions';
 
 // طلبات المساعدة. The foundation's own requests only.
 //  * The manager sees and manages them all, assigns each to a delegate, and opens or closes the
@@ -77,7 +78,7 @@ export const requestColumns = (b: z.infer<typeof zRequest>) => ({
   lat: b.lat == null ? null : Math.round(b.lat * 1e6) / 1e6, lng: b.lng == null ? null : Math.round(b.lng * 1e6) / 1e6,
 });
 
-requests.get('/', async (c) => {
+requests.get('/', versioned('requests','users','families'), async (c) => {
   const user = c.get('user');
   const rows = user.role === 'admin'
     ? await all<RequestRow>(c, `SELECT ${REQUEST_COLUMNS} FROM help_requests WHERE foundation_id = ? AND deleted_at IS NULL ORDER BY id DESC LIMIT 2000`, fid(c))
@@ -87,14 +88,14 @@ requests.get('/', async (c) => {
 });
 
 // How many requests still wait for a decision, for the home page's alerts (admin only, by the guard above).
-requests.get('/count', async (c) => {
+requests.get('/count', versioned('requests','users','families'), async (c) => {
   const row = await first<{ waiting: number }>(c,
     "SELECT COUNT(*) AS waiting FROM help_requests WHERE foundation_id = ? AND deleted_at IS NULL AND status IN ('pending', 'review')", fid(c));
   return c.json({ waiting: row?.waiting ?? 0 });
 });
 
 // The delegates a request can be given to.
-requests.get('/delegates', async (c) => {
+requests.get('/delegates', versioned('requests','users','families'), async (c) => {
   const rows = await all<{ id: number; full_name: string }>(c,
     "SELECT id, full_name FROM users WHERE foundation_id = ? AND role = 'delegate' AND active = 1 ORDER BY full_name", fid(c));
   return c.json({ items: rows.map((r) => ({ id: r.id, name: r.full_name })) });

@@ -3,9 +3,10 @@ import { z } from 'zod';
 import type { AppEnv } from '../env';
 import { requireRole } from '../lib/auth';
 import { all, auditDetail, auditInsertedStmt, auditStmt, batch, fid, first, stmt } from '../lib/db';
-import { fail, idParam, parseOrFail, readJson, zDate, zText } from '../lib/http';
+import { fail, idParam, parseOrFail, readJson, zPastDate, zText } from '../lib/http';
 import { currentMonth } from '../lib/text';
 import { putEncrypted, readImage, signFileLink } from './prescriptions';
+import { versioned } from '../lib/versions';
 
 // Donations received (المساعدات): the donor — inside the foundation or outside it — and what they
 // gave, money or goods. Cash donations are the «التبرعات المالية» figure on the money pages.
@@ -14,7 +15,7 @@ donations.use('*', requireRole('admin', 'accountant'));
 
 const zYear = z.coerce.number().int().min(2000).max(2100);
 const optionalText = (max: number) => zText(max).nullable().optional().transform((value) => (value ? value : null));
-const zMoney = z.number().int().positive().max(10_000_000_000).nullable().optional();
+const zMoney = z.number().int().positive().max(1_000_000_000).nullable().optional();
 
 const body = {
   donor_name: zText(120).min(2, 'اسم المتبرع مطلوب'),
@@ -27,7 +28,7 @@ const body = {
   quantity: z.number().positive().max(1_000_000).nullable().optional(),
   unit: optionalText(30),
   purpose: optionalText(80),
-  received_on: zDate,
+  received_on: zPastDate,
   receipt_no: optionalText(40),
   note: optionalText(300),
 };
@@ -57,7 +58,7 @@ function check(entry: { kind: 'cash' | 'in_kind'; amount?: number | null; item?:
 }
 
 // A year of donations with who recorded each, newest first. A year holds a few thousand at most.
-donations.get('/', async (c) => {
+donations.get('/', versioned('donations','users'), async (c) => {
   const year = parseOrFail(zYear, c.req.query('year') || currentMonth().slice(0, 4));
   const [items, before] = await Promise.all([
     all<Row & { created_by_name: string | null }>(c,
@@ -73,7 +74,7 @@ donations.get('/', async (c) => {
 });
 
 // Cash donations per month of a year, for the money pages' cards and balance.
-donations.get('/monthly', async (c) => {
+donations.get('/monthly', versioned('donations','users'), async (c) => {
   const year = parseOrFail(zYear, c.req.query('year') || currentMonth().slice(0, 4));
   const rows = await all<{ month: string; total: number; donors: number }>(c,
     `SELECT month, SUM(amount) AS total, COUNT(DISTINCT donor_name) AS donors FROM donations
@@ -90,7 +91,7 @@ donations.get('/monthly', async (c) => {
 });
 
 // The foundation's active delegates, offered as donors «من داخل المؤسسة».
-donations.get('/delegates', async (c) => {
+donations.get('/delegates', versioned('donations','users'), async (c) => {
   const delegates = await all<{ id: number; full_name: string; phone: string | null }>(c,
     "SELECT id, full_name, phone FROM users WHERE foundation_id = ? AND role = 'delegate' AND active = 1 ORDER BY full_name", fid(c));
   return c.json({ delegates });
@@ -98,7 +99,7 @@ donations.get('/delegates', async (c) => {
 
 // One donor's file: every gift they ever gave (by name, as the register keys donors), plus where
 // they stand in the year — their rank among cash donors and their share of the year's cash.
-donations.get('/donor', async (c) => {
+donations.get('/donor', versioned('donations','users'), async (c) => {
   const name = parseOrFail(zText(120).min(1, 'اسم المتبرع مطلوب'), c.req.query('name'));
   const year = parseOrFail(zYear, c.req.query('year') || currentMonth().slice(0, 4));
   const [items, totals] = await Promise.all([
@@ -128,7 +129,7 @@ donations.get('/donor', async (c) => {
 
 // Every donor in the register (all years): their total cash, how many gifts, in-kind gifts, first
 // and last gift, how to reach them and their photo. Largest givers first.
-donations.get('/donors', async (c) => {
+donations.get('/donors', versioned('donations','users'), async (c) => {
   const [rows, photos] = await Promise.all([
     all<{
       donor_name: string; gifts: number; cash: number; goods: number; first_on: string; last_on: string;

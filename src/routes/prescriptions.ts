@@ -4,17 +4,20 @@ import type { AppEnv } from '../env';
 import { requireRole } from '../lib/auth';
 import { decryptBytes, decryptText, encryptBytes, encryptText, fromB64Url, hmac, hmacVerify, toB64Url } from '../lib/crypto';
 import { all, auditDetail, auditInsertedStmt, auditStmt, batch, fid, first, nextCursor, PAGE_SIZE, stmt } from '../lib/db';
-import { cursorParam, fail, idParam, parseOrFail, readJson, zDate, zId, zText } from '../lib/http';
+import { cursorParam, fail, idParam, parseOrFail, readJson, zId, zPastDate, zText } from '../lib/http';
+import { SLOT_SECONDS } from '../lib/versions';
 
 const MAX_IMAGE = 300 * 1024;
 const MAX_THUMB = 40 * 1024;
-const LINK_WINDOW = 300;
+// A photo link lasts as long as a saved list may be reused (versions.ts), so a page answered «not
+// changed» never shows a broken photo. Only the signed-in user it was made for can open it.
+const LINK_WINDOW = SLOT_SECONDS;
 
 const zStatus = z.enum(['pending', 'approved', 'dispensed', 'rejected']);
 
 const zCreate = z.object({
   subscriber_id: zId,
-  rx_date: zDate,
+  rx_date: zPastDate,
   diagnosis: zText(300).min(1, 'التشخيص مطلوب'),
   medicines: zText(1000).min(1, 'الأدوية مطلوبة'),
   notes: zText(500).optional(),
@@ -44,7 +47,7 @@ export async function putEncrypted(c: Context<AppEnv>, key: string, image: { byt
   });
 }
 
-// Links expire on fixed 5-minute boundaries, so repeat views inside a window
+// Links expire on fixed boundaries (LINK_WINDOW), so repeat views inside a window
 // reuse the same URL and hit the browser cache rather than an R2 read.
 export async function signFileLink(c: Context<AppEnv>, key: string): Promise<string> {
   const now = Math.floor(Date.now() / 1000);

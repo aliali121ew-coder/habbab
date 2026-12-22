@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.ataaalhussain.app",
+      "sha256_cert_fingerprints": [
+        "45:4D:28:A3:69:D3:81:BF:8C:0A:4D:B1:DD:9B:8A:6C:96:51:6A:BF:0A:D4:49:07:E8:DF:5C:86:2D:32:6F:5D"
+      ]
+    }
+  }
+]

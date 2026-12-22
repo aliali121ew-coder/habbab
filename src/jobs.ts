@@ -1,22 +1,23 @@
 import type { Env } from './env';
 import { encryptBytes } from './lib/crypto';
 
-const BACKUP_TABLES = [
-  'foundations', 'users', 'subscribers', 'programs', 'subscriber_programs', 'transactions', 'transactions_archive',
-  'prescriptions', 'prescriptions_archive', 'monthly_closings', 'audit_log', 'audit_log_archive',
-  'expenses', 'expense_files', 'families', 'family_members', 'family_payments', 'family_visits', 'patients', 'patient_aids', 'help_requests', 'notifications',
-  'stats_totals', 'stats_daily', 'stats_monthly', 'delegate_totals', 'subscriber_year', 'delegate_period',
-] as const;
-
-// WITHOUT ROWID tables have no rowid to page on.
-const COMPOSITE_KEYS: Record<string, string[]> = {
-  subscriber_year: ['subscriber_id', 'year'],
-  delegate_period: ['foundation_id', 'delegate_id', 'period'],
-  monthly_closings: ['foundation_id', 'month'],
-  stats_totals: ['foundation_id', 'key'],
-  stats_daily: ['foundation_id', 'day'],
-  stats_monthly: ['foundation_id', 'month'],
-};
+// Every table of the database is backed up, found when the backup runs, so a table added later is
+// never left out. Internal tables (sqlite_, _cf_, d1_) are skipped. A WITHOUT ROWID table is paged on
+// its primary key, any other on its rowid.
+async function backupTables(env: Env): Promise<{ name: string; keys: string[] | null }[]> {
+  const { results } = await env.DB.prepare(
+    `SELECT name, sql FROM sqlite_master WHERE type = 'table'
+       AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT LIKE 'd1_%' ORDER BY name`,
+  ).all<{ name: string; sql: string | null }>();
+  const tables: { name: string; keys: string[] | null }[] = [];
+  for (const { name, sql } of results) {
+    if (!/without\s+rowid/i.test(sql ?? '')) { tables.push({ name, keys: null }); continue; }
+    const { results: cols } = await env.DB.prepare('SELECT name, pk FROM pragma_table_info(?) WHERE pk > 0 ORDER BY pk')
+      .bind(name).all<{ name: string; pk: number }>();
+    tables.push({ name, keys: cols.map((c) => c.name) });
+  }
+  return tables;
+}
 
 const BACKUP_PAGE = 2000;
 const ARCHIVE_PAGE = 500;
@@ -29,28 +30,52 @@ async function gzip(text: string) {
 
 // Exports are encrypted too: they hold names and phone numbers in clear columns.
 export async function exportBackup(env: Env, stamp: string) {
-  for (const table of BACKUP_TABLES) {
-    const keys = COMPOSITE_KEYS[table] ?? ['rowid'];
-    const columns = keys.join(', ');
-    const select = COMPOSITE_KEYS[table] ? '*' : 'rowid AS _rowid, *';
+  // What the backup holds, read by scripts/restore-backup.mjs to fetch every part and check the
+  // restored rows against these counts. Table names and counts only: nothing personal.
+  const manifest: { created: string; tables: Record<string, { parts: number; rows: number }> } = { created: new Date().toISOString(), tables: {} };
+  for (const { name: table, keys: pk } of await backupTables(env)) {
+    manifest.tables[table] = { parts: 0, rows: 0 };
+    const keys = pk ?? ['rowid'];
+    const columns = keys.map((k) => `"${k}"`).join(', ');
+    const select = pk ? '*' : 'rowid AS _rowid, *';
     let after: unknown[] | null = null;
     let part = 1;
     for (;;) {
       const where: string = after ? `WHERE (${columns}) > (${keys.map(() => '?').join(', ')})` : '';
       const { results }: D1Result<Record<string, unknown>> = await env.DB
-        .prepare(`SELECT ${select} FROM ${table} ${where} ORDER BY ${columns} LIMIT ${BACKUP_PAGE}`)
+        .prepare(`SELECT ${select} FROM "${table}" ${where} ORDER BY ${columns} LIMIT ${BACKUP_PAGE}`)
         .bind(...(after ?? []))
         .all();
       if (!results.length) break;
       const ndjson = results.map((row) => JSON.stringify(row)).join('\n');
       const key = `backups/${stamp}/${table}.${String(part).padStart(4, '0')}.ndjson.gz.enc`;
       await env.FILES.put(key, await encryptBytes(env.DATA_KEY, await gzip(ndjson)));
+      manifest.tables[table].parts = part;
+      manifest.tables[table].rows += results.length;
       const last: Record<string, unknown> = results[results.length - 1];
       after = keys.map((key) => last[key === 'rowid' ? '_rowid' : key]);
       part += 1;
       if (results.length < BACKUP_PAGE) break;
     }
   }
+  // Written last: a backup with a manifest is a complete one.
+  await env.FILES.put(`backups/${stamp}/manifest.json`, JSON.stringify(manifest), { httpMetadata: { contentType: 'application/json' } });
+}
+
+// Daily backups are kept for BACKUP_DAYS; the one of each month's first day is kept for good.
+const BACKUP_DAYS = 30;
+async function pruneBackups(env: Env, now: Date) {
+  const oldest = new Date(now.getTime() - BACKUP_DAYS * 86_400_000).toISOString().slice(0, 10);
+  let cursor: string | undefined;
+  do {
+    const page = await env.FILES.list({ prefix: 'backups/', cursor, limit: 1000 });
+    const stale = page.objects.map((o) => o.key).filter((key) => {
+      const day = key.slice('backups/'.length, 'backups/'.length + 10);
+      return /^\d{4}-\d{2}-\d{2}$/.test(day) && day < oldest && !day.endsWith('-01');
+    });
+    if (stale.length) await env.FILES.delete(stale);
+    cursor = page.truncated ? page.cursor : undefined;
+  } while (cursor);
 }
 
 function cutoffDate(): string {
@@ -99,8 +124,10 @@ export async function archiveOldRecords(env: Env) {
   );
 }
 
-// Backup runs first, so archive moves always have a restore point before them.
+// Every day: a backup of the whole database. On the first of the month the old records are then
+// moved to the archive; the backup runs first, so archive moves always have a restore point.
 export async function runMonthlyJobs(env: Env, now: Date) {
   await exportBackup(env, now.toISOString().slice(0, 10));
-  await archiveOldRecords(env);
+  await pruneBackups(env, now);
+  if (now.getUTCDate() === 1) await archiveOldRecords(env);
 }

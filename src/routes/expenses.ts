@@ -3,9 +3,10 @@ import { z } from 'zod';
 import type { AppEnv } from '../env';
 import { requireRole } from '../lib/auth';
 import { all, auditDetail, auditInsertedStmt, auditStmt, batch, fid, first, stmt } from '../lib/db';
-import { fail, idParam, parseOrFail, readJson, zAmount, zDate, zId, zMonth, zText } from '../lib/http';
+import { fail, idParam, parseOrFail, readJson, zAmount, zDate, zId, zMonth, zPastDate, zText } from '../lib/http';
 import { currentMonth } from '../lib/text';
 import { putEncrypted, signFileLink } from './prescriptions';
+import { versioned } from '../lib/versions';
 
 // The seventeen headings of the paper sheet, in its order.
 export const EXPENSE_CATEGORIES = [
@@ -27,7 +28,7 @@ const MAX_FILES_PER_EXPENSE = 10;
 const entry = {
   category: zCategory,
   amount: zAmount,
-  spent_on: zDate,
+  spent_on: zPastDate,
   beneficiary_id: zId.nullable().optional(),
   beneficiary_name: zText(120).min(2, 'اسم المستفيد مطلوب'),
   details: zText(300).min(2, 'وصف الصرف مطلوب'),
@@ -71,7 +72,7 @@ const MAX_SPAN_DAYS = 366;
 
 // The entries of a period with who recorded them, plus the twelve monthly totals of the year the
 // period ends in. The period is ?from=YYYY-MM-DD&to=YYYY-MM-DD (days by spent_on), or ?month=YYYY-MM.
-expenses.get('/', async (c) => {
+expenses.get('/', versioned('expenses','users','subscribers'), async (c) => {
   let from: string;
   let to: string;
   if (c.req.query('from') || c.req.query('to')) {
@@ -118,7 +119,7 @@ expenses.get('/', async (c) => {
 
 // The year's ledger: one total per month and heading, for the month-by-month comparison page.
 // Only the pairs that had spending come back; the page builds its columns from them.
-expenses.get('/ledger', async (c) => {
+expenses.get('/ledger', versioned('expenses','users','subscribers'), async (c) => {
   const year = parseOrFail(z.coerce.number().int().min(2000).max(2100), c.req.query('year') || currentMonth().slice(0, 4));
   const cells = await all<{ month: string; category: string; total: number; count: number }>(
     c,

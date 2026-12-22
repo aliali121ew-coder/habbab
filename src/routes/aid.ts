@@ -4,6 +4,7 @@ import type { AppEnv } from '../env';
 import { requireRole } from '../lib/auth';
 import { all, fid } from '../lib/db';
 import { fail, zDate } from '../lib/http';
+import { versioned } from '../lib/versions';
 
 // سجل المساعدات: everything this foundation gave to people, read from where each kind of aid is
 // recorded — the needy families' payments, the patients' aid, the money ledger's aid entries for a
@@ -32,7 +33,7 @@ interface AidRow {
   ref: number | null;
 }
 
-aid.get('/register', async (c) => {
+aid.get('/register', versioned('families','patients','expenses','subscribers','requests','users'), async (c) => {
   const query = z.object({ from: zDate, to: zDate }).safeParse({ from: c.req.query('from'), to: c.req.query('to') });
   if (!query.success) fail(400, 'المدة غير صحيحة');
   const { from, to } = query.data;
@@ -41,6 +42,27 @@ aid.get('/register', async (c) => {
   const fromMonth = from.slice(0, 7);
   const toMonth = to.slice(0, 7);
   const marks = AID_CATEGORIES.map(() => '?').join(', ');
+
+  // The report's tiles: every record of the period counted and added up in the database, so the
+  // figures stay whole however many records there are (the list below is capped at LIMIT a kind).
+  if (c.req.query('totals') === '1') {
+    const sums = await all<{ source: AidSource; count: number; amount: number }>(c,
+      `SELECT 'families' AS source, COUNT(*) AS count, COALESCE(SUM(amount), 0) AS amount FROM family_payments
+         WHERE foundation_id = ?1 AND month BETWEEN ?2 AND ?3 AND paid_on BETWEEN ?4 AND ?5 AND deleted_at IS NULL
+       UNION ALL SELECT 'patients', COUNT(*), COALESCE(SUM(cash + medicine + exams), 0) FROM patient_aids
+         WHERE foundation_id = ?1 AND given_on BETWEEN ?4 AND ?5 AND deleted_at IS NULL
+       UNION ALL SELECT 'expenses', COUNT(*), COALESCE(SUM(amount), 0) FROM expenses
+         WHERE foundation_id = ?1 AND month BETWEEN ?2 AND ?3 AND spent_on BETWEEN ?4 AND ?5 AND deleted_at IS NULL
+           AND category IN (SELECT value FROM json_each(?6))
+       UNION ALL SELECT 'subscribers', COUNT(*), COALESCE(SUM(amount), 0) FROM transactions
+         WHERE foundation_id = ?1 AND type IN ('general_aid', 'monthly_aid', 'program_aid') AND month BETWEEN ?2 AND ?3
+           AND tx_date BETWEEN ?4 AND ?5 AND deleted_at IS NULL
+       UNION ALL SELECT 'requests', COUNT(*), 0 FROM help_requests
+         WHERE foundation_id = ?1 AND status = 'delivered' AND delivered_at IS NOT NULL
+           AND substr(delivered_at, 1, 10) BETWEEN ?4 AND ?5 AND deleted_at IS NULL`,
+      fid(c), fromMonth, toMonth, from, to, JSON.stringify(AID_CATEGORIES));
+    return c.json({ from, to, totals: Object.fromEntries(sums.map((r) => [r.source, { count: r.count, amount: r.amount }])) });
+  }
 
   const [families, patients, expenses, subscribers, requests] = await Promise.all([
     all<{ id: number; paid_on: string; amount: number; type: string; name: string; head_name: string; family_id: number; paid_by: string | null }>(c,
@@ -80,6 +102,9 @@ aid.get('/register', async (c) => {
     ...subscribers.map((r): AidRow => ({ source: 'subscribers', id: r.id, date: r.tx_date, person: r.party_name, what: TX_LABEL[r.type] ?? r.type, amount: r.amount, detail: r.note, ref: r.subscriber_id })),
     ...requests.map((r): AidRow => ({ source: 'requests', id: r.id, date: r.delivered_at.slice(0, 10), person: r.name, what: r.title, amount: null, detail: r.delivered_note, ref: null })),
   ].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+  // A kind that reached the cap has more records than were sent: the page says so instead of
+  // showing a shorter list as if it were all.
+  const truncated = [families, patients, expenses, subscribers, requests].some((list) => list.length >= LIMIT);
 
-  return c.json({ from, to, items });
+  return c.json({ from, to, items, truncated });
 });

@@ -9,7 +9,7 @@ import { formatNumber, today } from '../../format';
 
 type Balance =
   | { set: false }
-  | { set: true; opening_amount: number; opening_date: string; collected: number; donated: number; boxes: number; spent: number; current: number };
+  | { set: true; opening_amount: number; opening_date: string; collected: number; donated: number; boxes: number; spent: number; aid?: number; current: number };
 
 // The amount field shows thousands separators while typing (1,250,000); only digits and a leading minus are kept.
 const withCommas = (raw: string) => {
@@ -89,7 +89,7 @@ export function BalanceCard({ unit }: { unit: string }) {
         <span className="hd-net-skeleton" aria-hidden />
       ) : !data.set ? (
         <>
-          <span className="hd-net-hint">أدخل رصيد المؤسسة مرة واحدة، وبعدها يزيد مع كل وارد وتبرع وينقص مع كل مصروف تلقائياً.</span>
+          <span className="hd-net-hint">أدخل رصيد المؤسسة مرة واحدة، وبعدها يزيد مع كل وارد وتبرع وينقص مع كل مصروف ومساعدة تلقائياً.</span>
           <button type="button" className="hd-net-start" onClick={open}>إدخال الرصيد الحالي</button>
         </>
       ) : (
@@ -98,6 +98,7 @@ export function BalanceCard({ unit }: { unit: string }) {
           <span className="hd-net-parts">
             <span><small>الصناديق</small><b><bdi dir="ltr">{formatNumber(data.boxes)}</bdi> <small>{unit}</small></b></span>
             <span><small>التبرعات المالية</small><b><bdi dir="ltr">{formatNumber(data.donated)}</bdi> <small>{unit}</small></b></span>
+            <span><small>المساعدات</small><b><bdi dir="ltr">{formatNumber(data.aid ?? 0)}</bdi> <small>{unit}</small></b></span>
           </span>
         </>
       )}

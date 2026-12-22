@@ -144,25 +144,28 @@ export async function downloadAllWorshipAudio(force = false): Promise<void> {
 }
 
 /**
- * Schedules background audio pre-caching on PWA install (`appinstalled`) and
- * shortly after app startup so installed apps have audio ready offline.
+ * Whether the whole audio set (over 1 GB of recitations) may download by itself: only on Wi-Fi or a
+ * wired line, or on a computer whose browser does not say (no touch screen). A phone on mobile data,
+ * or one that does not tell (iPhone), never downloads it unasked: a recitation still plays at once
+ * from the network when the person presses play.
+ */
+function mayDownloadByItself(): boolean {
+  const conn = (navigator as { connection?: { type?: string; saveData?: boolean; effectiveType?: string } }).connection;
+  if (conn?.saveData || /2g/.test(conn?.effectiveType ?? '')) return false;
+  if (conn?.type) return conn.type === 'wifi' || conn.type === 'ethernet';
+  return !window.matchMedia?.('(pointer: coarse)').matches;
+}
+
+/**
+ * Schedules background audio pre-caching shortly after startup and when the connection comes back,
+ * only where mayDownloadByItself allows it.
  */
 export function scheduleAutoDownloadWorshipAudio(): void {
   if (initialized || typeof window === 'undefined' || typeof caches === 'undefined') return;
   initialized = true;
 
-  window.addEventListener('appinstalled', () => {
-    void downloadAllWorshipAudio(true);
-  });
-
-  window.addEventListener('online', () => {
-    if (!currentState.done) {
-      window.setTimeout(() => void downloadAllWorshipAudio(false), 3000);
-    }
-  });
-
-  const delayMs = isStandaloneApp() ? 2000 : 6000;
-  window.setTimeout(() => {
-    void downloadAllWorshipAudio(isStandaloneApp());
-  }, delayMs);
+  const start = () => { if (!currentState.done && mayDownloadByItself()) void downloadAllWorshipAudio(false); };
+  window.addEventListener('online', () => window.setTimeout(start, 3000));
+  (navigator as { connection?: EventTarget }).connection?.addEventListener?.('change', start);
+  window.setTimeout(start, isStandaloneApp() ? 2000 : 6000);
 }

@@ -87,6 +87,18 @@
 .member-card dt { color: #8a8270; font-size: .86rem; }
 .member-card dd { margin: 0; font-weight: 700; color: #173a2f; }
 .member-card .btn { display: inline-flex; align-items: center; gap: 8px; margin-top: 6px; }
+/* «حذف الحساب»: a quiet link that opens a confirmation, never one tap away from deleting */
+.member-delete-link { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: #b42318; font: inherit; font-size: .88rem; cursor: pointer; padding: 6px 8px; }
+.member-delete { width: 100%; display: grid; gap: 10px; padding: 14px; border: 1px solid #f1c4bf; border-radius: 14px; background: #fff5f4; text-align: start; }
+.member-delete p { color: #7a271a; font-size: .9rem; }
+.member-delete .field > span { color: #5b3a34; font-size: .86rem; }
+.member-delete .field small { color: #8a6f6a; font-weight: 400; }
+.member-delete input { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid #e3c9c5; border-radius: 10px; background: #fff; font: inherit; box-sizing: border-box; }
+.member-delete-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.member-delete-actions .btn.danger { background: #b42318; border-color: #b42318; color: #fff; }
+.member-delete-actions .btn.danger:disabled { opacity: .5; }
+.member-legal { display: flex; gap: 16px; font-size: .82rem; }
+.member-legal a { color: #5b6b65; }
 /* the small line over the title says «حساب جديد» here, not «مرحباً بعودتك» */
 @media (min-width: 600px) { :root .login .login-signup h1::before { content: "حساب جديد"; } }
 /* the agreement reads as one sentence: the link flows with the words instead of dropping to its own lines */

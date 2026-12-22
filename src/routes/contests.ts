@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import type { MiddlewareHandler } from 'hono';
+import type { Context, MiddlewareHandler } from 'hono';
 import type { AppEnv } from '../env';
 import { requireRole } from '../lib/auth';
 import { decryptBytes } from '../lib/crypto';
@@ -39,9 +39,31 @@ const opensAt = (r: Pick<ContestRow, 'starts_on' | 'start_time'>) => `${r.starts
 const closesAt = (r: Pick<ContestRow, 'ends_on' | 'end_time'>) => `${r.ends_on}T${r.end_time || '23:59'}`;
 const statusOf = (r: ContestRow, now: string) => (now < opensAt(r) ? 'soon' : now > closesAt(r) ? 'ended' : 'live');
 
+// The page is the same for every user of a foundation, and its leaderboards add up the foundation's
+// payments, donations and requests: it is worked out once and kept in KV until one of the tables it
+// reads changes (data_versions, migrations 0030 and 0031) or a contest opens or closes, so a
+// thousand members opening it read a few rows each, not the whole foundation's records.
 contests.get('/', async (c) => {
   const f = fid(c);
   const day = baghdadNow();
+  const [versions, moments] = await Promise.all([
+    all<{ kind: string; version: number }>(c,
+      `SELECT kind, version FROM data_versions WHERE foundation_id = ? AND kind IN ('contests', 'families', 'donations', 'requests', 'users', 'names')`, f),
+    all<{ id: number; starts_on: string; ends_on: string; start_time: string; end_time: string }>(c,
+      'SELECT id, starts_on, ends_on, start_time, end_time FROM contests WHERE foundation_id = ? AND deleted_at IS NULL ORDER BY id LIMIT 200', f),
+  ]);
+  // Which contests have opened and which have closed by now: the page changes when this does.
+  const phase = moments.map((m) => `${m.id}:${day < opensAt(m) ? 0 : day > closesAt(m) ? 2 : 1}`).join(',');
+  const key = `contests:v1:${f}:${versions.map((v) => `${v.kind}.${v.version}`).sort().join(',')}:${phase}`;
+  const saved = await c.env.CACHE?.get(key);
+  if (saved) return c.body(saved, 200, { 'content-type': 'application/json; charset=utf-8' });
+  const page = await contestsPage(c, f, day);
+  const text = JSON.stringify(page);
+  c.executionCtx.waitUntil(c.env.CACHE?.put(key, text, { expirationTtl: 6 * 3600 }) ?? Promise.resolve());
+  return c.body(text, 200, { 'content-type': 'application/json; charset=utf-8' });
+});
+
+async function contestsPage(c: Context<AppEnv>, f: number, day: string) {
   const [rows, totals, parts, feed, people, delegates] = await Promise.all([
     all<ContestRow>(c, `SELECT id, category, title, subtitle, kind, starts_on, ends_on, start_time, end_time, prize, prize_kind, points_per, image_key, rules, seq FROM contests
       WHERE foundation_id = ? AND deleted_at IS NULL ORDER BY starts_on DESC, id DESC LIMIT 200`, f),
@@ -121,15 +143,15 @@ contests.get('/', async (c) => {
   ]);
   const everyone = await first<{ people: number }>(c,
     'SELECT COUNT(DISTINCT e.name) people FROM contest_entries e WHERE e.foundation_id = ? AND e.deleted_at IS NULL', f);
-  return c.json({
+  return {
     stats: { people: everyone?.people ?? 0 },
     tracks: { social: tSocial, visit: tVisit, quran: tQuran, culture: tCulture, humane: tHumane, other: tOther, donate: tDonate, deleg: tDeleg, give: tGive },
     contests: list,
     feed: feed.map((e) => ({ id: e.id, contestId: e.contest_id, contest: e.title, category: e.category, name: e.name, juz: e.juz, done: !!e.done, points: e.points, note: e.note, at: e.created_at, by: e.by_name })),
     board: { people, delegates },
     fame: fame.filter(Boolean),
-  });
-});
+  };
+}
 
 const zContest = z.object({
   category: z.enum(['visit', 'quran', 'culture', 'social', 'humane', 'other']),

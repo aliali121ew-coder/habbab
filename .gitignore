@@ -5,3 +5,6 @@ dist/
 *.log
 tests/screens/
 scripts/out/
+
+# Staging secrets (generated for the staging copy only)
+.staging.vars

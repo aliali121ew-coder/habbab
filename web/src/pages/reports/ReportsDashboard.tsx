@@ -197,19 +197,20 @@ const AID_KINDS: { id: AidSource; label: string; section: string; icon: LucideIc
 function PrintRegister({ sections, period }: { reports: ReportDef[]; sections: SectionDef[]; period: Period; onOpen: (r: ReportDef) => void }) {
   const [q, setQ] = useState('');
   const [rows, setRows] = useState<SumRow[] | null>(null);
-  const [aid, setAid] = useState<{ source: AidSource; amount: number | null }[] | null>(null);
+  const [aid, setAid] = useState<Record<string, { count: number; amount: number }> | null>(null);
   const [kind, setKind] = useState<AidSource | 'all'>('all');
   useEffect(() => {
     let live = true;
     setAid(null);
-    api<{ items: { source: AidSource; amount: number | null }[] }>(`/aid/register?from=${period.from}&to=${period.to}`)
-      .then((r) => { if (live) setAid(r.items); })
-      .catch(() => { if (live) setAid([]); });
+    // The totals the server adds up over every record of the period (the list itself is capped).
+    api<{ totals: Record<string, { count: number; amount: number }> }>(`/aid/register?from=${period.from}&to=${period.to}&totals=1`)
+      .then((r) => { if (live) setAid(r.totals); })
+      .catch(() => { if (live) setAid({}); });
     return () => { live = false; };
   }, [period.from, period.to]);
   const aidBy = (id: AidSource | 'all') => {
-    const items = (aid ?? []).filter((i) => id === 'all' || i.source === id);
-    return { count: items.length, amount: items.reduce((t, i) => t + (i.amount ?? 0), 0) };
+    const parts = Object.entries(aid ?? {}).filter(([source]) => id === 'all' || source === id).map(([, v]) => v);
+    return { count: parts.reduce((t, v) => t + v.count, 0), amount: parts.reduce((t, v) => t + v.amount, 0) };
   };
   const kindMeta = kind === 'all' ? null : AID_KINDS.find((k) => k.id === kind) ?? null;
   useEffect(() => {
@@ -227,7 +228,9 @@ function PrintRegister({ sections, period }: { reports: ReportDef[]; sections: S
   const inSum = totalOf('in'), outSum = totalOf('out'), countSum = totalOf('count');
   const aidCount = shown.reduce((t, r) => t + (r.flow === 'out' && r.key !== 'expense_own' ? r.count : 0), 0)
     + (shown.find((r) => r.key === 'requests_done')?.count ?? 0);
-  const pct = inSum ? Math.min(100, Math.round((outSum / inSum) * 1000) / 10) : outSum ? 100 : 0;
+  // The real share (it can pass 100% when more went out than came in); only the bar stops at full.
+  const pct = inSum ? Math.round((outSum / inSum) * 1000) / 10 : outSum ? 100 : 0;
+  const bar = Math.min(100, pct);
   const share = (r: SumRow) => {
     const whole = r.flow === 'in' ? inSum : r.flow === 'out' ? outSum : countSum;
     return whole ? ((r.flow === 'count' ? r.count : r.amount ?? 0) / whole) * 100 : 0;
@@ -245,7 +248,7 @@ function PrintRegister({ sections, period }: { reports: ReportDef[]; sections: S
           <div><small className="g">المصروف والمساعدات</small><b className="g">{n(outSum)}<em> د.ع</em></b></div>
           <div className="end"><small>الوارد</small><b>{n(inSum)}<em> د.ع</em></b></div>
         </div>
-        <div className="pr-bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="المصروف من الوارد"><i style={{ width: `${pct}%` }} /></div>
+        <div className="pr-bar" role="progressbar" aria-valuenow={bar} aria-valuemin={0} aria-valuemax={100} aria-label="المصروف من الوارد"><i style={{ width: `${bar}%` }} /></div>
         <div className="pr-prog-p"><span className="g">{pct}% من الوارد</span><span>{inSum > outSum ? `باقٍ ${n(inSum - outSum)} د.ع` : inSum < outSum ? `زيادة ${n(outSum - inSum)} د.ع` : '—'}</span></div>
       </div>
 

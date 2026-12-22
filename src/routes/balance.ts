@@ -3,10 +3,12 @@ import { z } from 'zod';
 import type { AppEnv } from '../env';
 import { requireRole } from '../lib/auth';
 import { all, auditStmt, batch, fid, first, stmt } from '../lib/db';
-import { fail, readJson, zDate } from '../lib/http';
+import { fail, readJson, zPastDate } from '../lib/http';
 
 // «الرصيد الحالي»: the balance the manager entered once, moved by everything since that day —
-// plus subscribers' payments to delegates, cash donations and charity-box collections, less expenses.
+// plus subscribers' payments to delegates, cash donations and charity-box collections, less expenses
+// and less the aid handed out on its own pages: needy families' payments, patients' aid (cash,
+// medicine, exams) and the aid entries of the money ledger.
 // Manager only.
 export const balance = new Hono<AppEnv>();
 balance.use('*', requireRole('admin'));
@@ -18,7 +20,7 @@ balance.get('/', async (c) => {
   if (!opening) return c.json({ set: false });
   const day = opening.opening_date;
   const month = day.slice(0, 7);
-  const sums = await first<{ collected: number; donated: number; boxes: number; spent: number }>(
+  const sums = await first<{ collected: number; donated: number; boxes: number; spent: number; families: number; patients: number; ledger: number }>(
     c,
     `SELECT
        (SELECT COALESCE(SUM(amount), 0) FROM transactions
@@ -28,13 +30,20 @@ balance.get('/', async (c) => {
        (SELECT COALESCE(SUM(amount), 0) FROM charity_box_collections
          WHERE foundation_id = ?1 AND month >= ?2 AND collected_on >= ?3 AND deleted_at IS NULL) AS boxes,
        (SELECT COALESCE(SUM(amount), 0) FROM expenses
-         WHERE foundation_id = ?1 AND month >= ?2 AND spent_on >= ?3 AND deleted_at IS NULL) AS spent`,
+         WHERE foundation_id = ?1 AND month >= ?2 AND spent_on >= ?3 AND deleted_at IS NULL) AS spent,
+       (SELECT COALESCE(SUM(amount), 0) FROM family_payments
+         WHERE foundation_id = ?1 AND month >= ?2 AND paid_on >= ?3 AND deleted_at IS NULL) AS families,
+       (SELECT COALESCE(SUM(cash + medicine + exams), 0) FROM patient_aids
+         WHERE foundation_id = ?1 AND given_on >= ?3 AND deleted_at IS NULL) AS patients,
+       (SELECT COALESCE(SUM(amount), 0) FROM transactions
+         WHERE foundation_id = ?1 AND type IN ('general_aid', 'monthly_aid', 'program_aid') AND month >= ?2 AND tx_date >= ?3 AND deleted_at IS NULL) AS ledger`,
     fid(c), month, day,
   );
   const collected = sums?.collected ?? 0;
   const donated = sums?.donated ?? 0;
   const boxes = sums?.boxes ?? 0;
   const spent = sums?.spent ?? 0;
+  const aidGiven = (sums?.families ?? 0) + (sums?.patients ?? 0) + (sums?.ledger ?? 0);
   return c.json({
     set: true,
     opening_amount: opening.opening_amount,
@@ -43,14 +52,15 @@ balance.get('/', async (c) => {
     donated,
     boxes,
     spent,
-    current: opening.opening_amount + collected + donated + boxes - spent,
+    aid: aidGiven,
+    current: opening.opening_amount + collected + donated + boxes - spent - aidGiven,
   });
 });
 
 balance.put('/', async (c) => {
   const body = await readJson(c, z.object({
     amount: z.number({ error: 'مبلغ غير صحيح' }).int('مبلغ غير صحيح').min(-1_000_000_000_000).max(1_000_000_000_000),
-    date: zDate,
+    date: zPastDate,
   }));
   const userId = c.get('user').id;
   await batch(c, [
