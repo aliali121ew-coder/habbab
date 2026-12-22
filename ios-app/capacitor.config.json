@@ -1,0 +1,16 @@
+{
+  "appId": "com.ataaalhussain.app",
+  "appName": "عطاء الحسين",
+  "webDir": "www",
+  "server": {
+    "url": "https://ahbab-registry.aliali121ew.workers.dev",
+    "errorPath": "index.html"
+  },
+  "ios": {
+    "contentInset": "never",
+    "limitsNavigationsToAppBoundDomains": true,
+    "backgroundColor": "#ffffff",
+    "scheme": "App",
+    "appendUserAgent": "AtaaAlHussainApp-iOS"
+  }
+}

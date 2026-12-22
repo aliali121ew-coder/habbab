@@ -1,0 +1,14 @@
+{
+  "name": "ataa-alhussain-ios",
+  "private": true,
+  "description": "iOS app (Capacitor) for عطاء الحسين — opens the live site with offline support. Build on a Mac: see README.md",
+  "scripts": {
+    "sync": "cap sync ios",
+    "open": "cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/cli": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0"
+  }
+}

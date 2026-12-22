@@ -16,7 +16,12 @@ function GoogleMark() {
 }
 
 /** «المتابعة بحساب Google»: a plain link, so the whole sign-in happens at Google and comes back to the worker. */
+// Inside the iPhone app (its user agent carries this mark) Google sign-in is hidden: Apple requires
+// «Sign in with Apple» beside any other sign-in service, so the app offers phone and password only.
+const IN_IOS_APP = typeof navigator !== 'undefined' && navigator.userAgent.includes('AtaaAlHussainApp-iOS');
+
 export function GoogleButton({ remember }: { remember: boolean }) {
+  if (IN_IOS_APP) return null;
   return (
     <>
       <p className="g-or" aria-hidden="true"><span>أو</span></p>
