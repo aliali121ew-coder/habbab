@@ -6,7 +6,7 @@
 // - Photos (/api/files/…): signed and never change, so cached once.
 // - Writes (POST, PATCH, DELETE) always go to the server; nothing is queued here.
 // The app deletes the data cache when anyone signs out (see localRecords.ts).
-const SHELL_CACHE = 'shell-v5';
+const SHELL_CACHE = 'shell-v6';
 const DATA_CACHE = 'api-v1';
 const WORSHIP_AUDIO_CACHE = 'ahbab-worship-audio-v1';
 const KEEP = [SHELL_CACHE, DATA_CACHE, WORSHIP_AUDIO_CACHE];
