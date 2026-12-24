@@ -12,7 +12,7 @@ export function MemberHome({ me, onSignedOut }: { me: MemberMe; onSignedOut: () 
   return (
     <main className="member-home">
       <section className="member-card">
-        <img src="/login-emblem.webp" width={96} height={96} alt="" />
+        <img src="/login-emblem.webp?v=2" width={96} height={96} alt="" />
         <h1>أهلاً بك يا {first}</h1>
         <p>تم إنشاء حسابك بنجاح. ستظهر لك هنا الصفحات الخاصة بك قريباً بإذن الله.</p>
         <dl>

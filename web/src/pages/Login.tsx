@@ -155,7 +155,7 @@ export function Login({ onDone }: { onDone: () => void }) {
       {/* Phone only: a green head with the foundation's pattern, the welcome and the emblem, ending in a
           gold-edged wave over the cream page. */}
       <header className="login-phead">
-        <img className="login-phead-logo" src="/login-emblem.webp" width={640} height={640} alt="شعار مؤسسة أحباب الحسين الثقافية الخيرية" decoding="async" />
+        <img className="login-phead-logo" src="/login-emblem.webp?v=2" width={640} height={640} alt="شعار مؤسسة أحباب الحسين الثقافية الخيرية" decoding="async" />
         <div className="login-phead-text">
           <p className="login-phead-t">{signup || googleNew ? 'أهلاً بك' : 'مرحباً بعودتك'}</p>
           <p className="login-phead-s">{signup || googleNew ? 'إنشاء حساب جديد' : 'تسجيل الدخول للنظام'}</p>
@@ -176,7 +176,7 @@ export function Login({ onDone }: { onDone: () => void }) {
           the emblem and the words sit on it as real elements. */}
       <aside className="login-brand">
         <span className={`login-medal${emblem ? ' ready' : ''}`}>
-          <img ref={(el) => { if (el?.complete && el.naturalWidth) setEmblem(true); }} onLoad={() => setEmblem(true)} src="/login-emblem.webp" width={640} height={640} alt="شعار مؤسسة أحباب الحسين الثقافية الخيرية" decoding="async" fetchPriority="high" />
+          <img ref={(el) => { if (el?.complete && el.naturalWidth) setEmblem(true); }} onLoad={() => setEmblem(true)} src="/login-emblem.webp?v=2" width={640} height={640} alt="شعار مؤسسة أحباب الحسين الثقافية الخيرية" decoding="async" fetchPriority="high" />
         </span>
         <h2 className="login-brand-name">مؤسسة أحباب الحسين<br />الثقافية الخيرية</h2>
         <svg className="login-flourish" viewBox="0 0 320 24" aria-hidden="true">
@@ -197,7 +197,7 @@ export function Login({ onDone }: { onDone: () => void }) {
       {googleNew ? <GoogleComplete onBack={() => setGoogleNew(false)} onDone={onDone} /> : signup ? <SignupForm onBack={() => setSignup(false)} onDone={onDone} /> : (
       <form className="login-card" method="post" action="/api/auth/login" onSubmit={submit}>
         <p className="login-basmala">بسم الله الرحمن الرحيم</p>
-        <h1><span className="login-t-phone">سجلات الخير</span><span className="login-t-desk">تسجيل الدخول</span></h1>
+        <h1><span className="login-t-phone">عطاء الحسين</span><span className="login-t-desk">تسجيل الدخول</span></h1>
         <p className="login-sub">نظام إدارة المشتركين والمساعدات</p>
         <label className="field">
           <span>رقم الهاتف أو اسم المستخدم</span>

@@ -341,7 +341,7 @@ export function Shell({ me, onSignedOut, children }: Props) {
             </span>
           </div>
           <span className="rail-name">
-            <strong>سجلات الخير</strong>
+            <strong>عطاء الحسين</strong>
             <small>المشتركون والمساعدات</small>
           </span>
           <button type="button" className="icon-btn rail-close" aria-label="إغلاق القائمة" onClick={() => setOpen(false)}>

@@ -3,6 +3,7 @@ import {
   Banknote, Calendar, Check, ClipboardCheck, HandCoins, HeartHandshake,
   Pencil, Pill, ShoppingBasket, Stethoscope, User, Wallet, X,
 } from 'lucide-react';
+import { useBranding } from '../../branding';
 import { DELEGATES } from '../../data/families';
 import { CATEGORY_CONFIG, formatIQD, totalEntitlement } from '../../utils/format';
 import { useLiveDelegates } from './DelegateChip';
@@ -733,6 +734,7 @@ export function VisitModal({ family, onClose, onConfirm }) {
 }
 
 export function OfficialFamiliesPrintSheet({ families, monthLabel }) {
+  const brand = useBranding();
   const totalDue = families.reduce((s, f) => s + totalEntitlement(f), 0);
   const totalPaid = families.reduce((s, f) => s + f.paidThisMonth, 0);
   const totalArrears = families.reduce((s, f) => s + f.arrears, 0);
@@ -741,7 +743,7 @@ export function OfficialFamiliesPrintSheet({ families, monthLabel }) {
     <div className="fam-v2-print hidden p-8 text-slate-900" dir="rtl">
       <div className="flex items-end justify-between border-b-2 border-slate-900 pb-4">
         <div>
-          <p className="text-xs font-semibold text-slate-600">مؤسسة سجلات الخير — قسم الرعاية الاجتماعية</p>
+          <p className="text-xs font-semibold text-slate-600">{brand.name} — قسم الرعاية الاجتماعية</p>
           <h1 className="mt-1 text-2xl font-bold">كشف مستحقات العوائل المتعففة</h1>
         </div>
         <div className="text-end text-xs">

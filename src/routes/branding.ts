@@ -18,7 +18,7 @@ const MAX_IMAGE = 600 * 1024;
 
 // Foundation 1 printed these before foundations existed; they stay its images until replaced.
 const BUILT_IN: Record<number, Partial<Record<Kind, string>>> = {
-  1: { logo: '/logo.jpg', stamp: '/stamp.png', signature: '/signature.png', signature2: '/signature-manager.png' },
+  1: { logo: '/logo.webp', stamp: '/stamp.png', signature: '/signature.png', signature2: '/signature-manager.png' },
 };
 
 interface Row {
