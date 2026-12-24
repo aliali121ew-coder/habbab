@@ -1139,6 +1139,11 @@
 @media (max-width: 359.98px) {
   .qr-menu-reciters { grid-template-columns: 1fr; }
 }
+/* Small phones: juz and page number stay on one line, so the header is not cut at the top. */
+@media (max-width: 400px) {
+  .qr-topbar { gap: 4px; padding-inline: 6px; }
+  .qr-top-meta small { font-size: 0.66rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
 .qr-menu-reciter {
   display: flex;
   align-items: center;

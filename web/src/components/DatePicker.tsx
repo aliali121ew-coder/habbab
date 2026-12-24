@@ -1,3 +1,4 @@
+import { pageScale } from '../pageScale';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
@@ -72,10 +73,10 @@ export function DatePicker({ mode, value, onChange, label, marked, presets = fal
       const rect = rootRef.current?.getBoundingClientRect();
       if (!rect) return;
       const popWidth = popRef.current?.offsetWidth || 340;
-      const maxLeft = Math.max(12, window.innerWidth - popWidth - 12);
+      const maxLeft = Math.max(12, window.innerWidth / pageScale() - popWidth - 12);
       // In RTL, align the popover's left edge with the trigger's left edge, clamped inside the viewport.
-      const left = Math.min(maxLeft, Math.max(12, rect.left));
-      const top = rect.bottom + 10;
+      const left = Math.min(maxLeft, Math.max(12, rect.left / pageScale()));
+      const top = rect.bottom / pageScale() + 10;
       setPos({ top, left });
     };
     place();

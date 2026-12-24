@@ -742,3 +742,18 @@
   .pr-kinds::-webkit-scrollbar { display: none; }
   .pr-kind-tile { flex: none; padding: 10px; }
 }
+
+/* Small phones: the custom-date button takes its own row, so «هذا الشهر» stays on one line, and
+   the six amounts over the bars stay inside the card. */
+@media (max-width: 400px) {
+  .rd-head .rd-head-ctl { flex-wrap: wrap; }
+  .rd-head .rd-head-sep { display: none; }
+  .rd-head .rd-seg { flex: 1 0 100%; }
+  .rd-head .rd-seg button { white-space: nowrap; }
+  .rd-head .hd-range { flex: 1 0 100%; }
+  .rd-head .hd-range-pill { width: 100%; justify-content: center; }
+  .rd-head .hd-range-pop.is-fancy { inset-inline: 0; width: 100%; }
+  .rd-bars { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; }
+  .rd-col .rd-pill { padding-inline: 0; font-size: 9px; letter-spacing: -.02em; background: none; }
+  .rd-col.hot .rd-pill { padding-inline: 3px; }
+}

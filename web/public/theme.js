@@ -15,6 +15,30 @@ try {
   // Blocked storage: the system colour preference applies.
 }
 
+// Screens narrower than 360px (very small phones, a squeezed browser window): the whole app is
+// drawn at its 360px layout and made smaller to fit, text included, instead of breaking words and
+// cutting numbers. --full-w / --full-h keep full-screen boxes as large as the window (vite.config.ts);
+// code that places something by pixels divides by pageScale() (web/src/pageScale.ts).
+(function fitNarrowScreens() {
+  var BASE = 360;
+  var root = document.documentElement;
+  var fit = function () {
+    var width = window.innerWidth;
+    var scale = width > 0 && width < BASE ? Math.max(0.5, width / BASE) : 1;
+    if (scale === 1) {
+      root.style.removeProperty('zoom');
+      root.style.removeProperty('--full-w');
+      root.style.removeProperty('--full-h');
+    } else {
+      root.style.setProperty('zoom', String(scale));
+      root.style.setProperty('--full-w', 'calc(100vw / ' + scale + ')');
+      root.style.setProperty('--full-h', 'calc(100dvh / ' + scale + ')');
+    }
+  };
+  fit();
+  window.addEventListener('resize', fit);
+})();
+
 // With no choice made in the app, the page still carries the phone's own light/dark setting as
 // data-theme, so every dark-mode rule applies the same way whether dark was chosen in the app
 // or comes from the phone (some rules only knew the first, and washed the cards out). It

@@ -358,7 +358,7 @@ export function MushafReader({
     const el = bookRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
     const measure = () => {
-      const r = el.getBoundingClientRect();
+      const r = { width: el.offsetWidth, height: el.offsetHeight };
       if (r.width > 40 && r.height > 40) {
         setBookSize((prev) =>
           Math.abs(prev.w - r.width) < 1 && Math.abs(prev.h - r.height) < 1

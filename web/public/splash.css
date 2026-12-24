@@ -1,0 +1,32 @@
+/* The opening screen (splash.js). The video is 9:16 and always as tall as the screen; the
+   background repeats the video's own light, so wider or narrower screens show no edge. */
+#splash { display: none; }
+#splash.on {
+  --h: 100vh;
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  display: block;
+  overflow: hidden;
+  background: #c9c2b4 radial-gradient(
+    ellipse calc(var(--h) * .5906) calc(var(--h) * .777) at calc(50% - var(--h) * .0225) 44%,
+    #f7f5f0 11.4%, #f2f0ea 29%, #e9e5dd 47%, #dbd6cb 65%, #cec7ba 83%, #c9c2b4 100%);
+  transition: opacity .35s ease-out;
+}
+@supports (height: 100dvh) { #splash.on { --h: var(--full-h, 100dvh); } }
+#splash.leaving { opacity: 0; pointer-events: none; }
+#splash video, #splash img {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 100%;
+  width: calc(var(--h) * .5625);
+  max-width: none;
+  object-fit: cover;
+  transform: translateX(-50%);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent);
+}
+#splash img { animation: splash-in .3s ease-out; }
+@keyframes splash-in { from { opacity: 0; } }
+@media print { #splash.on { display: none; } }

@@ -15,6 +15,7 @@ const NAV_NETWORK_WAIT = 3000;
 const SHELL = [
   '/', '/manifest.webmanifest', '/favicon.svg', '/theme.js', '/icons/icon-192.png', '/icons/icon-512.png',
   '/icons/favicon-64.png', '/icons/apple-touch-icon.png',
+  '/splash.css', '/splash.js', '/splash.webp', '/splash.mp4',
 ];
 let cacheEpoch = 0;
 
@@ -175,6 +176,26 @@ async function fileCacheFirst(event, key) {
   return response;
 }
 
+// The opening video: from the device when saved. iPhones only play a video answered in ranges.
+async function splashVideo(request) {
+  const hit = await caches.match('/splash.mp4', { cacheName: SHELL_CACHE });
+  if (!hit) return fetch(request);
+  const match = /bytes=(\d+)-(\d*)/.exec(request.headers.get('range') || '');
+  if (!match) return hit;
+  const blob = await hit.blob();
+  const start = Math.min(Number(match[1]), blob.size - 1);
+  const end = match[2] ? Math.min(Number(match[2]), blob.size - 1) : blob.size - 1;
+  return new Response(blob.slice(start, end + 1), {
+    status: 206,
+    headers: {
+      'content-type': 'video/mp4',
+      'content-range': `bytes ${start}-${end}/${blob.size}`,
+      'content-length': String(end + 1 - start),
+      'accept-ranges': 'bytes',
+    },
+  });
+}
+
 async function worshipAudioCacheFirst(event) {
   const { request } = event;
   const url = new URL(request.url);
@@ -284,6 +305,8 @@ self.addEventListener('fetch', (event) => {
     }));
     return;
   }
+
+  if (url.pathname === '/splash.mp4') { event.respondWith(splashVideo(request)); return; }
 
   // Build files carry a content hash in their name, so a cached copy is always the right one.
   if (url.pathname.startsWith('/assets/')) { event.respondWith(cacheFirst(event, SHELL_CACHE)); return; }

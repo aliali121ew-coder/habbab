@@ -1,3 +1,4 @@
+import { pageScale } from '../../pageScale';
 import { createPortal } from 'react-dom';
 import { useCallback, useEffect, useId, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
@@ -186,11 +187,12 @@ function Sparkline({ values, counts, currency, className, upTo = 11, label, good
     const at = ((event.clientX - box.left) / box.width) * W;
     let month = 0;
     shown.forEach((_, index) => { if (Math.abs(x(index) - at) < Math.abs(x(month) - at)) month = index; });
+    const scale = pageScale();
     setHover({
       month,
       // Kept clear of the screen edges so the card never runs off a phone.
-      left: Math.min(Math.max(box.left + (x(month) / W) * box.width, 72), window.innerWidth - 72),
-      top: box.top + (y(shown[month]) / H) * box.height,
+      left: Math.min(Math.max((box.left + (x(month) / W) * box.width) / scale, 72), window.innerWidth / scale - 72),
+      top: (box.top + (y(shown[month]) / H) * box.height) / scale,
       color: getComputedStyle(event.currentTarget).color,
     });
   };

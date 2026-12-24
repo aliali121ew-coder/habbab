@@ -1,3 +1,4 @@
+import { pageScale } from '../../../../pageScale';
 import { useState } from 'react';
 import { Bookmark, BookOpen, Check, Copy, Image as ImageIcon, Play, Share2, X } from 'lucide-react';
 import type { MushafAyah } from '../data/pageLoader';
@@ -169,7 +170,7 @@ export function AyahContextMenu({
     }
   };
 
-  const topPos = Math.max(72, Math.min(window.innerHeight - 230, anchorY - 12));
+  const topPos = Math.max(72, Math.min(window.innerHeight / pageScale() - 230, anchorY / pageScale() - 12));
 
   return (
     <div className="qr-ctx-backdrop" onClick={onClose}>

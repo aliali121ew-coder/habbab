@@ -160,6 +160,8 @@
 @keyframes dd-grow { from { transform: scaleY(0); } }
 .dd-dot { position: absolute; top: -7px; left: 50%; width: 14px; height: 14px; border: 3px solid var(--dd-green); border-radius: 99px; background: #fff; translate: -50% 0; }
 .dd-month { height: 26px; padding-top: 8px; overflow: hidden; color: var(--dd-ink-3); font-size: .68rem; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+/* Month numbers (10, 11, 12) are whole on narrow bars instead of «..1». */
+@media (max-width: 400px) { .dd-month { overflow: visible; text-overflow: clip; font-size: .62rem; } }
 .dd-bars li.is-on .dd-month { color: var(--dd-ink); font-weight: 700; }
 .dd-tip {
   position: absolute;

@@ -31,9 +31,28 @@ function pruneStaleAssets(): Plugin {
   };
 }
 
+// Full-screen sizes go through variables, so that on a window narrower than 360px, where the whole
+// page is drawn smaller (fitNarrowScreens in public/theme.js), they still fill the window.
+function fullScreenVariables(): Plugin {
+  return {
+    name: 'full-screen-variables',
+    transform(code, id) {
+      if (!/\.css(\?|$)/.test(id) || id.includes('node_modules')) return null;
+      return {
+        code: code
+          .replace(/(?<![\w.(-])100dvh\b/g, 'var(--full-h, 100dvh)')
+          .replace(/(?<![\w.(-])100vw\b/g, 'var(--full-w, 100vw)')
+          .replace(/calc\(100dvh\b/g, 'calc(var(--full-h, 100dvh)')
+          .replace(/calc\(100vw\b/g, 'calc(var(--full-w, 100vw)'),
+        map: null,
+      };
+    },
+  };
+}
+
 export default defineConfig({
   root: resolve(import.meta.dirname),
-  plugins: [react(), tailwindcss(), pruneStaleAssets()],
+  plugins: [react(), tailwindcss(), fullScreenVariables(), pruneStaleAssets()],
   build: {
     outDir,
     emptyOutDir: false,

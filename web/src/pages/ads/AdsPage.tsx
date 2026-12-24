@@ -1,3 +1,4 @@
+import { pageScale } from '../../pageScale';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -98,7 +99,8 @@ export function AdsPage({ me }: { me: Me }) {
   const openMenu = (ad: Ad, el: HTMLElement) => {
     const r = el.getBoundingClientRect();
     const w = 200;
-    setMenu({ ad, top: r.bottom + 6, left: Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) });
+    const scale = pageScale();
+    setMenu({ ad, top: r.bottom / scale + 6, left: Math.max(8, Math.min(r.left / scale, window.innerWidth / scale - w - 8)) });
   };
 
   const save = (ad: Ad) => {
