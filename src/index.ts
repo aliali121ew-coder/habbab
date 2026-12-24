@@ -22,6 +22,7 @@ import { google } from './routes/google';
 import { closings } from './routes/closings';
 import { boxes } from './routes/boxes';
 import { aid } from './routes/aid';
+import { impact } from './routes/impact';
 import { summary } from './routes/summary';
 import { contests } from './routes/contests';
 import { donations } from './routes/donations';
@@ -108,6 +109,7 @@ api.get('/maps/config', (c) => c.json({ mapToken: c.env.MAPBOX_TOKEN ?? null }))
 api.route('/maps/offline', offlineMaps);
 api.route('/system', system);
 api.route('/branding', branding);
+api.route('/impact', impact);
 api.route('/dashboard', dashboard);
 api.route('/meta', meta);
 api.route('/subscribers', subscribers);

@@ -1,30 +1,36 @@
 import { pageScale } from '../../pageScale';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowLeft, Bell, ChevronLeft, ChevronRight, Flame, Heart, Megaphone, MoreHorizontal,
-  Pencil, Play, Plus, Search, Share2, Star, Trash2,
+  Pencil, Plus, Search, Share2, Star, Trash2,
 } from 'lucide-react';
 import type { Me } from '../../api';
 import { PhonePageTitle } from '../../components/PhonePageTitle';
-import { KINDS, kindLabel, loadAds, loadFavs, saveAds, saveFavs, shareOnWhatsApp, type Ad, type AdKind } from './adsStore';
+import { dateText, kindLabel, loadAds, loadFavs, picture, saveAds, saveFavs, type Ad } from './adsStore';
 import { AdDetails, AdEditor } from './AdDialogs';
+import { ImpactNumbers } from './ImpactNumbers';
 import { WorksCarousel } from './WorksCarousel';
 import { WorksTable } from './WorksTable';
 import '../../styles/pages/ads.css';
 
+// The picture and its sheet load only when someone shares.
+const AdShareSheet = lazy(() => import('./AdShareSheet'));
+
 const WEEK = 7 * 86_400_000;
 const INTERVAL_MS = 6000;
+
+// These stand in «أعمال المؤسسة» and its register below the large slide.
+const isWork = (a: Ad) => a.kind === 'distribution' || a.kind === 'charity';
 
 type View = 'all' | 'favs' | 'new';
 
 /** الإعلانات: the foundation's charity work, distributions, campaigns and news, laid out like the
- *  approved glass picture: a large featured slide, then picture cards and the foundation's work. Kept in this browser, per foundation. */
+ *  approved glass picture: a large featured slide, then its figures and the foundation's work. Kept in this browser, per foundation. */
 export function AdsPage({ me }: { me: Me }) {
   const isAdmin = me.role === 'admin';
   const [ads, setAds] = useState<Ad[]>(() => loadAds(me.foundation_id));
   const [favs, setFavs] = useState<Set<string>>(loadFavs);
-  const [kind, setKind] = useState<AdKind | 'all'>('all');
   const [view, setView] = useState<View>('all');
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState<Ad | null>(null);
@@ -42,59 +48,37 @@ export function AdsPage({ me }: { me: Me }) {
     setFavs(next);
     saveFavs(next);
   };
-  const share = (ad: Ad) => shareOnWhatsApp(ad, me.foundation_name);
+  const [sharing, setSharing] = useState<Ad | null>(null);
+  const share = (ad: Ad) => setSharing(ad);
 
   const sorted = useMemo(() => [...ads].sort((a, b) => b.createdAt - a.createdAt), [ads]);
   const fresh = sorted.filter((a) => Date.now() - a.createdAt < WEEK);
   const shown = useMemo(() => {
     const q = query.trim();
     return sorted.filter((a) =>
-      (kind === 'all' || a.kind === kind)
-      && (view !== 'favs' || favs.has(a.id))
+      (view !== 'favs' || favs.has(a.id))
       && (view !== 'new' || Date.now() - a.createdAt < WEEK)
-      && (!q || [a.title, a.body, a.place, a.tag].some((t) => t.includes(q))));
-  }, [sorted, kind, view, favs, query]);
+      && (!q || [a.title, a.body, a.place, a.tag, kindLabel(a.kind)].some((t) => t.includes(q))));
+  }, [sorted, view, favs, query]);
 
   const slides = useMemo(() => {
-    const f = shown.filter((a) => a.featured);
-    return (f.length ? f : shown).slice(0, 6);
+    // Campaigns and news have no other place on the page, so they follow the featured ones here.
+    const f = [...shown.filter((a) => a.featured), ...shown.filter((a) => !a.featured && !isWork(a))];
+    return (f.length ? f : shown).slice(0, 8);
   }, [shown]);
   const [[index, dir], setSlide] = useState<[number, number]>([0, 1]);
   const [paused, setPaused] = useState(false);
   const safe = index < slides.length ? index : 0;
   const hero = slides[safe];
   useEffect(() => {
-    if (paused || open || editing || menu || slides.length < 2) return undefined;
+    if (paused || open || editing || menu || sharing || slides.length < 2) return undefined;
     const t = window.setTimeout(() => setSlide(([i]) => [(i + 1) % slides.length, 1]), INTERVAL_MS);
     return () => window.clearTimeout(t);
-  }, [paused, open, editing, menu, slides.length, safe]);
+  }, [paused, open, editing, menu, sharing, slides.length, safe]);
+  const heroTouch = useRef<number | null>(null);
   const step = (d: number) => setSlide(([i]) => [(i + d + slides.length) % slides.length, d]);
 
-  const cards = shown.filter((a) => a !== hero);
-  const works = shown.filter((a) => a.kind === 'distribution' || a.kind === 'charity');
-
-  // «قد يهمّك» is one parent card whose cards slide sideways: by the arrows, by hand, and on a
-  // computer one card at a time on their own (paused while the pointer is over them).
-  const strip = useRef<HTMLDivElement>(null);
-  const [stripHold, setStripHold] = useState(false);
-  const slideCards = (d: number) => {
-    const el = strip.current;
-    if (!el) return;
-    const card = el.querySelector<HTMLElement>('.ads-card');
-    const stepPx = (card?.offsetWidth ?? 220) + 16;
-    const atEnd = Math.abs(el.scrollLeft) + el.clientWidth >= el.scrollWidth - 4;
-    const atStart = Math.abs(el.scrollLeft) < 4;
-    // Right to left: moving forward means scrolling towards the left (negative).
-    if (d > 0 && atEnd) el.scrollTo({ left: 0, behavior: 'smooth' });
-    else if (d < 0 && atStart) el.scrollTo({ left: -el.scrollWidth, behavior: 'smooth' });
-    else el.scrollBy({ left: -d * stepPx, behavior: 'smooth' });
-  };
-  useEffect(() => {
-    if (stripHold || open || editing || menu || cards.length < 2) return undefined;
-    if (!window.matchMedia('(min-width: 768px)').matches || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
-    const t = window.setInterval(() => slideCards(1), 3500);
-    return () => window.clearInterval(t);
-  }, [stripHold, open, editing, menu, cards.length]);
+  const works = shown.filter(isWork);
 
   const openMenu = (ad: Ad, el: HTMLElement) => {
     const r = el.getBoundingClientRect();
@@ -108,7 +92,7 @@ export function AdsPage({ me }: { me: Me }) {
     commit(exists ? ads.map((a) => (a.id === ad.id ? ad : a)) : [ad, ...ads]);
     setEditing(null);
     setOpen(null);
-    if (!exists) { setKind('all'); setView('all'); setQuery(''); setSlide([0, 1]); }
+    if (!exists) { setView('all'); setQuery(''); setSlide([0, 1]); }
   };
   const remove = (id: string) => {
     commit(ads.filter((a) => a.id !== id));
@@ -116,7 +100,7 @@ export function AdsPage({ me }: { me: Me }) {
     setOpen(null);
   };
 
-  const resetFilters = () => { setKind('all'); setView('all'); setQuery(''); };
+  const resetFilters = () => { setView('all'); setQuery(''); };
 
   return (
     <div dir="rtl" className="ads-root -mx-[14px] -my-3 min-h-[calc(100dvh-56px)] px-4 py-5 md:-mx-[18px] md:px-7 md:py-7">
@@ -130,12 +114,6 @@ export function AdsPage({ me }: { me: Me }) {
           </label>
 
           <div className="ads-bar">
-            <div className="ads-tabs" role="tablist" aria-label="نوع الإعلان">
-              <button type="button" role="tab" aria-selected={kind === 'all'} className={kind === 'all' ? 'on' : ''} onClick={() => setKind('all')}>الكل</button>
-              {KINDS.map((k) => (
-                <button key={k.id} type="button" role="tab" aria-selected={kind === k.id} className={kind === k.id ? 'on' : ''} onClick={() => setKind(k.id)}>{k.label}</button>
-              ))}
-            </div>
             <div className="ads-tools">
               <button type="button" className={`ads-tool${view === 'favs' ? ' on' : ''}`} onClick={() => setView(view === 'favs' ? 'all' : 'favs')}
                 aria-label="المفضلة" aria-pressed={view === 'favs'} title="المفضلة"><Heart size={19} /></button>
@@ -156,17 +134,25 @@ export function AdsPage({ me }: { me: Me }) {
           <div className="ads-main">
             {hero ? (
               <section className="ads-hero" aria-roledescription="شرائح" aria-label="الإعلانات المميّزة"
-                onPointerEnter={() => setPaused(true)} onPointerLeave={() => setPaused(false)}>
-                <div key={hero.id} className={`ads-hero-slide ${dir >= 0 ? 'fwd' : 'back'}`} style={{ backgroundImage: `url(${hero.image})` }}>
+                onPointerEnter={() => setPaused(true)} onPointerLeave={() => setPaused(false)}
+                onTouchStart={(e) => { heroTouch.current = e.touches[0].clientX; }}
+                onTouchEnd={(e) => {
+                  if (heroTouch.current == null) return;
+                  const dx = e.changedTouches[0].clientX - heroTouch.current;
+                  heroTouch.current = null;
+                  // Right to left: a swipe to the right brings the next announcement.
+                  if (Math.abs(dx) > 40 && slides.length > 1) step(dx > 0 ? 1 : -1);
+                }}>
+                <div key={hero.id} className={`ads-hero-slide ${dir >= 0 ? 'fwd' : 'back'}`} style={picture(hero.image)}>
                   <div className="ads-hero-flag"><Flame size={14} aria-hidden />{hero.featured ? 'إعلان مميّز' : 'الأحدث'}</div>
                   <h2 className="ads-hero-title">{hero.title}</h2>
                   <div className="ads-hero-info">
                     <div><span className="ads-tag">{kindLabel(hero.kind)}</span>{hero.tag && <span className="ads-tag">{hero.tag}</span>}</div>
                     {hero.body && <p>{hero.body}</p>}
-                    {(hero.place || hero.date) && <p className="ads-hero-meta">{[hero.place, hero.date].filter(Boolean).join(' · ')}</p>}
+                    {(hero.place || hero.date) && <p className="ads-hero-meta">{[hero.place, dateText(hero.date)].filter(Boolean).join(' · ')}</p>}
                     <div className="ads-hero-acts">
                       <button type="button" className="ads-btn white" onClick={() => setOpen(hero)}><ArrowLeft size={17} aria-hidden />التفاصيل</button>
-                      <button type="button" className="ads-btn line" onClick={() => share(hero)}><Share2 size={16} aria-hidden />مشاركة</button>
+                      <button type="button" className="ads-btn line ads-share" onClick={() => share(hero)} aria-label="مشاركة"><Share2 size={17} aria-hidden /><span>مشاركة</span></button>
                       <button type="button" className="ads-btn line round" onClick={(e) => openMenu(hero, e.currentTarget)} aria-label="خيارات الإعلان"><MoreHorizontal size={18} /></button>
                     </div>
                   </div>
@@ -195,40 +181,8 @@ export function AdsPage({ me }: { me: Me }) {
 
           </div>
 
-          {/* Across the whole board. */}
-          {cards.length > 0 && (
-            <section className="ads-cards-sec" aria-label="قد يهمّك"
-              onPointerEnter={() => setStripHold(true)} onPointerLeave={() => setStripHold(false)}
-              onFocus={() => setStripHold(true)} onBlur={() => setStripHold(false)}>
-              <div className="ads-sec-h">
-                <h3>قد يهمّك</h3>
-                {(kind !== 'all' || view !== 'all' || query) && <button type="button" onClick={resetFilters}>عرض الكل</button>}
-                {cards.length > 1 && (
-                  <div className="ads-strip-nav">
-                    <button type="button" onClick={() => slideCards(-1)} aria-label="الكروت السابقة"><ChevronRight size={17} /></button>
-                    <button type="button" onClick={() => slideCards(1)} aria-label="الكروت التالية"><ChevronLeft size={17} /></button>
-                  </div>
-                )}
-              </div>
-              <div className="ads-cards" ref={strip}>
-                {cards.map((a) => (
-                  <article key={a.id} className="ads-card ads-pic ads-shade" style={{ backgroundImage: `url(${a.image})` }}>
-                    <button type="button" className="ads-card-hit" onClick={() => setOpen(a)} aria-label={`تفاصيل ${a.title}`} />
-                    <button type="button" className="ads-card-more" onClick={(e) => openMenu(a, e.currentTarget)} aria-label="خيارات الإعلان"><MoreHorizontal size={14} /></button>
-                    {favs.has(a.id) && <Heart className="ads-card-fav" size={14} fill="currentColor" aria-label="في المفضلة" />}
-                    <div className="ads-card-txt">
-                      <span className="ads-tag">{a.tag || kindLabel(a.kind)}</span>
-                      <h4>{a.title}</h4>
-                      {a.body && <p>{a.body}</p>}
-                    </div>
-                    <span className="ads-play" aria-hidden><Play size={14} fill="currentColor" /></span>
-                  </article>
-                ))}
-              </div>
-            </section>
-          )}
-
-          <WorksCarousel works={works} onOpen={setOpen} paused={Boolean(open || editing || menu)} />
+          <ImpactNumbers isAdmin={isAdmin} />
+          <WorksCarousel works={works} onOpen={setOpen} paused={Boolean(open || editing || menu || sharing)} />
           <WorksTable works={works} onOpen={setOpen} />
         </div>
       </div>
@@ -242,9 +196,10 @@ export function AdsPage({ me }: { me: Me }) {
           onDelete={() => { if (window.confirm(`حذف إعلان «${menu.ad.title}»؟`)) remove(menu.ad.id); }} />
       )}
       {open && (
-        <AdDetails ad={open} foundation={me.foundation_name} isAdmin={isAdmin} onClose={() => setOpen(null)}
+        <AdDetails ad={open} foundation={me.foundation_name} isAdmin={isAdmin} fav={favs.has(open.id)} onFav={() => toggleFav(open.id)} onClose={() => setOpen(null)}
           onShare={() => share(open)} onEdit={() => { setEditing(open); setOpen(null); }} />
       )}
+      {sharing && <Suspense fallback={null}><AdShareSheet ad={sharing} foundation={me.foundation_name} onClose={() => setSharing(null)} /></Suspense>}
       {editing && (
         <AdEditor ad={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSave={save} onDelete={remove} />
       )}
@@ -275,7 +230,7 @@ function AdMenu({ at, isAdmin, fav, onClose, onEdit, onFeature, onFav, onShare, 
   const act = (fn: () => void) => () => { onClose(); fn(); };
   return createPortal(
     <div ref={ref} className="ads-menu" dir="rtl" role="menu" style={{ top: at.top, left: at.left }}>
-      <button type="button" role="menuitem" onClick={act(onShare)}><Share2 size={15} aria-hidden />مشاركة على واتساب</button>
+      <button type="button" role="menuitem" onClick={act(onShare)}><Share2 size={15} aria-hidden />مشاركة</button>
       <button type="button" role="menuitem" onClick={act(onFav)}><Heart size={15} aria-hidden />{fav ? 'إزالة من المفضلة' : 'إضافة للمفضلة'}</button>
       {isAdmin && (
         <>

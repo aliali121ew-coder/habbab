@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ArrowDown, ArrowLeft, ArrowUp, MapPin } from 'lucide-react';
-import { kindLabel, type Ad } from './adsStore';
+import { dateText, kindLabel, picture, type Ad } from './adsStore';
 
 type SortKey = 'title' | 'kind' | 'place' | 'people' | 'cost' | 'status' | 'date';
 
@@ -48,7 +48,7 @@ export function WorksTable({ works, onOpen }: { works: Ad[]; onOpen: (ad: Ad) =>
 
   return (
     <section className="ads-table-sec" aria-label="سجل أعمال المؤسسة">
-      <div className="ads-table-head">
+      <div className="ads-band ads-table-head">
         <h3>سجل أعمال المؤسسة</h3>
         <div className="ads-table-chips">
           <span><b>{works.length}</b> عمل</span>
@@ -78,15 +78,15 @@ export function WorksTable({ works, onOpen }: { works: Ad[]; onOpen: (ad: Ad) =>
             {rows.map((w) => (
               <tr key={w.id} onClick={() => onOpen(w)}>
                 <td className="t-work">
-                  <span className="t-pic" style={{ backgroundImage: `url(${w.image})` }} aria-hidden />
-                  <span className="t-name"><b>{w.title}</b><small className="t-sub">{w.body}</small></span>
+                  <span className="t-pic" style={picture(w.image)} aria-hidden />
+                  <span className="t-name"><b>{w.title}</b><small className="t-sub">{w.body}</small><small className="t-sub-m">{[w.place, w.people?.replaceAll(' ', '\u00a0')].filter(Boolean).join(' · ')}</small></span>
                 </td>
                 <td data-l="النوع"><span className="t-kind">{w.tag || kindLabel(w.kind)}</span></td>
                 <td data-l="المكان" className="t-place">{w.place ? <><MapPin size={13} aria-hidden />{w.place}</> : '—'}</td>
-                <td data-l="التاريخ" className="t-muted">{w.date || '—'}</td>
+                <td data-l="التاريخ" className="t-muted">{dateText(w.date) || '—'}</td>
                 <td data-l="المستفيدون" className="t-num">{w.people || '—'}</td>
                 <td data-l="الكلفة" className="t-num t-cost">{w.cost || '—'}</td>
-                <td data-l="الحالة">
+                <td data-l="الحالة" className="t-state">
                   <span className={`t-status ${w.stage ? 'run' : 'done'}`} title={w.stage || undefined}>
                     <i aria-hidden />{w.stage || 'مكتمل'}
                   </span>

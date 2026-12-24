@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Download, Link2, X } from 'lucide-react';
 import { useBranding } from '../../branding';
 import '../../styles/pages/contests.css';
@@ -21,17 +21,17 @@ const W = 1080, MAX_H = 1800;
 // Keeps numbers like 15-12-2026 left-to-right inside Arabic text.
 export const ltr = (t: string) => `⁦${t}⁩`;
 
-const loadImage = (src: string) => new Promise<HTMLImageElement>((ok, fail) => {
+export const loadImage = (src: string) => new Promise<HTMLImageElement>((ok, fail) => {
   const img = new Image();
   img.onload = () => ok(img); img.onerror = fail; img.src = src;
 });
 
-function round(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number | number[]) {
+export function round(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number | number[]) {
   ctx.beginPath(); ctx.roundRect(x, y, w, h, r);
 }
 
 // Wraps right-to-left text onto lines no wider than max; returns the lines.
-function wrap(ctx: CanvasRenderingContext2D, text: string, max: number, limit: number) {
+export function wrap(ctx: CanvasRenderingContext2D, text: string, max: number, limit: number) {
   const out: string[] = [];
   let line = '';
   for (const word of text.split(/\s+/)) {
@@ -178,9 +178,16 @@ const Facebook = () => (
 
 // «نشر»: a small sheet with the card as a picture and the ways to send it.
 export function ShareSheet({ card, onClose }: { card: ShareCard; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const link = contestLink(card.id);
   const { address } = useBranding();
+  const draw = useCallback(() => drawCard(card, address), [card, address]);
+  return <PictureSheet draw={draw} heading="نشر المسابقة" title={card.title} name={`مسابقة-${card.id}`} text={card.text} link={contestLink(card.id)} onClose={onClose} />;
+}
+
+/** The sheet itself: any picture and the ways to send it (contests and announcements use it). */
+export function PictureSheet({ draw, heading, title, name, text, link, onClose }: {
+  draw: () => Promise<Blob>; heading: string; title: string; name: string; text: string; link: string; onClose: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
   const [blob, setBlob] = useState<Blob | null>(null);
   const [url, setUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -188,16 +195,17 @@ export function ShareSheet({ card, onClose }: { card: ShareCard; onClose: () => 
   useEffect(() => { ref.current?.showModal(); }, []);
   useEffect(() => {
     let u: string | null = null;
-    drawCard(card, address).then((b) => { setBlob(b); u = URL.createObjectURL(b); setUrl(u); }).catch((e: Error) => setErr(e.message));
-    return () => { if (u) URL.revokeObjectURL(u); };
-  }, [card, address]);
+    let live = true;
+    draw().then((b) => { if (!live) return; setBlob(b); u = URL.createObjectURL(b); setUrl(u); }).catch((e: Error) => { if (live) setErr(e.message); });
+    return () => { live = false; if (u) URL.revokeObjectURL(u); };
+  }, [draw]);
 
-  const message = `${card.text}\n${link}`;
-  const file = blob ? new File([blob], `مسابقة-${card.id}.png`, { type: 'image/png' }) : null;
+  const message = `${text}\n${link}`;
+  const file = blob ? new File([blob], `${name}.png`, { type: 'image/png' }) : null;
   const save = () => {
     if (!url) return;
     const a = document.createElement('a');
-    a.href = url; a.download = `مسابقة-${card.id}.png`; a.click();
+    a.href = url; a.download = `${name}.png`; a.click();
   };
   // Phones send the picture itself through the share sheet: the person picks WhatsApp, then the
   // contact, and the card goes as a picture with the text and link. Computers cannot attach a picture
@@ -205,7 +213,7 @@ export function ShareSheet({ card, onClose }: { card: ShareCard; onClose: () => 
   // and link ready — the person picks the contact and pastes the picture (Ctrl+V).
   const send = async (app: 'wa' | 'fb') => {
     if (file && navigator.canShare?.({ files: [file] })) {
-      try { await navigator.share({ files: [file], text: message, title: card.title }); onClose(); return; }
+      try { await navigator.share({ files: [file], text: message, title }); onClose(); return; }
       catch (e) { if ((e as Error).name === 'AbortError') return; }
     }
     if (blob && 'ClipboardItem' in window) {
@@ -224,7 +232,7 @@ export function ShareSheet({ card, onClose }: { card: ShareCard; onClose: () => 
         if (!left) window.open(`https://web.whatsapp.com/send?text=${encodeURIComponent(message)}`, '_blank', 'noopener');
       }, 1500);
     } else {
-      window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(link)}&quote=${encodeURIComponent(card.text)}`, '_blank', 'noopener');
+      window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(link)}&quote=${encodeURIComponent(text)}`, '_blank', 'noopener');
     }
   };
   const copy = async () => {
@@ -232,13 +240,13 @@ export function ShareSheet({ card, onClose }: { card: ShareCard; onClose: () => 
   };
 
   return (
-    <dialog ref={ref} className="cn-sharesheet" onClose={onClose} onClick={(e) => { if (e.target === ref.current) onClose(); }} aria-label={`نشر ${card.title}`}>
+    <dialog ref={ref} className="cn-sharesheet" onClose={onClose} onClick={(e) => { if (e.target === ref.current) onClose(); }} aria-label={`${heading}: ${title}`}>
       <header>
-        <h3>نشر المسابقة</h3>
+        <h3>{heading}</h3>
         <button type="button" className="x" onClick={onClose} aria-label="إغلاق"><X size={18} aria-hidden /></button>
       </header>
       <div className="pic">
-        {url ? <img src={url} alt={`صورة مسابقة ${card.title}`} /> : <span className={err ? 'err' : 'wait'}>{err || 'جارٍ تجهيز الصورة…'}</span>}
+        {url ? <img src={url} alt={title} /> : <span className={err ? 'err' : 'wait'}>{err || 'جارٍ تجهيز الصورة…'}</span>}
       </div>
       <div className="apps">
         <button type="button" className="wa" onClick={() => send('wa')} disabled={!blob}><span><WhatsApp /></span>واتساب</button>

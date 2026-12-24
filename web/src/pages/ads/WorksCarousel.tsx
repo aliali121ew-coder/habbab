@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { ArrowLeft, ChevronLeft, ChevronRight, MapPin } from 'lucide-react';
-import { kindLabel, type Ad } from './adsStore';
+import { dateText, kindLabel, picture, type Ad } from './adsStore';
 
 const AUTO_MS = 4500;
 const STEP_PX = 115; // about how far apart the stacked cards sit
+const PHONE_GAP = 14; // on phones the cards stand apart instead of overlapping
+const PHONE_SHRINK = 0.12;
 const SHRINK = 0.07; // each card further back is this much smaller
 const mod = (a: number, m: number) => ((a % m) + m) % m;
 
@@ -30,9 +32,13 @@ export function WorksCarousel({ works, onOpen, paused }: { works: Ad[]; onOpen: 
     ro.observe(el);
     return () => ro.disconnect();
   }, [n]);
-  const cardW = width < 500 ? 236 : 260;
-  const side = n > 1 && width ? Math.max(1, Math.min(6, Math.round((width / 2 - cardW / 2) / STEP_PX))) : 0;
-  const step = side ? (width / 2 - (cardW * (1 - SHRINK * side)) / 2 - 2) / side : 0;
+  const phone = window.matchMedia('(max-width: 767px)').matches;
+  const cardW = phone ? 236 : 260;
+  const shrink = phone ? PHONE_SHRINK : SHRINK;
+  const apart = cardW * (1 - shrink / 2) + PHONE_GAP;
+  // One more than fits on a phone, so the next card slides in from outside the screen.
+  const side = n < 2 || !width ? 0 : phone ? Math.ceil(width / 2 / apart) + 1 : Math.max(1, Math.min(6, Math.round((width / 2 - cardW / 2) / STEP_PX)));
+  const step = !side ? 0 : phone ? apart : (width / 2 - (cardW * (1 - SHRINK * side)) / 2 - 2) / side;
 
   useEffect(() => {
     if (paused || n < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
@@ -72,7 +78,7 @@ export function WorksCarousel({ works, onOpen, paused }: { works: Ad[]; onOpen: 
 
   return (
     <section className="ads-works-sec" aria-label="أعمال المؤسسة" aria-roledescription="شرائح">
-      <div className="ads-sec-h">
+      <div className="ads-band">
         <h3>أعمال المؤسسة</h3>
         {n > 1 && (
           <div className="ads-strip-nav">
@@ -81,7 +87,7 @@ export function WorksCarousel({ works, onOpen, paused }: { works: Ad[]; onOpen: 
           </div>
         )}
       </div>
-      <div className="ads-works" ref={stage} style={{ '--step': `${step}px`, '--shrink': SHRINK } as CSSProperties}
+      <div className="ads-works" ref={stage} style={{ '--step': `${step}px`, '--shrink': shrink } as CSSProperties}
         onTouchStart={(e) => { touchX.current = e.touches[0].clientX; }}
         onTouchEnd={(e) => {
           if (touchX.current == null) return;
@@ -113,7 +119,7 @@ export function WorksCarousel({ works, onOpen, paused }: { works: Ad[]; onOpen: 
                 }, 120);
               }}
               onPointerLeave={() => { window.clearTimeout(hoverTimer.current); hoverTimer.current = undefined; }}>
-              <div className="ads-work-pic" style={{ backgroundImage: `url(${w.image})` }} />
+              <div className="ads-work-pic" style={picture(w.image)}><span className="ads-tag">{w.tag || kindLabel(w.kind)}</span></div>
               <div className="ads-work-body">
                 <h4>{w.title}</h4>
                 {w.place && <p className="ads-work-place"><MapPin size={13} aria-hidden />{w.place}</p>}
@@ -125,13 +131,12 @@ export function WorksCarousel({ works, onOpen, paused }: { works: Ad[]; onOpen: 
                 )}
                 <dl className="ads-work-nums">
                   <div><dt>المستفيدون</dt><dd>{w.people || '—'}</dd></div>
-                  <div><dt>النوع</dt><dd>{w.tag || kindLabel(w.kind)}</dd></div>
                   <div><dt>الحالة</dt><dd>{w.stage || 'مكتمل'}</dd></div>
                 </dl>
                 <div className="ads-work-foot">
                   <div>
                     <small>{w.cost ? 'الكلفة الإجمالية' : 'التاريخ'}</small>
-                    <strong>{w.cost || w.date || '—'}</strong>
+                    <strong>{w.cost || dateText(w.date) || '—'}</strong>
                   </div>
                   <button type="button" className="ads-work-go" tabIndex={front ? 0 : -1}
                     onClick={(e) => { e.stopPropagation(); onOpen(w); }} aria-label={`تفاصيل ${w.title}`}>

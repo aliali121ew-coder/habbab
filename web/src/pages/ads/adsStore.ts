@@ -41,20 +41,30 @@ export const PRESET_IMAGES = [
   { label: 'كسوة الأيتام', src: slideFamily },
 ];
 
+/** The picture as a background. The built-in drawings keep their figure on the left, so a narrow
+ *  frame shows that side instead of cutting the figure in half. */
+export const picture = (src: string) => ({
+  backgroundImage: `url(${src})`,
+  ...(/\.svg|image\/svg/.test(src.slice(0, 200)) ? { backgroundPosition: '14% center' } : {}),
+});
+
+/** A date typed as digits (2026-12-18) keeps its order inside Arabic text. */
+export const dateText = (date: string) => (/^\d[\d\-/.]*$/.test(date.trim()) ? `\u2066${date.trim()}\u2069` : date);
+
 const DAY = 86_400_000;
 
 function defaults(): Ad[] {
   const now = Date.now();
   const ad = (i: number, a: Omit<Ad, 'id' | 'createdAt'>): Ad => ({ ...a, id: `ad-sample-${i}`, createdAt: now - i * DAY });
   return [
-    ad(0, { kind: 'distribution', tag: 'قيد التنفيذ', title: 'سلة الخير', body: 'توزيع 120 سلة غذائية متكاملة على العوائل المتعففة، بمشاركة مندوبي المناطق وتوثيق كل تسليم في سجل العائلة.', place: 'الشعلة والكرخ', date: 'الجمعة 18 كانون الأول', image: slideFood, featured: true, stage: 'المرحلة 2 من 3' , people: '120 عائلة', cost: '6,000,000 د.ع' }),
-    ad(1, { kind: 'distribution', tag: 'حملة موسمية', title: 'كسوة الشتاء للأيتام', body: 'توزيع الحصص الشتوية والبطانيات والقرطاسية على 85 عائلة أيتام بإشراف لجان التوزيع الميدانية.', place: 'الرصافة والمدينة', date: 'كانون الأول 2026', image: slideFamily, featured: true, stage: 'المرحلة 1 من 2' , people: '85 عائلة', cost: '4,250,000 د.ع' }),
-    ad(2, { kind: 'charity', tag: 'صحي', title: 'علاج مريض', body: 'تكفّلت المؤسسة بعملية قلب لطفل من الديوانية مع متابعة الأدوية بعد العملية.', place: 'الديوانية', date: 'تشرين الثاني 2026', image: slideMedical, featured: false, stage: '' , people: 'طفل واحد', cost: '9,500,000 د.ع' }),
-    ad(3, { kind: 'charity', tag: 'ترميم', title: 'بيت أم علي', body: 'إعادة تسقيف بيت أرملة تعيل ثلاثة أيتام قبل دخول الشتاء.', place: 'الكاظمية', date: 'تشرين الثاني 2026', image: slideFamily, featured: false, stage: '' , people: '5 أفراد', cost: '3,200,000 د.ع' }),
+    ad(0, { kind: 'distribution', tag: 'قيد التنفيذ', title: 'سلة الخير', body: 'توزيع 120 سلة غذائية متكاملة على العوائل المتعففة، بمشاركة مندوبي المناطق وتوثيق كل تسليم في سجل العائلة.', place: 'الشعلة والكرخ', date: '2026-12-18', image: slideFood, featured: true, stage: 'المرحلة 2 من 3' , people: '120 عائلة', cost: '6,000,000 د.ع' }),
+    ad(1, { kind: 'distribution', tag: 'حملة موسمية', title: 'كسوة الشتاء للأيتام', body: 'توزيع الحصص الشتوية والبطانيات والقرطاسية على 85 عائلة أيتام بإشراف لجان التوزيع الميدانية.', place: 'الرصافة والمدينة', date: '2026-12', image: slideFamily, featured: true, stage: 'المرحلة 1 من 2' , people: '85 عائلة', cost: '4,250,000 د.ع' }),
+    ad(2, { kind: 'charity', tag: 'صحي', title: 'علاج مريض', body: 'تكفّلت المؤسسة بعملية قلب لطفل من الديوانية مع متابعة الأدوية بعد العملية.', place: 'الديوانية', date: '2026-11', image: slideMedical, featured: false, stage: '' , people: 'طفل واحد', cost: '9,500,000 د.ع' }),
+    ad(3, { kind: 'charity', tag: 'ترميم', title: 'بيت أم علي', body: 'إعادة تسقيف بيت أرملة تعيل ثلاثة أيتام قبل دخول الشتاء.', place: 'الكاظمية', date: '2026-11', image: slideFamily, featured: false, stage: '' , people: '5 أفراد', cost: '3,200,000 د.ع' }),
     ad(4, { kind: 'campaign', tag: 'تبرع', title: 'سلة رمضان', body: 'حملة لتجهيز 400 سلة رمضانية للعوائل المسجلة في المؤسسة. ساهم بما تستطيع.', place: 'جميع المناطق', date: 'قبل رمضان', image: slideFood, featured: true, stage: '' }),
     ad(5, { kind: 'charity', tag: 'تعليم', title: 'حقيبة مدرسية', body: '300 حقيبة كاملة لطلاب العوائل المسجلة مع القرطاسية.', place: 'بغداد', date: 'بداية الفصل الثاني', image: slideFamily, featured: false, stage: '' , people: '300 طالب', cost: '4,500,000 د.ع' }),
     ad(6, { kind: 'distribution', tag: 'كفالة شهرية', title: 'رواتب الأيتام', body: 'تسليم المخصصات الشهرية عبر المندوبين المعتمدين مع توثيق الوصولات في النظام.', place: 'كافة المناطق', date: 'كل شهر', image: slideFood, featured: false, stage: 'تبقّى 32 عائلة' , people: '49 عائلة', cost: '7,350,000 د.ع' }),
-    ad(7, { kind: 'news', tag: 'خبر', title: 'اجتماع المندوبين الشهري', body: 'يعقد الاجتماع الشهري لمندوبي المناطق لمراجعة التوزيعات وتحديث بيانات العوائل.', place: 'مقر المؤسسة', date: 'الخميس 24 كانون الأول', image: slideMedical, featured: false, stage: '' }),
+    ad(7, { kind: 'news', tag: 'خبر', title: 'اجتماع المندوبين الشهري', body: 'يعقد الاجتماع الشهري لمندوبي المناطق لمراجعة التوزيعات وتحديث بيانات العوائل.', place: 'مقر المؤسسة', date: '2026-12-24', image: slideMedical, featured: false, stage: '' }),
   ];
 }
 
@@ -141,10 +151,4 @@ export function compressImageFile(file: File): Promise<string> {
     };
     reader.readAsDataURL(file);
   });
-}
-
-/** Opens the user's own WhatsApp with the announcement written out, to send to whoever they choose. */
-export function shareOnWhatsApp(ad: Ad, foundation: string) {
-  const lines = [`*${ad.title}*`, ad.body, [ad.place, ad.date].filter(Boolean).join(' · '), `— ${foundation}`].filter(Boolean);
-  window.open(`https://wa.me/?text=${encodeURIComponent(lines.join('\n'))}`, '_blank', 'noopener');
 }

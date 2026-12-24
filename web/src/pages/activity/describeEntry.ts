@@ -198,6 +198,7 @@ export function describe(entry: Entry, currency: string): Said {
       ].filter((f): f is string => !!f) };
     }
     case 'create_foundation:foundation': return base('create', Plus, 'إنشاء مؤسسة', 'الحسابات', [detail.text]);
+    case 'update_impact:foundation': return base('update', Pencil, 'تغيير أرقام صفحة الإعلانات', 'الإعلانات');
     case 'update_foundation:foundation': return base('update', Pencil, 'تعديل إعدادات المؤسسة', 'الحسابات');
     default:
       if (entry.action === 'denied') return { tone: 'denied', icon: ShieldAlert, title: 'تعديل مرفوض', tag: detail.label ?? 'بيانات عامة', facts: [detail.note ?? 'لا يملك صلاحية'] };
