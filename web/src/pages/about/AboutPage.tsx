@@ -21,9 +21,10 @@ const WORK: { feature: Feature; tone: string; art: string; badge: string; title:
   { feature: 'expenses', tone: 'mint', art: boxUrl, badge: 'أمانة وشفافية', title: 'صناديق الصدقات', text: 'توزيع دوري وإحصاء دقيق' },
 ];
 
-// The manager's own Google Maps embed of the headquarters (foundation 1). The address of the frame is
+// The headquarters of foundation 1 on Google Maps: «حسينية أحباب الحسين (ع)», pinned. The address of the frame is
 // allowed in web/public/_headers (frame-src).
-const HQ_MAP = 'https://www.google.com/maps/embed?pb=!1m16!1m12!1m3!1d1249.0827862197157!2d44.65912001992051!3d32.36788604020512!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!2m1!1z2KjYp9io2YQgLSDZgti22KfYoSDYp9mE2YfYp9i02YXZitipIC0g2K3ZiiDYp9mE2LLZh9ix2KfYoSDYp9mE2LnYsdin2YI!5e1!3m2!1sar!2siq!4v1798116745501!5m2!1sar!2siq';
+const HQ_MAP = 'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d900!2d44.659629!3d32.3684817!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x1558ed2ffed647cd%3A0x78b727211849cab2!2z2K3Ys9mK2YbZitipINij2K3YqNin2Kgg2KfZhNit2LPZitmGICjYuSk!5e1!3m2!1sar!2siq!4v1798116745501!5m2!1sar!2siq';
+const HQ_PLACE = 'https://www.google.com/maps?cid=8698464228384295602';
 
 const digits = (phone: string) => phone.replace(/\D/g, '');
 const goBack = () => { if (window.history.length > 1) window.history.back(); else window.location.hash = '#/'; };
@@ -104,7 +105,7 @@ export function AboutPage({ me }: { me: Me }) {
             <div className={liveMap ? 'ab-place live' : 'ab-place'}>
               <div>
                 <b>المقر الرئيسي: {brand.address}</b>
-                <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${brand.address} العراق`)}`} target="_blank" rel="noopener noreferrer">عرض الموقع على الخريطة <ArrowLeft size={14} aria-hidden /></a>
+                <a href={own ? HQ_PLACE : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${brand.address} العراق`)}`} target="_blank" rel="noopener noreferrer">عرض الموقع على الخريطة <ArrowLeft size={14} aria-hidden /></a>
               </div>
               {liveMap ? (
                 <iframe className="ab-frame" src={HQ_MAP} title="خريطة المقر الرئيسي" loading="lazy" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
