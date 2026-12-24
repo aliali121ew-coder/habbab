@@ -1,0 +1,111 @@
+/* «عن المؤسسة», after the manager's picture: the emblem's own green and gold in every theme. */
+@layer base {
+.ab-root {
+  --g: #0f4a3a; --gold: #c9a04a; --paper: #fdfcf7; --card: #ffffff; --t: #17302a; --t2: #46574f; --edge: #e4e3d8; --hd: #0f4a3a;
+  max-width: 1080px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; color: var(--t);
+  position: relative; isolation: isolate;
+}
+/* The picture's soft ivory page, in place of the theme's background. */
+.ab-root::before { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(165deg, #fdfbf3, #f5f8f2 45%, #e4f1ec); }
+:root[data-theme="dark"] .ab-root::before { background: linear-gradient(165deg, #0e1b17, #0b1613); }
+:root[data-theme="dark"] .ab-root { --paper: #13231e; --card: #182b25; --t: #eef2ea; --t2: #b9c8c0; --edge: #2b443c; --hd: #e6cd8e; }
+.ab-root :is(h1, h2, h3, p, ul) { margin: 0; padding: 0; list-style: none; }
+.ab-root a { text-decoration: none; }
+.ab-root :is(a, button):focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+.ab-top { display: grid; grid-template-columns: 52px minmax(0, 1fr) 52px; align-items: center; }
+.ab-top h1 { text-align: center; font-size: 24px; font-weight: 800; color: var(--hd); }
+.ab-top-logo, .ab-top-logo img { width: 50px; height: 50px; }
+.ab-top-logo img, .ab-emblem img { object-fit: contain; }
+.ab-root :is(.ab-top-logo, .ab-emblem) > span { width: 100%; height: 100%; display: grid; place-items: center; border-radius: 50%; background: #fff; color: #0f4a3a; border: 2px solid var(--gold); font-size: 24px; font-weight: 800; }
+.ab-back { justify-self: end; width: 42px; height: 42px; display: grid; place-items: center; border: 0; border-radius: 50%; cursor: pointer; color: #fff; background: linear-gradient(145deg, #2b7a62, #14574a); box-shadow: 0 6px 14px -6px rgb(15 74 58 / 60%); }
+
+.ab-banner {
+  position: relative; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 20px 18px; border-radius: 18px; color: #fff;
+  background: radial-gradient(90% 120% at 45% 30%, #1d7259, #0f4a3a 75%); border: 1px solid #b9954a; box-shadow: 0 14px 26px -18px rgb(15 74 58 / 80%);
+}
+.ab-lace { position: absolute; width: 92px; height: 92px; color: #d9bd77; opacity: .38; }
+.ab-lace.start { top: 0; right: 0; transform: scaleX(-1); }
+.ab-lace.end { bottom: 0; left: 0; transform: scaleY(-1); }
+.ab-banner-t { position: relative; display: grid; gap: 7px; justify-items: center; text-align: center; }
+.ab-banner h2 { font-family: "Amiri", "Noto Naskh Arabic", serif !important; font-size: clamp(21px, 6.6vw, 46px); line-height: 1.4; font-weight: 700; color: #f1dba0; }
+.ab-banner-t p { font-size: 13px; line-height: 1.7; }
+.ab-app { display: flex; align-items: center; gap: 8px; width: 100%; }
+.ab-app::before, .ab-app::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, #d9b765); }
+.ab-app::after { transform: scaleX(-1); }
+.ab-app span { padding: 3px 14px; border-radius: 99px; font-weight: 800; white-space: nowrap; color: #2c2208; background: linear-gradient(180deg, #ecd596, #c9a04a); }
+.ab-emblem { position: relative; width: 104px; height: 104px; }
+.ab-emblem img { width: 100%; height: 100%; }
+
+.ab-vision { padding: 14px 16px 16px; text-align: center; border-radius: 18px; border: 1.5px solid var(--gold); background: var(--paper); }
+.ab-vision h2 { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 18px; font-weight: 800; color: var(--hd); }
+.ab-vision p { margin-top: 8px; font-size: 14px; line-height: 2; text-wrap: pretty; }
+.ab-flourish { width: 74px; height: 17px; color: var(--gold); }
+.ab-flourish:first-child { transform: scaleX(1); } .ab-flourish:last-child { transform: scaleX(-1); }
+
+.ab-h { display: flex; align-items: center; gap: 14px; }
+.ab-h h2 { font-size: 21px; font-weight: 800; color: var(--hd); }
+.ab-h i { position: relative; flex: 1; height: 2px; background: linear-gradient(270deg, var(--gold), transparent); }
+.ab-h i::before { content: ""; position: absolute; right: -4px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--gold); }
+.ab-sub { display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 1.9; color: var(--t2); }
+.ab-dot { width: 9px; height: 9px; border-radius: 50%; background: #27a35f; box-shadow: 0 0 0 3px rgb(39 163 95 / 20%); }
+
+.ab-work { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ab-root .ab-work { margin-top: 10px; }
+.ab-work li { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 10px 11px 11px; border-radius: 16px; color: #fff; border: 1px solid rgb(255 255 255 / 35%); box-shadow: 0 12px 22px -16px rgb(0 0 0 / 60%), inset 0 0 22px rgb(255 255 255 / 12%); }
+.ab-work .green { background: linear-gradient(150deg, #1b7259, #0e4738); }
+.ab-work .gold { background: linear-gradient(150deg, #b98b35, #8c6518); }
+.ab-work .blue { background: linear-gradient(150deg, #2f7898, #1d506e); }
+.ab-work .mint { background: linear-gradient(150deg, #3b9377, #23705a); }
+.ab-work div { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; }
+.ab-work img { flex: none; height: 50px; width: 56px; object-fit: contain; }
+.ab-badge { padding: 2px 9px; border-radius: 99px; font-size: 11px; line-height: 1.8; font-weight: 700; white-space: nowrap; color: #2c2208; background: linear-gradient(180deg, #ecd596, #d0a850); }
+.ab-work h3 { min-width: 0; font-size: 13.5px; line-height: 1.6; font-weight: 800; }
+.ab-work p { font-size: 11.5px; line-height: 1.7; }
+
+.ab-contact { margin-top: 10px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 12px; border-radius: 18px; border: 1px solid var(--edge); background: var(--paper); }
+.ab-contact > * { border-radius: 12px; border: 1px solid var(--edge); background: var(--card); }
+.ab-place { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) 32%; overflow: hidden; min-height: 88px; }
+.ab-place > div { display: grid; align-content: center; justify-items: start; gap: 6px; padding: 10px 12px; }
+.ab-place b { font-size: 13px; line-height: 1.7; font-weight: 800; }
+.ab-place a { display: inline-flex; align-items: center; gap: 5px; min-height: 34px; padding: 0 11px; border-radius: 9px; font-size: 11.5px; font-weight: 800; white-space: nowrap; color: #2c2208; background: linear-gradient(180deg, #ecd596, #d0a850); }
+.ab-place.live { grid-template-columns: minmax(0, 1fr); }
+.ab-frame { display: block; width: 100%; height: clamp(210px, 34vw, 340px); border: 0; background: #eef0ea; }
+.ab-map { position: relative; display: grid; place-items: center; background: #eef0ea; color: #0f4a3a; }
+.ab-map svg:first-child { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ab-map .g { fill: #cfe5c8; } .ab-map .r { fill: none; stroke: #fff; stroke-width: 4; } .ab-map .y { fill: none; stroke: #f0d48a; stroke-width: 5; }
+.ab-map > svg:last-child { position: relative; fill: #0f4a3a; stroke: #fff; stroke-width: 1.6; }
+.ab-phone { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 7px; min-height: 48px; padding: 7px 11px; color: var(--t); }
+.ab-phone svg { color: #1f8062; fill: currentColor; stroke: none; }
+.ab-phone small { font-size: 11.5px; color: var(--t2); }
+.ab-phone bdi { margin-inline-start: auto; font-size: 14.5px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ab-contact .ab-social { grid-column: 1 / -1; display: grid; justify-items: center; gap: 6px; padding: 10px; }
+.ab-social div { display: flex; gap: 14px; }
+.ab-social a { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 50%; color: #fff; background: #2f7898; box-shadow: 0 6px 12px -7px rgb(0 0 0 / 60%); }
+.ab-social a[data-net="فيسبوك"] { background: #1877f2; } .ab-social a[data-net="تيليغرام"] { background: #2399d5; } .ab-social a[data-net="واتساب"] { background: #22b455; }
+.ab-social svg { width: 25px; height: 25px; }
+.ab-social small { font-size: 12px; color: var(--t2); }
+.ab-contact .ab-empty { grid-column: 1 / -1; padding: 12px; font-size: 13px; line-height: 1.9; }
+.ab-empty a { font-weight: 800; color: var(--hd); }
+
+.ab-legal { display: flex; justify-content: center; flex-wrap: wrap; gap: 0 20px; border-radius: 12px; border: 1px solid var(--gold); background: color-mix(in srgb, var(--gold) 12%, var(--paper)); }
+.ab-legal a { display: inline-flex; align-items: center; gap: 6px; min-height: 42px; font-size: 12.5px; color: var(--t); }
+
+@media (max-width: 767px) {
+  /* The page has its own bar, as in the picture, in place of the app's. */
+  .shell:has(.ab-root) .topbar { display: none !important; }
+  .ab-root { padding-top: env(safe-area-inset-top); gap: 16px; }
+  .ab-banner { padding: 18px 12px; gap: 6px; } .ab-emblem { width: 96px; height: 96px; }
+  .ab-top { margin: -12px -14px 0; padding: 10px 14px; border-bottom: 1px solid var(--edge); background: var(--paper); }
+}
+@media (min-width: 768px) {
+  .ab-back { display: none; }
+  .ab-banner { padding: 28px 40px; } .ab-emblem { width: 170px; height: 170px; } .ab-lace { width: 140px; height: 140px; }
+  .ab-banner-t p { font-size: 15px; }
+  .ab-contact .ab-social:nth-child(n) { grid-column: 1 / -1; }
+}
+@media (min-width: 1024px) {
+  .ab-work { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ab-work h3 { font-size: 15px; } .ab-work p { font-size: 12.5px; } .ab-work img { height: 62px; width: 70px; }
+}
+}

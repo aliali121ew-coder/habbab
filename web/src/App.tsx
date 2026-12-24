@@ -26,6 +26,7 @@ const ROLE_FEATURE: Record<Role, Feature | undefined> = {
 // moving around stays instant and the whole app is on the device for offline use.
 const pages = {
   ads: () => import('./pages/ads/AdsPage'),
+  about: () => import('./pages/about/AboutPage'),
   delegates: () => import('./pages/delegates/DelegatesPage'),
   soon: () => import('./pages/ComingSoonPage'),
   reports: () => import('./pages/reports/ReportsPage'),
@@ -51,6 +52,7 @@ const pages = {
   apply: () => import('./pages/requests/ApplyPage'),
 };
 const AdsPage = lazy(() => pages.ads().then((m) => ({ default: m.AdsPage })));
+const AboutPage = lazy(() => pages.about().then((m) => ({ default: m.AboutPage })));
 const ActivityPage = lazy(() => pages.activity().then((m) => ({ default: m.ActivityPage })));
 const WorshipPage = lazy(() => pages.worship().then((m) => ({ default: m.WorshipPage })));
 const RequestsPage = lazy(() => pages.requests().then((m) => ({ default: m.RequestsPage })));
@@ -292,6 +294,8 @@ export function App() {
       <Suspense fallback={<div className="page-loading" aria-busy="true"><span className="boot-star" /></div>}>
       {route === 'system' && me.is_system
         ? <SystemPage me={me} />
+        : route === 'about'
+        ? <AboutPage me={me} />
         : !hasFeature(me, routeFeature(route) ?? ROLE_FEATURE[me.role])
         ? <StateMessage kind="empty" title="هذه الصفحة غير مفعّلة لمؤسستك" hint="يفعّلها مدير النظام من صفحة المؤسسات." />
         : route === 'ads' && me.role === 'admin'

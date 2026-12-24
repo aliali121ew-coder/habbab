@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
-  Archive, Building2, Check, ChevronLeft, ChevronUp, HeartHandshake, KeyRound, MapPinned, HeartPulse, LayoutDashboard, LogOut, Megaphone, Menu, Moon, Palette as PaletteIcon, Receipt, Search, Sun, User, Users, UsersRound, X, type LucideIcon,
+  Archive, Building2, Check, ChevronLeft, ChevronUp, HeartHandshake, Info, KeyRound, MapPinned, HeartPulse, LayoutDashboard, LogOut, Megaphone, Menu, Moon, Palette as PaletteIcon, Receipt, Search, Sun, User, Users, UsersRound, X, type LucideIcon,
 } from 'lucide-react';
 import { api, type Feature, type Me, type Role } from '../api';
 import { hasFeature, SOON_FEATURE } from '../features';
@@ -25,7 +25,7 @@ interface NavItem {
   icon: LucideIcon;
   href: string;
   roles: Role[];
-  group: 'ads' | 'main' | 'records' | 'admin';
+  group: 'ads' | 'main' | 'records' | 'admin' | 'about';
   /** Shown only when the foundation has this feature switched on. */
   feature?: Feature;
 }
@@ -45,6 +45,8 @@ const NAV: NavItem[] = [
   { id: 'patients', label: 'المرضى', icon: HeartPulse, href: '#/patients', roles: ['admin', 'health', 'delegate'], group: 'records', feature: 'patients' },
   // A delegate's requests on the map, with the road route to each.
   { id: 'soon:requests', label: 'خريطة طلباتي', icon: MapPinned, href: '#/soon/requests', roles: ['delegate'], group: 'main', feature: 'requests' },
+  // The foundation itself, for everyone who signs in; the last item of the menu.
+  { id: 'about', label: 'من نحن', icon: Info, href: '#/about', roles: ['admin', 'accountant', 'delegate', 'health'], group: 'about' },
 ];
 
 // Sections still to be programmed sit in the same menu and open a «قيد التطوير» page.
@@ -57,6 +59,7 @@ const GROUPS: { id: NavItem['group']; label: string }[] = [
   { id: 'main', label: 'القائمة الرئيسية' },
   { id: 'records', label: 'السجلات والصرف' },
   { id: 'admin', label: 'الإدارة والتقارير' },
+  { id: 'about', label: 'المؤسسة' },
 ];
 
 const ROLE_LABELS: Record<Role, string> = { admin: 'مدير عام', accountant: 'محاسب', delegate: 'مندوب', health: 'مسؤول صحي' };
@@ -141,6 +144,7 @@ export async function enterFoundation(foundationId: number) {
 
 // Whether a menu item is the page being shown (shared by the side menu and the desktop tabs).
 function navActive(item: NavItem, route: ReturnType<typeof useRoute>, me: Me): boolean {
+  if (route === 'about' || item.id === 'about') return route === item.id;
   const onFamilies = route === 'families' || route === 'family-detail';
   const onExpenses = route === 'expenses' || route === 'expenses-ledger';
   const onBoxes = route === 'boxes' || route === 'box-detail';

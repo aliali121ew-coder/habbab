@@ -5,6 +5,8 @@ export type Route =
   | 'home'
   // الإعلانات: the foundation's work and promotional announcements.
   | 'ads'
+  // من نحن: the foundation itself; open to every role.
+  | 'about'
   | 'delegates'
   | 'expenses'
   | 'expenses-ledger'
@@ -37,6 +39,7 @@ function parse(hash: string): Route {
   // The combined register is gone; old #/all links land on the delegates page.
   if (hash === '#/all' || hash === '#/delegates') return 'delegates';
   if (hash === '#/ads') return 'ads';
+  if (hash === '#/about') return 'about';
   if (hash === '#/expenses') return 'expenses';
   // The yearly ledger (#/expenses/ledger, optionally /2025) and one month of it (/2025-11).
   if (/^#\/expenses\/ledger(?:\/\d{4}(?:-\d{2})?)?$/.test(hash)) return 'expenses-ledger';
