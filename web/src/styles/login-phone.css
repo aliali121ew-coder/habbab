@@ -64,6 +64,8 @@
     -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cg fill='none' stroke='black' stroke-width='1'%3E%3Cpath d='M24 9L28.4 13.4L34.6 13.4L34.6 19.6L39 24L34.6 28.4L34.6 34.6L28.4 34.6L24 39L19.6 34.6L13.4 34.6L13.4 28.4L9 24L13.4 19.6L13.4 13.4L19.6 13.4Z'/%3E%3Ccircle cx='24' cy='24' r='4'/%3E%3Cpath d='M24 0V9M24 39V48M0 24H9M39 24H48'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 62px 62px;
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cg fill='none' stroke='black' stroke-width='1'%3E%3Cpath d='M24 9L28.4 13.4L34.6 13.4L34.6 19.6L39 24L34.6 28.4L34.6 34.6L28.4 34.6L24 39L19.6 34.6L13.4 34.6L13.4 28.4L9 24L13.4 19.6L13.4 13.4L19.6 13.4Z'/%3E%3Ccircle cx='24' cy='24' r='4'/%3E%3Cpath d='M24 0V9M24 39V48M0 24H9M39 24H48'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 62px 62px;
   }
+  /* The welcome always starts below the theme buttons in the corner; on short screens it would slide under them. */
+  .login-phead-text { align-self: flex-start; margin-top: max(12px, calc(62px - clamp(14px, 3.6dvh, 30px))); }
   .login-phead-t { margin: 0; font-size: clamp(1.4rem, 7.6vw, 2rem); white-space: nowrap; font-weight: 800; line-height: 1.35; color: #fff; text-shadow: 0 2px 6px rgb(0 0 0 / 25%); }
   .login-phead-s { margin: 6px 0 0; white-space: nowrap; font-size: clamp(.88rem, 4.2vw, 1.05rem); font-weight: 600; color: #e6c87e; }
   .login-phead-logo { flex: none; width: clamp(84px, 27vw, 112px); height: auto; aspect-ratio: 1; filter: drop-shadow(0 6px 14px rgb(0 0 0 / 40%)) drop-shadow(0 0 18px rgb(240 205 120 / 40%)); }
