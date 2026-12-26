@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../env';
 import { requireRole } from '../lib/auth';
-import { checkQuota, recipientStmt } from '../lib/adQuota';
+import { checkQuota, giveFromAd } from '../lib/adQuota';
 import { all, auditDetail, auditStmt, batch, diff, fid, first, stmt } from '../lib/db';
 import { fail, idParam, readJson, zPastDate } from '../lib/http';
 import { normalizeName } from '../lib/text';
@@ -384,13 +384,11 @@ patients.post('/:id/aids', async (c) => {
   const body = await readJson(c, zAid);
   const patient = await loadPatient(c, id);
   if (body.adId) await checkQuota(c, body.adId, { patient: id });
-  await batch(c, [
-    stmt(c, `INSERT INTO patient_aids (foundation_id, patient_id, given_on, cash, medicine, exams, doctor, delegate, note, created_by)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      fid(c), id, body.date, body.cash, body.medicine, body.exams, body.doctor ?? null, body.delegate ?? null, body.note ?? null, c.get('user').id),
-    ...(body.adId ? [recipientStmt(c, body.adId, { patient: id }, 'aid')] : []),
-    auditStmt(c, 'aid', 'patient', id, auditDetail(patient.name, undefined, aidNote(body))),
-  ]);
+  const into = 'INSERT INTO patient_aids (foundation_id, patient_id, given_on, cash, medicine, exams, doctor, delegate, note, created_by)';
+  const values = [fid(c), id, body.date, body.cash, body.medicine, body.exams, body.doctor ?? null, body.delegate ?? null, body.note ?? null, c.get('user').id];
+  const detail = auditDetail(patient.name, undefined, aidNote(body));
+  if (body.adId) await giveFromAd(c, body.adId, { patient: id }, { into, values }, { action: 'aid', entity: 'patient', id, detail });
+  else await batch(c, [stmt(c, `${into} VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, ...values), auditStmt(c, 'aid', 'patient', id, detail)]);
   return c.json({ ok: true }, 201);
 });
 

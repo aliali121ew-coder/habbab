@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MotionConfig, motion } from 'framer-motion';
 import { ArrowRight, HeartHandshake } from 'lucide-react';
@@ -7,12 +7,13 @@ import { OfficialFamiliesPrintSheet, PaymentModal, VisitModal } from '../compone
 import { useLiveDelegates } from '../components/families/DelegateChip';
 import { AddMemberDialog, type EditableMember, type NewMember } from '../components/family-profile/AddMemberDialog';
 import { FamilyDetailTabs } from '../components/family-profile/FamilyDetailTabs';
+import { DeletePaymentContext } from '../components/family-profile/DeletePayment';
 import { FamilyHero } from '../components/family-profile/FamilyHero';
 import { FamilyKpiRow, type FamilyProfileTab, type MembersQuickFilter } from '../components/family-profile/FamilyKpiRow';
 import { MemberSheet } from '../components/family-profile/MembersTable';
 import { ProfileSkeleton } from '../components/family-profile/ProfileSkeleton';
 import { Toast } from '../components/shared/Toast';
-import { addMember, getFamily, payFamily, removeMember, updateFamily, updateMember, visitFamily } from '../data/families';
+import { addMember, getFamily, payFamily, removeMember, removePayment, updateFamily, updateMember, visitFamily } from '../data/families';
 import { toFamilyDetail, toInitials } from '../mock/family';
 import { familyIdFromHash } from '../route';
 import type { CaseOfficer, FamilyMember } from '../types/family';
@@ -23,6 +24,7 @@ import '../styles/pages/families.css';
 const memberIdOf = (member: FamilyMember) => Number(member.id.split('-').pop());
 
 function FamilyDetailScreen() {
+  const isAdmin = useContext(FamiliesRoleContext) === 'admin';
   const familyId = familyIdFromHash();
   // The family as the server returns it; the page's own shape is derived from it.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -170,6 +172,7 @@ function FamilyDetailScreen() {
                 }}
               />
 
+              <DeletePaymentContext.Provider value={isAdmin ? (recordId) => void save(() => removePayment(familyId, recordId), 'حُذفت الدفعة') : null}>
               <FamilyDetailTabs
                 family={family}
                 activeTab={activeTab}
@@ -181,6 +184,7 @@ function FamilyDetailScreen() {
                 onOpenPayment={() => setPayOpen(true)}
                 onOpenVisit={() => setVisitOpen(true)}
               />
+              </DeletePaymentContext.Provider>
             </motion.div>
           )}
         </div>

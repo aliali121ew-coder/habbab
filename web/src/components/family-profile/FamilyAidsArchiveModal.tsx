@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, HandHeart, X } from 'lucide-react';
 import { formatIQDParts } from '../../mock/family';
 import type { FamilyPaymentRecord, FamilyVisitRecord } from '../../types/family';
+import { DeletePayment } from './DeletePayment';
 
 interface Props {
   familyName: string;
@@ -319,6 +320,7 @@ export function FamilyAidsArchiveModal({ familyName, payments, visits, onClose }
                       {status.label}
                     </span>
                   </div>
+                  <DeletePayment payment={payment} />
                 </article>
               );
             })}

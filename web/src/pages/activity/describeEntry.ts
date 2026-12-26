@@ -144,6 +144,7 @@ export function describe(entry: Entry, currency: string): Said {
     case 'create:family': return base('create', Plus, 'إضافة عائلة', 'البيانات', [detail.note]);
     case 'update:family': return base('update', Pencil, 'تعديل ملف عائلة', 'البيانات');
     case 'pay:family': return base('money', Banknote, 'صرف لعائلة', 'المالية', [String(note.type ?? ''), money]);
+    case 'remove_payment:family': return base('delete', Trash2, 'حذف دفعة عائلة', 'المالية', [String(note.type ?? ''), money]);
     case 'visit:family': return base('create', Eye, 'زيارة ميدانية لعائلة', 'البيانات', [detail.note]);
     case 'add_member:family': return base('create', Plus, 'إضافة فرد إلى عائلة', 'البيانات', [detail.note]);
     case 'update_member:family': return base('update', Pencil, `تعديل بيانات ${detail.note ?? 'فرد'}`, 'البيانات');

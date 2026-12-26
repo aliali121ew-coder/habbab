@@ -2,7 +2,6 @@ import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../env';
 import { requireAdsEditor, requireRole } from '../lib/auth';
-import { checkQuota, recipientStmt } from '../lib/adQuota';
 import { decryptBytes } from '../lib/crypto';
 import { all, auditDetail, auditInsertedStmt, auditStmt, batch, fid, first, stmt } from '../lib/db';
 import { fail, idParam, parseOrFail, readJson } from '../lib/http';

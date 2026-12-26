@@ -183,6 +183,7 @@ export async function createFamily(family, linkTo) {
 }
 
 export const updateFamily = (id, patch) => api(`/families/${id}`, { method: 'PATCH', body: patch });
+export const removePayment = (familyId, paymentId) => api(`/families/${familyId}/payments/${paymentId}`, { method: 'DELETE' });
 export const payFamily = (id, payment) => api(`/families/${id}/payments`, {
   method: 'POST', body: { date: payment.date, amount: payment.amount, type: payment.type, receivedBy: payment.receivedBy, by: payment.by, adId: payment.adId },
 }).then(aidSaved);

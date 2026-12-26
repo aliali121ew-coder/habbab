@@ -20,6 +20,7 @@ import {
 import { formatIQDParts } from '../../mock/family';
 import type { FamilyDetail, FamilyMember, FamilyPaymentRecord, FamilyVisitRecord } from '../../types/family';
 import { FamilyAidsArchiveModal } from './FamilyAidsArchiveModal';
+import { DeletePayment } from './DeletePayment';
 import type { FamilyProfileTab, MembersQuickFilter } from './FamilyKpiRow';
 
 interface Props {
@@ -582,6 +583,7 @@ export function FamilyDetailTabs({
                             {status.label}
                           </span>
                         </div>
+                        <DeletePayment payment={payment} />
                       </article>
                     );
                   })}

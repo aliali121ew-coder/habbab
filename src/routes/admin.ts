@@ -219,7 +219,7 @@ audit.use('*', requireRole('admin'));
 // The activity log's categories, as SQL over action and entity.
 const ACCESS = "('login', 'login_failed', 'system_enter')";
 const FILES = "('attach', 'detach', 'update_photo', 'update_image', 'remove_image')";
-const MONEY = "('pay', 'undo_payment', 'close_month', 'reopen_month', 'aid', 'update_aid', 'remove_aid')";
+const MONEY = "('pay', 'undo_payment', 'close_month', 'reopen_month', 'aid', 'update_aid', 'remove_aid', 'remove_payment')";
 const AUDIT_CATEGORIES: Record<string, string> = {
   login: `a.action IN ${ACCESS}`,
   accounts: `a.action NOT IN ${ACCESS} AND a.action NOT IN ${FILES} AND a.action <> 'denied'

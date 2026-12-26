@@ -39,6 +39,8 @@ export interface FamilyPatientRecord {
 
 export interface FamilyPaymentRecord {
   id: string;
+  /** The server's number; missing for a line that is not a saved payment (arrears). */
+  recordId?: number;
   type: AidCategory;
   typeLabel: string;
   amount: number;

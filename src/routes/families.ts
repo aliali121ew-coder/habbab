@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../env';
 import { requireRole } from '../lib/auth';
-import { checkQuota, recipientStmt } from '../lib/adQuota';
+import { checkQuota, giveFromAd } from '../lib/adQuota';
 import { all, auditDetail, auditStmt, batch, diff, fid, first, stmt } from '../lib/db';
 import { fail, idParam, readJson, zPastDate } from '../lib/http';
 import { currentMonth, normalizeName } from '../lib/text';
@@ -476,14 +476,28 @@ families.post('/:id/payments', async (c) => {
   const body = await readJson(c, zPayment);
   const family = await loadFamily(c, id);
   if (body.adId) await checkQuota(c, body.adId, { family: id });
-  await batch(c, [
-    stmt(c, `INSERT INTO family_payments (foundation_id, family_id, paid_on, month, amount, type, received_by, paid_by, created_by)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      fid(c), id, body.date, body.date.slice(0, 7), body.amount, body.type, body.receivedBy ?? null, body.by ?? null, c.get('user').id),
-    ...(body.adId ? [recipientStmt(c, body.adId, { family: id }, 'payment')] : []),
-    auditStmt(c, 'pay', 'family', id, auditDetail(family.name, undefined, JSON.stringify({ amount: body.amount, type: body.type }))),
-  ]);
+  const into = 'INSERT INTO family_payments (foundation_id, family_id, paid_on, month, amount, type, received_by, paid_by, created_by)';
+  const values = [fid(c), id, body.date, body.date.slice(0, 7), body.amount, body.type, body.receivedBy ?? null, body.by ?? null, c.get('user').id];
+  const detail = auditDetail(family.name, undefined, JSON.stringify({ amount: body.amount, type: body.type }));
+  if (body.adId) await giveFromAd(c, body.adId, { family: id }, { into, values }, { action: 'pay', entity: 'family', id, detail });
+  else await batch(c, [stmt(c, `${into} VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, ...values), auditStmt(c, 'pay', 'family', id, detail)]);
   return c.json({ ok: true }, 201);
+});
+
+// A payment entered by mistake: the manager removes it. It leaves every total, and gives its place
+// back to the announcement it came from.
+families.delete('/:id/payments/:paymentId', requireRole('admin'), async (c) => {
+  const id = idParam(c.req.param('id'));
+  const paymentId = idParam(c.req.param('paymentId'));
+  const family = await loadFamily(c, id);
+  const current = await first<{ amount: number; type: string }>(c,
+    'SELECT amount, type FROM family_payments WHERE id = ? AND family_id = ? AND foundation_id = ? AND deleted_at IS NULL', paymentId, id, fid(c));
+  if (!current) fail(404, 'الدفعة غير موجودة');
+  await batch(c, [
+    stmt(c, 'UPDATE family_payments SET deleted_at = ? WHERE id = ? AND foundation_id = ?', new Date().toISOString(), paymentId, fid(c)),
+    auditStmt(c, 'remove_payment', 'family', id, auditDetail(family.name, undefined, JSON.stringify({ amount: current.amount, type: current.type }))),
+  ]);
+  return c.json({ ok: true });
 });
 
 // Pays each listed family what is still due this month (the manager's «صرف جماعي»).

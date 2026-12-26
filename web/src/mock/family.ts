@@ -52,7 +52,7 @@ const monthsBack = (iso: string, n: number) => {
 };
 
 function buildInternalAid(
-  raw: { entitlements?: Record<string, number>; payments?: { date: string; amount: number; type: string; receivedBy: string; by: string }[] },
+  raw: { entitlements?: Record<string, number>; payments?: { id?: number; date: string; amount: number; type: string; receivedBy: string; by: string }[] },
   registeredAt: string,
 ): AidSource[] {
   const payments = raw.payments ?? [];
@@ -166,10 +166,11 @@ export function toFamilyDetail(raw: any): FamilyDetail {
     diagnosis: p.diagnosis,
   }));
 
-  const payments: FamilyPaymentRecord[] = (raw.payments ?? []).map((p: { date: string; amount: number; type: string; receivedBy: string; by: string }, idx: number) => {
+  const payments: FamilyPaymentRecord[] = (raw.payments ?? []).map((p: { id?: number; date: string; amount: number; type: string; receivedBy: string; by: string }, idx: number) => {
     const mapped = TYPE_MAP[p.type] ?? { type: 'aid', label: p.type };
     return {
       id: `pay-${raw.id}-${idx}`,
+      recordId: p.id,
       type: mapped.type,
       typeLabel: mapped.label,
       amount: p.amount,
