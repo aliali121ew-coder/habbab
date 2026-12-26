@@ -1,5 +1,5 @@
 import { pageScale } from '../../pageScale';
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowLeft, Bell, ChevronLeft, ChevronRight, Flame, Heart, Megaphone, MoreHorizontal,
@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import type { Me } from '../../api';
 import { PhonePageTitle } from '../../components/PhonePageTitle';
-import { dateText, kindLabel, loadAds, loadFavs, picture, saveAds, saveFavs, type Ad } from './adsStore';
+import { browserAds, dateText, deleteAd, fetchAds, keepBrowserAds, kindLabel, loadFavs, picture, publishAd, saveFavs, setFeatured, type Ad } from './adsStore';
 import { AdDetails, AdEditor } from './AdDialogs';
 import { ImpactNumbers } from './ImpactNumbers';
 import { WorksCarousel } from './WorksCarousel';
@@ -26,10 +26,14 @@ const isWork = (a: Ad) => a.kind === 'distribution' || a.kind === 'charity';
 type View = 'all' | 'favs' | 'new';
 
 /** الإعلانات: the foundation's charity work, distributions, campaigns and news, laid out like the
- *  approved glass picture: a large featured slide, then its figures and the foundation's work. Kept in this browser, per foundation. */
+ *  approved glass picture: a large featured slide, then its figures and the foundation's work. Every account of the foundation reads them;
+ *  the manager publishes. */
 export function AdsPage({ me }: { me: Me }) {
   const isAdmin = me.role === 'admin';
-  const [ads, setAds] = useState<Ad[]>(() => loadAds(me.foundation_id));
+  const [ads, setAds] = useState<Ad[]>([]);
+  const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [mine, setMine] = useState<Ad[]>(() => (isAdmin ? browserAds(me.foundation_id) : []));
+  const [moving, setMoving] = useState(false);
   const [favs, setFavs] = useState<Set<string>>(loadFavs);
   const [view, setView] = useState<View>('all');
   const [query, setQuery] = useState('');
@@ -38,9 +42,41 @@ export function AdsPage({ me }: { me: Me }) {
   const [menu, setMenu] = useState<{ ad: Ad; top: number; left: number } | null>(null);
   const [notice, setNotice] = useState('');
 
-  const commit = (next: Ad[]) => {
-    setAds(next);
-    if (!saveAds(me.foundation_id, next)) setNotice('امتلأت ذاكرة المتصفح؛ جرّب صورة أصغر أو احذف إعلاناً قديماً.');
+  const load = useCallback(async () => {
+    try { setAds(await fetchAds()); setState('ready'); } catch { setState((s) => (s === 'ready' ? s : 'error')); }
+  }, []);
+  useEffect(() => {
+    void load();
+    // Coming back to the app shows what was published meanwhile.
+    const back = () => { if (document.visibilityState === 'visible') void load(); };
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, [load]);
+  /** Runs a change on the server, then shows the list as it now is for everyone. */
+  const change = async (run: () => Promise<unknown>) => {
+    setNotice('');
+    try { await run(); await load(); } catch (err) { setNotice((err as Error).message); }
+  };
+  // One at a time, and each leaves the browser once it is published, so a lost connection repeats nothing.
+  const publishMine = async () => {
+    setMoving(true);
+    setNotice('');
+    let left = mine;
+    try {
+      for (const ad of [...mine].reverse()) {
+        await publishAd({ ...ad, id: '' });
+        left = left.filter((a) => a !== ad);
+        keepBrowserAds(me.foundation_id, left);
+      }
+    } catch (err) { setNotice((err as Error).message); }
+    setMine(left);
+    setMoving(false);
+    await load();
+  };
+  const dropMine = () => {
+    if (!window.confirm('حذف هذه الإعلانات من هذا المتصفح نهائياً؟')) return;
+    keepBrowserAds(me.foundation_id, []);
+    setMine([]);
   };
   const toggleFav = (id: string) => {
     const next = new Set(favs);
@@ -87,17 +123,18 @@ export function AdsPage({ me }: { me: Me }) {
     setMenu({ ad, top: r.bottom / scale + 6, left: Math.max(8, Math.min(r.left / scale, window.innerWidth / scale - w - 8)) });
   };
 
-  const save = (ad: Ad) => {
-    const exists = ads.some((a) => a.id === ad.id);
-    commit(exists ? ads.map((a) => (a.id === ad.id ? ad : a)) : [ad, ...ads]);
+  // An error is thrown back to the publishing window, which stays open with what was written.
+  const save = async (ad: Ad) => {
+    await publishAd(ad);
     setEditing(null);
     setOpen(null);
-    if (!exists) { setView('all'); setQuery(''); setSlide([0, 1]); }
+    if (!ad.id) { setView('all'); setQuery(''); setSlide([0, 1]); }
+    await load();
   };
   const remove = (id: string) => {
-    commit(ads.filter((a) => a.id !== id));
     setEditing(null);
     setOpen(null);
+    void change(() => deleteAd(id));
   };
 
   const resetFilters = () => { setView('all'); setQuery(''); };
@@ -132,7 +169,20 @@ export function AdsPage({ me }: { me: Me }) {
           {notice && <p className="ads-notice" role="alert" onClick={() => setNotice('')}>{notice}</p>}
 
           <div className="ads-main">
-            {hero ? (
+            {mine.length > 0 && (
+              <div className="ads-mine">
+                <p><b>إعلانات محفوظة في هذا المتصفح فقط ({mine.length})</b>{mine.map((a) => a.title).join('، ')}</p>
+                <button type="button" className="ads-btn solid" disabled={moving} onClick={() => void publishMine()}>{moving ? 'جارٍ النشر…' : 'نشرها للجميع'}</button>
+                <button type="button" className="ads-btn soft" disabled={moving} onClick={dropMine}>حذفها</button>
+              </div>
+            )}
+            {state === 'loading' ? <div className="ads-hero ads-wait" aria-busy="true" aria-label="جارٍ التحميل" /> : state === 'error' ? (
+              <div className="ads-empty ads-glass" role="alert">
+                <Megaphone size={30} aria-hidden />
+                <p>تعذّر تحميل الإعلانات. تأكد من الاتصال ثم أعد المحاولة.</p>
+                <button type="button" className="ads-btn white" onClick={() => { setState('loading'); void load(); }}>إعادة المحاولة</button>
+              </div>
+            ) : hero ? (
               <section className="ads-hero" aria-roledescription="شرائح" aria-label="الإعلانات المميّزة"
                 onPointerEnter={() => setPaused(true)} onPointerLeave={() => setPaused(false)}
                 onTouchStart={(e) => { heroTouch.current = e.touches[0].clientX; }}
@@ -172,13 +222,11 @@ export function AdsPage({ me }: { me: Me }) {
               <div className="ads-empty ads-glass">
                 <Megaphone size={30} aria-hidden />
                 <p>{ads.length === 0 ? 'لا توجد إعلانات بعد.' : 'لا توجد إعلانات تطابق هذا البحث.'}</p>
-                {ads.length === 0 && isAdmin
-                  ? <button type="button" className="ads-btn white" onClick={() => setEditing('new')}><Plus size={16} aria-hidden />نشر أول إعلان</button>
+                {ads.length === 0
+                  ? isAdmin && <button type="button" className="ads-btn white" onClick={() => setEditing('new')}><Plus size={16} aria-hidden />نشر أول إعلان</button>
                   : <button type="button" className="ads-btn line" onClick={resetFilters}>عرض كل الإعلانات</button>}
               </div>
             )}
-
-
           </div>
 
           <ImpactNumbers isAdmin={isAdmin} />
@@ -190,10 +238,10 @@ export function AdsPage({ me }: { me: Me }) {
       {menu && (
         <AdMenu at={menu} isAdmin={isAdmin} fav={favs.has(menu.ad.id)} onClose={() => setMenu(null)}
           onEdit={() => setEditing(menu.ad)}
-          onFeature={() => commit(ads.map((a) => (a.id === menu.ad.id ? { ...a, featured: !a.featured } : a)))}
+          onFeature={() => void change(() => setFeatured(menu.ad, !menu.ad.featured))}
           onFav={() => toggleFav(menu.ad.id)}
           onShare={() => share(menu.ad)}
-          onDelete={() => { if (window.confirm(`حذف إعلان «${menu.ad.title}»؟`)) remove(menu.ad.id); }} />
+          onDelete={() => { if (window.confirm(`حذف إعلان «${menu.ad.title}» لدى الجميع؟`)) remove(menu.ad.id); }} />
       )}
       {open && (
         <AdDetails ad={open} foundation={me.foundation_name} isAdmin={isAdmin} fav={favs.has(open.id)} onFav={() => toggleFav(open.id)} onClose={() => setOpen(null)}

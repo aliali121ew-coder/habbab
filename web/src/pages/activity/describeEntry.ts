@@ -1,6 +1,6 @@
 // How one entry of the activity log reads: shared by سجل العمليات and the home page's latest operations.
 import {
-  Activity, Archive, Banknote, Database, Gift, Trophy, Wallet, Eye, FileText, Lock, LogIn, LogOut, PackageCheck, Pencil, Plus, RotateCcw, Save, ShieldAlert, Trash2, UserCog, type LucideIcon,
+  Activity, Archive, Banknote, Database, Gift, Trophy, Wallet, Eye, FileText, Lock, LogIn, LogOut, PackageCheck, Pencil, Plus, RotateCcw, Save, ShieldAlert, Trash2, UserCog, type LucideIcon, Megaphone,
 } from 'lucide-react';
 import { MONTH_NAMES, formatNumber, numDate, weekdayOf } from '../../format';
 
@@ -180,6 +180,9 @@ export function describe(entry: Entry, currency: string): Said {
     case 'update:donation': return base('update', Pencil, 'تعديل تبرع', 'المالية');
     case 'delete:donation': return base('delete', Trash2, 'حذف تبرع', 'المالية', [money]);
     case 'update_photo:donor': return base('update', FileText, 'تغيير صورة متبرع', 'الملفات');
+    case 'create:ad': return base('create', Megaphone, 'نشر إعلان', 'الإعلانات');
+    case 'update:ad': return base('update', Pencil, 'تعديل إعلان', 'الإعلانات');
+    case 'delete:ad': return base('delete', Trash2, 'حذف إعلان', 'الإعلانات');
     case 'create:contest': return base('create', Trophy, 'إنشاء مسابقة', 'البيانات');
     case 'update:contest': return base('update', Pencil, 'تعديل مسابقة', 'البيانات');
     case 'delete:contest': return base('delete', Trash2, 'حذف مسابقة', 'البيانات');

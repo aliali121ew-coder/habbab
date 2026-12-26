@@ -32,7 +32,7 @@ interface NavItem {
 
 const NAV: NavItem[] = [
   // Its own section at the top: the foundation's work and promotional announcements.
-  { id: 'ads', label: 'الإعلانات', icon: Megaphone, href: '#/ads', roles: ['admin'], group: 'ads' },
+  { id: 'ads', label: 'الإعلانات', icon: Megaphone, href: '#/ads', roles: ['admin', 'accountant', 'delegate', 'health'], group: 'ads' },
   { id: 'home', label: 'الرئيسية', icon: LayoutDashboard, href: '#/', roles: ['admin'], group: 'main' },
   { id: 'delegates', label: 'المندوبون', icon: UsersRound, href: '#/delegates', roles: ['admin'], group: 'main', feature: 'subscribers' },
   // A delegate's own register; the manager reaches each delegate's register from the delegates page.

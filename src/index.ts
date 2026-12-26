@@ -22,6 +22,7 @@ import { google } from './routes/google';
 import { closings } from './routes/closings';
 import { boxes } from './routes/boxes';
 import { aid } from './routes/aid';
+import { announcements } from './routes/announcements';
 import { impact } from './routes/impact';
 import { summary } from './routes/summary';
 import { contests } from './routes/contests';
@@ -110,6 +111,7 @@ api.route('/maps/offline', offlineMaps);
 api.route('/system', system);
 api.route('/branding', branding);
 api.route('/impact', impact);
+api.route('/announcements', announcements);
 api.route('/dashboard', dashboard);
 api.route('/meta', meta);
 api.route('/subscribers', subscribers);
@@ -136,7 +138,7 @@ app.notFound((c) => c.json({ error: 'غير موجود' }, 404));
 const SECTIONS: Record<string, string> = {
   subscribers: 'المشتركون', collections: 'التحصيل والمندوبون', delegates: 'المندوبون', closings: 'الإقفال الشهري',
   programs: 'البرامج', transactions: 'الحركات المالية', expenses: 'المصاريف', prescriptions: 'الوصفات',
-  users: 'الحسابات', branding: 'الإعدادات', system: 'المؤسسات', families: 'العوائل', patients: 'المرضى', requests: 'طلبات المساعدة', boxes: 'صناديق الصدقات', donations: 'المساعدات والتبرعات',
+  users: 'الحسابات', branding: 'الإعدادات', system: 'المؤسسات', families: 'العوائل', patients: 'المرضى', requests: 'طلبات المساعدة', boxes: 'صناديق الصدقات', donations: 'المساعدات والتبرعات', announcements: 'الإعلانات', impact: 'الإعلانات',
 };
 
 // A save or change refused for lack of permission (403) is written to the foundation's activity

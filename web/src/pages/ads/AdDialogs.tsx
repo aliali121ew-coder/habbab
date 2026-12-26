@@ -83,7 +83,7 @@ function Row({ icon: Icon, label, value, onChange, placeholder, max, children }:
 
 /** Publishing and editing: the announcement is built on its own picture, which changes with every word. */
 export function AdEditor({ ad, onClose, onSave, onDelete }: {
-  ad: Ad | null; onClose: () => void; onSave: (ad: Ad) => void; onDelete: (id: string) => void;
+  ad: Ad | null; onClose: () => void; onSave: (ad: Ad) => Promise<void>; onDelete: (id: string) => void;
 }) {
   const [kind, setKind] = useState<AdKind>(ad?.kind ?? 'distribution');
   const [tag, setTag] = useState(ad?.tag ?? '');
@@ -97,6 +97,7 @@ export function AdEditor({ ad, onClose, onSave, onDelete }: {
   const [featured, setFeatured] = useState(ad?.featured ?? false);
   const [image, setImage] = useState(ad?.image ?? PRESET_IMAGES[0].src);
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
   const titleRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -107,15 +108,24 @@ export function AdEditor({ ad, onClose, onSave, onDelete }: {
     try { setImage(await compressImageFile(file)); } catch (err) { setError((err as Error).message); }
   };
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     if (!title.trim()) { setError('اكتب عنوان الإعلان أولاً'); titleRef.current?.focus(); return; }
-    onSave({
-      id: ad?.id ?? `ad-${Date.now()}`,
-      createdAt: ad?.createdAt ?? Date.now(),
-      kind, tag: tag.trim(), title: title.trim(), body: body.trim(), place: place.trim(), date: date.trim(),
-      stage: stage.trim(), people: people.trim(), cost: cost.trim(), featured, image,
-    });
+    setBusy(true);
+    setError('');
+    try {
+      await onSave({
+        id: ad?.id ?? '',
+        createdAt: ad?.createdAt ?? Date.now(),
+        kind, tag: tag.trim(), title: title.trim(), body: body.trim(), place: place.trim(), date: date.trim(),
+        stage: stage.trim(), people: people.trim(), cost: cost.trim(), featured, image,
+        picture: PRESET_IMAGES.find((p) => p.src === image)?.id ?? 'own',
+      });
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
   };
 
   const uploaded = !PRESET_IMAGES.some((p) => p.src === image);
@@ -187,10 +197,10 @@ export function AdEditor({ ad, onClose, onSave, onDelete }: {
 
         <div className="ads-form-acts">
           {error && <p className="ads-err" role="alert">{error}</p>}
-          <button type="submit" className="ads-btn solid">{ad ? <Check size={18} aria-hidden /> : <Send size={17} aria-hidden />}{ad ? 'حفظ التعديل' : 'نشر الإعلان'}</button>
+          <button type="submit" className="ads-btn solid" disabled={busy}>{ad ? <Check size={18} aria-hidden /> : <Send size={17} aria-hidden />}{busy ? 'جارٍ الحفظ…' : ad ? 'حفظ التعديل' : 'نشر الإعلان'}</button>
           <button type="button" className="ads-btn soft" onClick={onClose}>إلغاء</button>
           {ad && (
-            <button type="button" className="ads-btn danger" onClick={() => { if (window.confirm(`حذف إعلان «${ad.title}»؟`)) onDelete(ad.id); }}>
+            <button type="button" className="ads-btn danger" onClick={() => { if (window.confirm(`حذف إعلان «${ad.title}» لدى الجميع؟`)) onDelete(ad.id); }}>
               <Trash2 size={16} aria-hidden />حذف
             </button>
           )}

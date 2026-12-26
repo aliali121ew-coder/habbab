@@ -127,6 +127,13 @@
 .ads-nums-form > p { margin: 6px 0 8px; font-size: 13px; line-height: 1.8; color: var(--ink-2); }
 .ads-nums-form .ads-row input { font-size: 16px; }
 
+.ads-mine { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 16px; border-radius: 20px; background: var(--ads-glass-2); border: 1.5px solid color-mix(in srgb, var(--bar-active) 40%, transparent); }
+.ads-mine p { flex: 1 1 220px; margin: 0; font-size: 13px; line-height: 1.8; color: var(--ads-ink-2); }
+.ads-mine b { display: block; font-size: 14px; color: var(--ads-ink); }
+.ads-wait { background: linear-gradient(100deg, var(--ads-soft) 30%, var(--ads-glass-2) 50%, var(--ads-soft) 70%) 0 0 / 300% 100%; animation: ads-wait 1.6s linear infinite; }
+@keyframes ads-wait { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .ads-wait { animation: none; } }
+
 .ads-strip-nav { display: flex; gap: 8px; }
 .ads-root .ads-strip-nav button { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--ads-soft); color: var(--ads-ink); padding: 0; }
 .ads-root .ads-strip-nav button:hover { background: color-mix(in srgb, var(--bar-active) 20%, transparent); }
@@ -233,7 +240,7 @@
     grid-template-areas: "search tools" "hero hero" "nums nums" "works works" "table table";
     gap: 14px 8px;
   }
-  .ads-bar, .ads-main { display: contents; }
+  .ads-bar { display: contents; }
   .ads-search { height: 46px; max-width: none; }
   .ads-search input { font-size: 14px; font-weight: 500; }
   /* The bell and the account are already in the app's top bar; favourites and «نشر إعلان» stand here. */
@@ -241,7 +248,7 @@
   .ads-tools { grid-area: tools; margin: 0; }
   .ads-root .ads-tool { width: 46px; height: 46px; }
 
-  .ads-hero, .ads-empty { grid-area: hero; }
+  .ads-main { display: flex; grid-area: hero; gap: 12px; }
   .ads-hero { height: 290px; border-radius: 24px; touch-action: pan-y; }
   .ads-hero-slide { padding: 14px 16px 30px; }
   .ads-hero-slide::before { background: linear-gradient(to top, rgb(0 0 0 / 84%), rgb(0 0 0 / 56%) 34%, rgb(0 0 0 / 4%) 66%); }

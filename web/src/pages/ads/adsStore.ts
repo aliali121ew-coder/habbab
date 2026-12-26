@@ -1,3 +1,4 @@
+import { api } from '../../api';
 import slideFood from '../../assets/hero/slide-food.webp';
 import slideMedical from '../../assets/hero/slide-medical.svg';
 import slideFamily from '../../assets/hero/slide-family.svg';
@@ -14,7 +15,11 @@ export const KINDS: { id: AdKind; label: string }[] = [
 
 export const kindLabel = (k: AdKind) => KINDS.find((x) => x.id === k)?.label ?? '';
 
+/** One of the built-in drawings, or the manager's own picture. */
+export type Picture = 'food' | 'medical' | 'family' | 'own';
+
 export interface Ad {
+  /** Empty until it is published. */
   id: string;
   kind: AdKind;
   /** A short word on the picture, such as «صحي» or «قيد التنفيذ». */
@@ -23,6 +28,8 @@ export interface Ad {
   body: string;
   place: string;
   date: string;
+  picture: Picture;
+  /** The picture's address (a data: address for one just chosen). */
   image: string;
   /** Shown in the large slide at the top. */
   featured: boolean;
@@ -35,10 +42,10 @@ export interface Ad {
   createdAt: number;
 }
 
-export const PRESET_IMAGES = [
-  { label: 'السلة الغذائية', src: slideFood },
-  { label: 'المبادرة الطبية', src: slideMedical },
-  { label: 'كسوة الأيتام', src: slideFamily },
+export const PRESET_IMAGES: { id: Picture; label: string; src: string }[] = [
+  { id: 'food', label: 'السلة الغذائية', src: slideFood },
+  { id: 'medical', label: 'المبادرة الطبية', src: slideMedical },
+  { id: 'family', label: 'كسوة الأيتام', src: slideFamily },
 ];
 
 /** The picture as a background. The built-in drawings keep their figure on the left, so a narrow
@@ -51,65 +58,69 @@ export const picture = (src: string) => ({
 /** A date typed as digits (2026-12-18) keeps its order inside Arabic text. */
 export const dateText = (date: string) => (/^\d[\d\-/.]*$/.test(date.trim()) ? `\u2066${date.trim()}\u2069` : date);
 
-const DAY = 86_400_000;
+type ServerAd = Omit<Ad, 'id' | 'image' | 'createdAt'> & { id: number; image: string | null; created_at: string };
 
-function defaults(): Ad[] {
-  const now = Date.now();
-  const ad = (i: number, a: Omit<Ad, 'id' | 'createdAt'>): Ad => ({ ...a, id: `ad-sample-${i}`, createdAt: now - i * DAY });
-  return [
-    ad(0, { kind: 'distribution', tag: 'قيد التنفيذ', title: 'سلة الخير', body: 'توزيع 120 سلة غذائية متكاملة على العوائل المتعففة، بمشاركة مندوبي المناطق وتوثيق كل تسليم في سجل العائلة.', place: 'الشعلة والكرخ', date: '2026-12-18', image: slideFood, featured: true, stage: 'المرحلة 2 من 3' , people: '120 عائلة', cost: '6,000,000 د.ع' }),
-    ad(1, { kind: 'distribution', tag: 'حملة موسمية', title: 'كسوة الشتاء للأيتام', body: 'توزيع الحصص الشتوية والبطانيات والقرطاسية على 85 عائلة أيتام بإشراف لجان التوزيع الميدانية.', place: 'الرصافة والمدينة', date: '2026-12', image: slideFamily, featured: true, stage: 'المرحلة 1 من 2' , people: '85 عائلة', cost: '4,250,000 د.ع' }),
-    ad(2, { kind: 'charity', tag: 'صحي', title: 'علاج مريض', body: 'تكفّلت المؤسسة بعملية قلب لطفل من الديوانية مع متابعة الأدوية بعد العملية.', place: 'الديوانية', date: '2026-11', image: slideMedical, featured: false, stage: '' , people: 'طفل واحد', cost: '9,500,000 د.ع' }),
-    ad(3, { kind: 'charity', tag: 'ترميم', title: 'بيت أم علي', body: 'إعادة تسقيف بيت أرملة تعيل ثلاثة أيتام قبل دخول الشتاء.', place: 'الكاظمية', date: '2026-11', image: slideFamily, featured: false, stage: '' , people: '5 أفراد', cost: '3,200,000 د.ع' }),
-    ad(4, { kind: 'campaign', tag: 'تبرع', title: 'سلة رمضان', body: 'حملة لتجهيز 400 سلة رمضانية للعوائل المسجلة في المؤسسة. ساهم بما تستطيع.', place: 'جميع المناطق', date: 'قبل رمضان', image: slideFood, featured: true, stage: '' }),
-    ad(5, { kind: 'charity', tag: 'تعليم', title: 'حقيبة مدرسية', body: '300 حقيبة كاملة لطلاب العوائل المسجلة مع القرطاسية.', place: 'بغداد', date: 'بداية الفصل الثاني', image: slideFamily, featured: false, stage: '' , people: '300 طالب', cost: '4,500,000 د.ع' }),
-    ad(6, { kind: 'distribution', tag: 'كفالة شهرية', title: 'رواتب الأيتام', body: 'تسليم المخصصات الشهرية عبر المندوبين المعتمدين مع توثيق الوصولات في النظام.', place: 'كافة المناطق', date: 'كل شهر', image: slideFood, featured: false, stage: 'تبقّى 32 عائلة' , people: '49 عائلة', cost: '7,350,000 د.ع' }),
-    ad(7, { kind: 'news', tag: 'خبر', title: 'اجتماع المندوبين الشهري', body: 'يعقد الاجتماع الشهري لمندوبي المناطق لمراجعة التوزيعات وتحديث بيانات العوائل.', place: 'مقر المؤسسة', date: '2026-12-24', image: slideMedical, featured: false, stage: '' }),
-  ];
+export async function fetchAds(): Promise<Ad[]> {
+  const { items } = await api<{ items: ServerAd[] }>('/announcements');
+  return items.map(({ id, image, created_at, ...a }) => ({
+    ...a, id: String(id), createdAt: Date.parse(created_at),
+    image: image ?? PRESET_IMAGES.find((p) => p.id === a.picture)?.src ?? slideFood,
+  }));
 }
 
-// The slides the home page (and then this page) kept before: carried over once, so nothing is lost.
-const OLD_KEY = 'ahbab:hero-slides-v3';
-function fromOldSlides(): Ad[] | null {
-  try {
-    const raw = localStorage.getItem(OLD_KEY);
-    if (!raw) return null;
-    const list = JSON.parse(raw) as { id: string; badge?: string; title?: string; subtitle?: string; location?: string; dateLabel?: string; image?: string }[];
-    if (!Array.isArray(list) || list.length === 0) return null;
-    const now = Date.now();
-    return list.map((s, i) => ({
-      id: `ad-${s.id}`, kind: 'distribution', tag: s.badge ?? '', title: s.title ?? '', body: s.subtitle ?? '',
-      place: s.location ?? '', date: s.dateLabel ?? '', image: s.image || slideFood, featured: i < 3, stage: '', createdAt: now - i * DAY,
-    }));
-  } catch {
-    return null;
-  }
+function toBlob(dataUrl: string): Blob {
+  const [head, body] = dataUrl.split(',');
+  return new Blob([Uint8Array.from(atob(body), (ch) => ch.charCodeAt(0))], { type: /data:([^;]+)/.exec(head)?.[1] ?? 'image/jpeg' });
 }
 
-// Kept per foundation: the system admin moves between foundations in the same browser.
-const key = (foundationId: number) => `ahbab:ads-v1:${foundationId}`;
-
-export function loadAds(foundationId: number): Ad[] {
-  try {
-    const raw = localStorage.getItem(key(foundationId));
-    if (raw) {
-      const list = JSON.parse(raw);
-      if (Array.isArray(list)) return list as Ad[];
-    }
-  } catch {
-    // fall through to the first-time list
-  }
-  return fromOldSlides() ?? defaults();
+/** Publishes a new announcement, or saves the changes to one, for every account of the foundation. */
+export async function publishAd(ad: Ad): Promise<void> {
+  const { id, image, createdAt: _, ...data } = ad;
+  const form = new FormData();
+  form.set('data', JSON.stringify(data));
+  if (ad.picture === 'own' && image.startsWith('data:')) form.set('image', toBlob(image), 'ad.jpg');
+  await api(id ? `/announcements/${id}` : '/announcements', { method: id ? 'PUT' : 'POST', form });
 }
+export const deleteAd = (id: string) => api(`/announcements/${id}`, { method: 'DELETE' });
+export const setFeatured = (ad: Ad, featured: boolean) => api(`/announcements/${ad.id}/featured`, { method: 'PUT', body: { featured } });
 
-/** False when the browser's storage is full (usually too many large pictures). */
-export function saveAds(foundationId: number, ads: Ad[]): boolean {
+// Announcements used to live in the manager's own browser, beside made-up samples. What the manager
+// wrote there is offered once for publishing; the samples (title and length of their text) are dropped.
+const SAMPLES: Record<string, number> = {
+  'سلة الخير': 105,
+  'كسوة الشتاء للأيتام': 91,
+  'علاج مريض': 74,
+  'بيت أم علي': 55,
+  'سلة رمضان': 72,
+  'حقيبة مدرسية': 51,
+  'رواتب الأيتام': 75,
+  'اجتماع المندوبين الشهري': 77,
+};
+const oldKey = (foundationId: number) => `ahbab:ads-v1:${foundationId}`;
+
+export function browserAds(foundationId: number): Ad[] {
   try {
-    localStorage.setItem(key(foundationId), JSON.stringify(ads));
-    return true;
+    const list = JSON.parse(localStorage.getItem(oldKey(foundationId)) ?? '[]') as Partial<Ad>[];
+    if (!Array.isArray(list)) return [];
+    return list.filter((a) => a.title && !(a.id?.startsWith('ad-sample-') && SAMPLES[a.title] === a.body?.length)).map((a) => {
+      const image = a.image ?? '';
+      const own = /^data:image\/(jpeg|png|webp)/.test(image);
+      const preset = PRESET_IMAGES.find((p) => p.src === image || image.includes(`slide-${p.id}`)) ?? PRESET_IMAGES[0];
+      return {
+        id: a.id ?? '', kind: a.kind ?? 'distribution', tag: a.tag ?? '', title: a.title!, body: a.body ?? '', place: a.place ?? '', date: a.date ?? '',
+        stage: a.stage ?? '', people: a.people ?? '', cost: a.cost ?? '', featured: a.featured ?? false, createdAt: a.createdAt ?? 0,
+        picture: own ? 'own' : preset.id, image: own ? image : preset.src,
+      };
+    });
   } catch {
-    return false;
+    return [];
   }
+}
+export function keepBrowserAds(foundationId: number, ads: Ad[]) {
+  try {
+    if (ads.length) localStorage.setItem(oldKey(foundationId), JSON.stringify(ads));
+    else localStorage.removeItem(oldKey(foundationId));
+  } catch { /* the copy simply stays */ }
 }
 
 const FAV_KEY = 'ahbab:ads-fav';
@@ -128,7 +139,7 @@ export function saveFavs(favs: Set<string>) {
   }
 }
 
-/** Shrinks an uploaded picture: these live in the browser's storage, which offline payments share. */
+/** Shrinks an uploaded picture to what the server accepts (600 KB). */
 export function compressImageFile(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -137,15 +148,19 @@ export function compressImageFile(file: File): Promise<string> {
       const img = new Image();
       img.onerror = () => reject(new Error('ملف غير صالح كصورة'));
       img.onload = () => {
-        const maxW = 1100;
-        const scale = img.width > maxW ? maxW / img.width : 1;
+        const maxW = 1400;
+        const scale = Math.min(1, maxW / Math.max(img.width, img.height));
         const canvas = document.createElement('canvas');
         canvas.width = Math.round(img.width * scale);
         canvas.height = Math.round(img.height * scale);
         const ctx = canvas.getContext('2d');
         if (!ctx) { resolve(String(reader.result)); return; }
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL('image/jpeg', 0.74));
+        let quality = 0.8;
+        let out = canvas.toDataURL('image/jpeg', quality);
+        // base64 is a third longer than the file itself
+        while (out.length * 0.75 > 560 * 1024 && quality > 0.3) { quality -= 0.1; out = canvas.toDataURL('image/jpeg', quality); }
+        resolve(out);
       };
       img.src = String(reader.result);
     };

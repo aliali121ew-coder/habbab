@@ -296,10 +296,11 @@ export function App() {
         ? <SystemPage me={me} />
         : route === 'about'
         ? <AboutPage me={me} />
+        // Every account reads the announcements; only the manager is offered the publishing buttons.
+        : route === 'ads'
+        ? <AdsPage me={me} />
         : !hasFeature(me, routeFeature(route) ?? ROLE_FEATURE[me.role])
         ? <StateMessage kind="empty" title="هذه الصفحة غير مفعّلة لمؤسستك" hint="يفعّلها مدير النظام من صفحة المؤسسات." />
-        : route === 'ads' && me.role === 'admin'
-        ? <AdsPage me={me} />
         : route === 'donors' && me.role === 'admin'
         ? <DonorsPage me={me} />
         : typeof route === 'string' && route.startsWith('donor:') && me.role === 'admin'
