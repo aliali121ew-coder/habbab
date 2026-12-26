@@ -1,22 +1,21 @@
 import { useMemo, useState } from 'react';
 import { ArrowDown, ArrowLeft, ArrowUp, MapPin } from 'lucide-react';
-import { dateText, kindLabel, picture, type Ad } from './adsStore';
+import { dateText, catLabel, picture, type Ad } from './adsStore';
+import { numDate } from '../../format';
 
-type SortKey = 'title' | 'kind' | 'place' | 'people' | 'cost' | 'status' | 'date';
+type SortKey = 'title' | 'kind' | 'place' | 'people' | 'cost' | 'date';
 
 const COLS: { key: SortKey; label: string }[] = [
   { key: 'title', label: 'العمل' },
   { key: 'kind', label: 'النوع' },
   { key: 'place', label: 'المكان' },
-  { key: 'date', label: 'التاريخ' },
+  { key: 'date', label: 'تاريخ الإنجاز' },
   { key: 'people', label: 'المستفيدون' },
   { key: 'cost', label: 'الكلفة' },
-  { key: 'status', label: 'الحالة' },
 ];
 
 // The figure inside free text, for sorting: «6,000,000 د.ع» → 6000000, «120 عائلة» → 120.
 const num = (t?: string) => Number((t ?? '').replace(/[^\d]/g, '')) || 0;
-const status = (w: Ad) => (w.stage ? 'قيد التنفيذ' : 'مكتمل');
 
 /** «سجل أعمال المؤسسة»: the same works as the stacked cards above, as a sortable register.
  *  On a phone each row becomes a small card. */
@@ -27,12 +26,11 @@ export function WorksTable({ works, onOpen }: { works: Ad[]; onOpen: (ad: Ad) =>
     const val = (w: Ad): string | number => {
       switch (sort.key) {
         case 'title': return w.title;
-        case 'kind': return w.tag || kindLabel(w.kind);
+        case 'kind': return w.tag || catLabel(w);
         case 'place': return w.place;
         case 'people': return num(w.people);
         case 'cost': return num(w.cost);
-        case 'status': return status(w);
-        default: return w.createdAt;
+        default: return w.doneAt ?? 0;
       }
     };
     return [...works].sort((a, b) => {
@@ -44,7 +42,6 @@ export function WorksTable({ works, onOpen }: { works: Ad[]; onOpen: (ad: Ad) =>
   }, [works, sort]);
 
   if (!works.length) return null;
-  const running = works.filter((w) => w.stage).length;
 
   return (
     <section className="ads-table-sec" aria-label="سجل أعمال المؤسسة">
@@ -52,8 +49,6 @@ export function WorksTable({ works, onOpen }: { works: Ad[]; onOpen: (ad: Ad) =>
         <h3>سجل أعمال المؤسسة</h3>
         <div className="ads-table-chips">
           <span><b>{works.length}</b> عمل</span>
-          <span className="run"><b>{running}</b> قيد التنفيذ</span>
-          <span className="done"><b>{works.length - running}</b> مكتمل</span>
         </div>
       </div>
       <div className="ads-table-wrap">
@@ -81,16 +76,11 @@ export function WorksTable({ works, onOpen }: { works: Ad[]; onOpen: (ad: Ad) =>
                   <span className="t-pic" style={picture(w.image)} aria-hidden />
                   <span className="t-name"><b>{w.title}</b><small className="t-sub">{w.body}</small><small className="t-sub-m">{[w.place, w.people?.replaceAll(' ', '\u00a0')].filter(Boolean).join(' · ')}</small></span>
                 </td>
-                <td data-l="النوع"><span className="t-kind">{w.tag || kindLabel(w.kind)}</span></td>
+                <td data-l="النوع"><span className="t-kind">{w.tag || catLabel(w)}</span></td>
                 <td data-l="المكان" className="t-place">{w.place ? <><MapPin size={13} aria-hidden />{w.place}</> : '—'}</td>
-                <td data-l="التاريخ" className="t-muted">{dateText(w.date) || '—'}</td>
+                <td data-l="تاريخ الإنجاز" className="t-muted t-state">{dateText(numDate(new Date(w.doneAt!)))}</td>
                 <td data-l="المستفيدون" className="t-num">{w.people || '—'}</td>
                 <td data-l="الكلفة" className="t-num t-cost">{w.cost || '—'}</td>
-                <td data-l="الحالة" className="t-state">
-                  <span className={`t-status ${w.stage ? 'run' : 'done'}`} title={w.stage || undefined}>
-                    <i aria-hidden />{w.stage || 'مكتمل'}
-                  </span>
-                </td>
                 <td className="t-go">
                   <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(w); }} aria-label={`تفاصيل ${w.title}`}>
                     <ArrowLeft size={16} />

@@ -7,7 +7,7 @@ description: Use after any change to the AHBAB web app that shows on screen, bef
 
 ## الخطوات
 1. `npm run build` (يجب أن ينجح).
-2. افتح المعاينة: `preview_start {name: "dev"}` (يُعاد استخدامه إن كان يعمل). ثم `resize_window {preset: "mobile"}`.
+2. افتح المعاينة: `preview_start {name: "dev-alt"}` (يُعاد استخدامه إن كان يعمل). ثم `resize_window {preset: "mobile"}`.
 3. **امسح النسخة المحفوظة** وإلا سترى التصميم القديم:
    `for (const k of await caches.keys()) await caches.delete(k); for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); location.reload();`
 4. إذا ظهرت صفحة الدخول: ادخل بحساب `admin` التجريبي المحلي (كلمة مروره في `scripts/seed-dev.mjs`، لا تكتبها في الرد). هذا للخادم المحلي فقط.

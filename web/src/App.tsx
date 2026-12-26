@@ -3,6 +3,7 @@ import { syncForOffline } from './offlineSync';
 import { api, ApiError, markSavedCopy, setSessionLostHandler, type Me } from './api';
 import { Shell } from './components/Shell';
 import { StateMessage } from './components/StateMessage';
+import { DispenseBar } from './components/DispenseBar';
 import { OfflineBar } from './components/OfflineBar';
 import { InstallBanner } from './components/InstallBanner';
 import { queuedPayments, syncPayments } from './paymentQueue';
@@ -290,6 +291,8 @@ export function App() {
     <Shell me={me} onSignedOut={() => { markSignedOut(true); clearLocalRecords(); setMe(null); setStatus('login'); }}>
       <OfflineBar userId={me.id} currency={me.currency} />
       <SettingsTrail />
+      {(route === 'families' || route === 'family-detail') && <DispenseBar kind="families" />}
+      {(route === 'patients' || route === 'patient-detail') && <DispenseBar kind="patients" />}
       <PageErrorBoundary resetKey={String(route)}>
       <Suspense fallback={<div className="page-loading" aria-busy="true"><span className="boot-star" /></div>}>
       {route === 'system' && me.is_system

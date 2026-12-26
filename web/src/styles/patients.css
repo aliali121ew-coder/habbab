@@ -2784,7 +2784,7 @@
 /* Phones hide the page header, so «إضافة مريض» sits above the list there. */
 .pt-m-add { display: none; }
 @media (max-width: 767.98px) {
-  .pt-m-add { display: flex; justify-content: center; width: calc(100% - 16px); margin: 0 8px 10px; }
+  .pt-m-add { display: flex; justify-content: center; width: calc(100% - 16px); min-height: 50px; margin: 0 auto; border-radius: 999px; }
 }
 .pdl-field input.pdl-date { text-align: right; font-variant-numeric: tabular-nums; }
 :root[data-theme="dark"] .pdl-date { color-scheme: dark; }
@@ -2975,7 +2975,7 @@
 
 /* ── The wide «cards» dialog (إضافة مريض): a blurred backdrop, a coloured header, the fields
    in three cards side by side on a computer; on a phone a sheet from the bottom, cards stacked. ── */
-.pdl-cards::backdrop { background: rgb(15 23 42 / 0.38); backdrop-filter: blur(10px) saturate(1.1); -webkit-backdrop-filter: blur(10px) saturate(1.1); }
+.pdl-cards::backdrop { background: rgb(15 23 42 / 0.38); -webkit-backdrop-filter: blur(10px) saturate(1.1); backdrop-filter: blur(10px) saturate(1.1); }
 .pdl.pdl-cards { width: min(1180px, 92vw); border-radius: 28px; border: 0; box-shadow: 0 40px 90px -30px rgb(15 23 42 / 0.55); }
 .pdl-cards .pdl-head {
   position: relative; align-items: center; gap: 14px; padding: 22px 26px; border-bottom: 0; color: #fff;
@@ -3017,10 +3017,10 @@
   .pdl-cards .pdl-card:last-child { grid-column: 1 / -1; }
   .pdl-cards .pdl-card:last-child .pfw { grid-template-columns: 1fr 1fr; }
 }
-/* Phone: a sheet rising from the bottom, the cards one under another, buttons held at the foot. */
+/* Phone: a floating window with space all round, the cards one under another, buttons held at the foot. */
 @media (max-width: 767.98px) {
-  .pdl.pdl-cards { width: 100vw; max-height: 94dvh; margin: auto 0 0; border-radius: 26px 26px 0 0; }
-  .pdl-cards .pdl-form { max-height: 94dvh; }
+  .pdl.pdl-cards { width: calc(100% - 24px); max-width: calc(100% - 24px); max-height: calc(100dvh - 32px); margin: auto; border-radius: 26px; }
+  .pdl-cards .pdl-form { max-height: calc(100dvh - 32px); }
   .pdl-cards .pdl-head { padding: 16px 16px 18px; }
   .pdl-cards .pdl-head-icon { width: 44px; height: 44px; border-radius: 14px; }
   .pdl-cards .pdl-head h2 { font-size: 1.08rem; }
@@ -3086,3 +3086,39 @@
   .pdl-cards:has(.pdl-dl) .pdl-dl-wrap { flex: 1; }
   .pdl-cards .pdl-dl-list { flex: 1; min-height: 0; overflow-y: auto; padding: 2px; scrollbar-width: thin; }
 }
+
+/* ── «سجل المرضى» on a phone: no box around the list; the title with «إضافة», the search,
+   the sorting, then a card for each patient with three figures under the name. ── */
+@media (max-width: 767.98px) {
+  .stage .pt .pt-panel.pt-register:not(#_) { background: none !important; border: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; overflow: visible; }
+  .pt .pt-register .pt-panel-head { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "title" "search" "sort"; gap: 10px; padding: 0 8px 12px; border: 0; background: none; }
+  .pt .pt-register .tbl-title { grid-area: title; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .pt .pt-register .tbl-title h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1.12rem; white-space: nowrap; }
+  .pt .pt-register .tbl-title small { display: none; }
+  .pt .pt-register .pt-search { grid-area: search; width: 100%; height: 48px; padding-inline: 16px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--bar-active) 18%, var(--line)); background: var(--surface); box-shadow: 0 10px 22px -18px color-mix(in srgb, var(--bar-active) 80%, #000); }
+  .pt .pt-register .pt-quick-pills { grid-area: sort; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; width: 100%; padding: 4px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--bar-active) 10%, transparent); }
+  .pt .pt-register .pt-quick-pills button { min-height: 36px; padding: 0 4px; border: 0; border-radius: 999px; background: none; color: var(--ink-2); font-size: .74rem; font-weight: 700; white-space: nowrap; box-shadow: none; }
+  .pt .pt-register .pt-quick-pills button.is-on { background: var(--bar-active); color: #fff; }
+  .pt .pt-register .pt-m-list { gap: 12px; padding: 0 8px 10px; }
+  .pt .pt-register .pt-m-card { border-radius: 22px; border-color: color-mix(in srgb, var(--bar-active) 14%, var(--line)); background: var(--surface); box-shadow: 0 16px 30px -24px color-mix(in srgb, var(--bar-active) 75%, #000); animation: pt-m-in .4s cubic-bezier(.2, .8, .2, 1) backwards; }
+  .pt .pt-register .pt-m-card:nth-child(2) { animation-delay: .06s; }
+  .pt .pt-register .pt-m-card:nth-child(n+3) { animation-delay: .12s; }
+  .pt .pt-register .pt-m-card-main { gap: 12px; padding: 14px 14px 10px; }
+  .pt .pt-register .pt-m-card-icon { width: 50px; height: 50px; border: 0; border-radius: 17px; color: #fff; background: linear-gradient(140deg, var(--bar-active), color-mix(in srgb, var(--bar-active) 62%, #0b1020)); }
+  .pt .pt-register .pt-m-card-info { align-items: flex-start; gap: 5px; }
+  .pt .pt-register .pt-m-card-info strong { white-space: normal; overflow-wrap: anywhere; font-size: .92rem; line-height: 1.6; }
+  .pt .pt-register .pt-m-card-info small { padding: 1px 10px; border-radius: 999px; background: rgb(225 29 72 / 9%); color: var(--ink-2); font-weight: 700; }
+  .pt .pt-register .pt-m-card-chev { width: 30px; height: 30px; padding: 7px; border-radius: 50%; background: color-mix(in srgb, var(--bar-active) 10%, transparent); color: var(--bar-active); }
+  .pt .pt-register .pt-m-card-foot { display: grid; grid-template-columns: repeat(3, minmax(0, auto)); justify-content: stretch; gap: 8px; padding: 0 12px 12px; border: 0; background: none; }
+  .pt .pt-register .pt-m-card-foot > span { display: grid; justify-items: center; gap: 1px; padding: 7px 6px; border-radius: 14px; background: color-mix(in srgb, var(--bar-active) 7%, transparent); }
+  .pt .pt-register .pt-m-card-foot small { font-size: .62rem; color: var(--ink-3); white-space: nowrap; }
+  .pt .pt-register .pt-m-card-foot b { font-size: .8rem; font-weight: 800; color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .pt .pt-register .pt-m-card-foot .sum { background: color-mix(in srgb, var(--bar-active) 14%, transparent); }
+  .pt .pt-register .pt-m-card-foot .sum b { color: color-mix(in srgb, var(--bar-active) 85%, var(--ink)); }
+}
+@keyframes pt-m-in { from { opacity: 0; transform: translateY(16px); } }
+@media (prefers-reduced-motion: reduce) { .pt .pt-register .pt-m-card { animation: none; } }
+
+/* No scrollbar inside the «cards» window: it scrolls by touch and wheel. */
+.pdl.pdl-cards, .pdl-cards .pdl-body, .pdl-cards .pdl-form { scrollbar-width: none; }
+.pdl.pdl-cards::-webkit-scrollbar, .pdl-cards .pdl-body::-webkit-scrollbar, .pdl-cards .pdl-form::-webkit-scrollbar { display: none; }

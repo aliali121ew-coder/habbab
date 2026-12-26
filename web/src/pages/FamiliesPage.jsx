@@ -1,3 +1,4 @@
+import { clearRegister, peekRegister } from '../dispense';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -88,7 +89,9 @@ function FamiliesScreen({ isDelegate }) {
     try { await work(); await reload(); } catch (failure) { fail(failure); }
   };
 
-  const [addOpen, setAddOpen] = useState(false);
+  const [asked] = useState(() => peekRegister('families'));
+  const [addOpen, setAddOpen] = useState(() => !!asked);
+  useEffect(clearRegister, []);
   const [payingFamily, setPayingFamily] = useState(null);
   const [editingAidFamily, setEditingAidFamily] = useState(null);
   const [visitingFamily, setVisitingFamily] = useState(null);
@@ -156,7 +159,7 @@ function FamiliesScreen({ isDelegate }) {
   const handleSaveFamilyAid = (familyId, patch) => save(() => updateFamily(familyId, {
     category: patch.category,
     // A delegate cannot move a family to another delegate (the server refuses it).
-    ...(patch.delegate && !isDelegate ? { delegateId: patch.delegate.id } : {}),
+    ...(!isDelegate ? { delegateId: patch.delegate?.id ?? null } : {}),
     entitlements: patch.entitlements,
   }));
 
@@ -276,6 +279,7 @@ function FamiliesScreen({ isDelegate }) {
 
       {/* Interactive Modals */}
       <AddFamilyModal
+        start={asked}
         open={addOpen}
         onClose={() => setAddOpen(false)}
         onCreate={handleCreateFamily}

@@ -1,3 +1,6 @@
+import { getDispense } from '../../dispense';
+import './payModal.css';
+import { AdPick } from '../../pages/ads/AdPick';
 import { useEffect, useRef, useState } from 'react';
 import {
   Banknote, Calendar, Check, ClipboardCheck, HandCoins, HeartHandshake,
@@ -31,20 +34,23 @@ const PAYMENT_TYPES = [
   { id: 'كشفية', label: 'كشفيات طبية', icon: Stethoscope, tone: 'text-rose-600 bg-rose-500/10' },
 ];
 
-export function AddFamilyModal({ open, onClose, onCreate }) {
+// Announcement categories that are one of the payment types above.
+const TYPE_OF = { 'سلة غذائية': 'سلة غذائية', 'رواتب': 'راتب شهري', 'صرف دواء وعمليات': 'أدوية' };
+
+export function AddFamilyModal({ open, onClose, onCreate, start }) {
   const dialogRef = useRef(null);
   const delegatesList = useLiveDelegates();
   const isDelegate = useIsDelegate();
-  const [name, setName] = useState('');
-  const [headName, setHeadName] = useState('');
+  const [name, setName] = useState(start?.name ? `عائلة ${start.name}` : '');
+  const [headName, setHeadName] = useState(start?.name ?? '');
   const [region, setRegion] = useState('الكاظمية');
   const [address, setAddress] = useState('');
-  const [phone, setPhone] = useState('');
+  const [phone, setPhone] = useState(start?.phone ?? '');
   const [housing, setHousing] = useState('إيجار');
   const [rent, setRent] = useState('250000');
   const [category, setCategory] = useState('intensive');
   const [socialStatus, setSocialStatus] = useState('أرملة وأيتام');
-  const [delegateId, setDelegateId] = useState(String(delegatesList[0]?.id ?? ''));
+  const [delegateId, setDelegateId] = useState('');
   const [salary, setSalary] = useState('250000');
   const [aid, setAid] = useState('150000');
   const [notes, setNotes] = useState('');
@@ -61,7 +67,7 @@ export function AddFamilyModal({ open, onClose, onCreate }) {
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!name.trim()) return;
-    const delegate = delegatesList.find((d) => String(d.id) === delegateId) ?? delegatesList[0] ?? null;
+    const delegate = delegatesList.find((d) => String(d.id) === delegateId) ?? null;
     const id = Date.now();
     const salaryNum = Math.max(0, parseAmount(salary));
     const aidNum = Math.max(0, parseAmount(aid));
@@ -106,9 +112,9 @@ export function AddFamilyModal({ open, onClose, onCreate }) {
   const rentShown = housing === 'إيجار' || housing === 'سكن مشترك';
   const total = parseAmount(salary) + parseAmount(aid);
   const PRIORITY = [
-    { key: 'critical', label: 'حرجة', hint: 'تحتاج تدخلاً عاجلاً' },
-    { key: 'intensive', label: 'متوسطة', hint: 'متابعة شهرية' },
-    { key: 'stable', label: 'جيدة', hint: 'وضع مستقر' },
+    { key: 'critical', label: 'حرجة' },
+    { key: 'intensive', label: 'متوسطة' },
+    { key: 'stable', label: 'جيدة' },
   ];
   const field = (label, control, opts = {}) => (
     <label className={`afm-field${opts.wide ? ' wide' : ''}`}>
@@ -131,7 +137,6 @@ export function AddFamilyModal({ open, onClose, onCreate }) {
         <span className="afm-head-ic" aria-hidden><HeartHandshake /></span>
         <div className="afm-head-t">
           <h2 id="afm-title">إضافة عائلة جديدة</h2>
-          <p>ربط العائلة بالمندوب وتحديد الاستحقاقات الشهرية</p>
         </div>
         <div className="afm-head-sum" aria-live="polite">
           <small>الاستحقاق الشهري</small>
@@ -144,15 +149,15 @@ export function AddFamilyModal({ open, onClose, onCreate }) {
         <div className="afm-body">
           <section className="afm-card tone-a">
             <h3><span aria-hidden><User /></span>بيانات العائلة</h3>
-            {field('اسم العائلة', <input type="text" required value={name} onChange={(e) => setName(e.target.value)} placeholder="مثال: عائلة الأرملة نادية سالم العزاوي" />, { required: true, wide: true })}
-            {field('اسم رب الأسرة الرباعي', <input type="text" value={headName} onChange={(e) => setHeadName(e.target.value)} placeholder="مثال: نادية سالم حميد العزاوي" />, { wide: true, hint: 'يُستخدم لمعرفة إن كانت العائلة مسجّلة عند مؤسسة أخرى.' })}
-            {field('رقم الهاتف', <input type="tel" inputMode="tel" dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="07xx xxx xxxx" className="num" />, { wide: true })}
+            {field('اسم العائلة', <input type="text" required value={name} onChange={(e) => setName(e.target.value)} />, { required: true, wide: true })}
+            {field('اسم رب الأسرة الرباعي', <input type="text" value={headName} onChange={(e) => setHeadName(e.target.value)} />, { wide: true })}
+            {field('رقم الهاتف', <input type="tel" inputMode="tel" dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} className="num" />, { wide: true })}
             <div className="afm-field wide">
               <span>درجة الأولوية</span>
               <div className="afm-prio" role="radiogroup" aria-label="درجة الأولوية">
                 {PRIORITY.map((o) => (
                   <button key={o.key} type="button" role="radio" aria-checked={category === o.key} className={`p-${o.key}`} onClick={() => setCategory(o.key)}>
-                    <i aria-hidden />{o.label}<small>{o.hint}</small>
+                    <i aria-hidden />{o.label}
                   </button>
                 ))}
               </div>
@@ -163,6 +168,7 @@ export function AddFamilyModal({ open, onClose, onCreate }) {
             <h3><span aria-hidden><ClipboardCheck /></span>الحالة والسكن</h3>
             {!isDelegate && field('المندوب المسؤول', (
               <select value={delegateId} onChange={(e) => setDelegateId(e.target.value)}>
+                <option value="">بلا مندوب</option>
                 {delegatesList.map((d) => <option key={d.id} value={d.id}>{d.name}{d.region ? ` (${d.region})` : ''}</option>)}
               </select>
             ), { wide: true })}
@@ -194,7 +200,7 @@ export function AddFamilyModal({ open, onClose, onCreate }) {
               <span>المجموع الشهري</span>
               <b dir="ltr">{formatWithCommas(total) || '0'} <em>د.ع</em></b>
             </div>
-            {field('ملاحظات الحالة', <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="وصف الوضع المعيشي والاحتياجات..." />, { wide: true })}
+            {field('ملاحظات الحالة', <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />, { wide: true })}
           </section>
         </div>
 
@@ -208,6 +214,9 @@ export function AddFamilyModal({ open, onClose, onCreate }) {
   );
 }
 
+/** Today on this device's calendar, as YYYY-MM-DD. */
+const localToday = () => new Date().toLocaleDateString('en-CA');
+
 export function PaymentModal({ family, onClose, onConfirm }) {
   const dialogRef = useRef(null);
   const due = family ? totalEntitlement(family) : 0;
@@ -216,13 +225,21 @@ export function PaymentModal({ family, onClose, onConfirm }) {
   const [amount, setAmount] = useState(String(defaultAmount));
   const [type, setType] = useState('راتب شهري');
   const [receivedBy, setReceivedBy] = useState(family?.headName ?? '');
-  const [date, setDate] = useState('2026-11-15');
+  const [date, setDate] = useState(localToday);
+  const [adId, setAdId] = useState(undefined);
 
   useEffect(() => {
     if (!family) return;
     setAmount(String(family.arrears > 0 ? family.arrears : family.entitlements?.salary || 200000));
     setReceivedBy(family.headName ?? '');
-    setType('راتب شهري');
+    // Handing out from an announcement: its category is the payment type, and anything that is
+    // not a salary gets its value typed, not the family's salary filled in.
+    const from = getDispense();
+    const kind = from ? TYPE_OF[from.category] ?? from.category : 'راتب شهري';
+    setType(kind);
+    if (kind !== 'راتب شهري') setAmount('');
+    setAdId(from?.id);
+    setDate(localToday());
   }, [family]);
 
   useEffect(() => {
@@ -251,6 +268,7 @@ export function PaymentModal({ family, onClose, onConfirm }) {
       type,
       receivedBy: receivedBy.trim() || family.headName,
       by: family.delegate?.name ?? 'الإدارة',
+      adId,
     });
     onClose();
   };
@@ -259,10 +277,10 @@ export function PaymentModal({ family, onClose, onConfirm }) {
     <dialog
       ref={dialogRef}
       onClose={onClose}
-      className="m-auto w-[min(520px,calc(100vw-24px))] overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/55 backdrop:backdrop-blur-xs"
+      className="pay-dlg m-auto w-[min(520px,calc(100vw-24px))] overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/55 backdrop:backdrop-blur-xs"
     >
       {/* Elevated Modal Header */}
-      <div className="flex items-start justify-between gap-3 border-b border-slate-200/70 bg-gradient-to-l from-emerald-500/10 via-blue-500/5 to-white px-6 py-4">
+      <div className="pay-head flex items-start justify-between gap-3 border-b border-slate-200/70 bg-gradient-to-l from-emerald-500/10 via-blue-500/5 to-white px-6 py-4">
         <div className="flex items-center gap-3">
           <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-bl from-emerald-500 to-teal-600 text-white shadow-sm">
             <HandCoins className="h-5 w-5" aria-hidden />
@@ -288,9 +306,9 @@ export function PaymentModal({ family, onClose, onConfirm }) {
       </div>
 
       <form onSubmit={submit}>
-        <div className="space-y-5 p-6">
+        <div className="pay-body space-y-5 p-6">
           {/* Live Balance Strip */}
-          <dl className="grid grid-cols-3 gap-2 rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3 text-center">
+          <dl className="pay-sum grid grid-cols-3 gap-2 rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3 text-center">
             <div>
               <dt className="text-[11px] text-slate-500">المستحق الشهري</dt>
               <dd className="mt-0.5 text-xs font-bold text-slate-900 tabular-nums">{formatIQD(due)}</dd>
@@ -310,8 +328,8 @@ export function PaymentModal({ family, onClose, onConfirm }) {
           {/* Visual Payment Type Selector */}
           <div>
             <span className="mb-2 block text-xs font-semibold text-slate-600">نوع الدفعة</span>
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-              {PAYMENT_TYPES.map((item) => {
+            <div className="pay-types grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              {(PAYMENT_TYPES.some((t) => t.id === type) ? PAYMENT_TYPES : [...PAYMENT_TYPES, { id: type, label: type, icon: HandCoins, tone: 'text-blue-600 bg-blue-500/10' }]).map((item) => {
                 const Icon = item.icon;
                 const active = type === item.id;
                 return (
@@ -363,7 +381,7 @@ export function PaymentModal({ family, onClose, onConfirm }) {
               </span>
             </div>
 
-            <div className="mt-2 flex flex-wrap gap-1.5">
+            <div className="pay-presets mt-2 flex flex-wrap gap-1.5">
               {presets.map((p) => (
                 <button
                   key={p.label}
@@ -378,7 +396,7 @@ export function PaymentModal({ family, onClose, onConfirm }) {
           </div>
 
           {/* Recipient & Date */}
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+          <div className="pay-who grid grid-cols-1 gap-3.5 sm:grid-cols-2">
             <label className="block">
               <span className="mb-1.5 flex items-center gap-1 text-xs font-semibold text-slate-600">
                 <User className="h-3.5 w-3.5 text-slate-400" aria-hidden /> اسم المستلم
@@ -406,11 +424,13 @@ export function PaymentModal({ family, onClose, onConfirm }) {
               />
             </label>
           </div>
+
+          <AdPick value={adId} onChange={setAdId} />
         </div>
 
-        <footer className="flex items-center justify-between gap-3 border-t border-slate-200/70 bg-slate-50/70 px-6 py-4">
+        <footer className="pay-foot flex items-center justify-between gap-3 border-t border-slate-200/70 bg-slate-50/70 px-6 py-4">
           <span className="text-[11px] text-slate-500">
-            المندوب: <b className="text-slate-700">{family.delegate?.name}</b>
+            المندوب: <b className="text-slate-700">{family.delegate?.name ?? 'بلا مندوب'}</b>
           </span>
 
           <div className="flex items-center gap-2">
@@ -474,7 +494,7 @@ export function EditAidModal({ family, onClose, onSave }) {
 
   const submit = (e) => {
     e.preventDefault();
-    const chosenDelegate = delegatesList.find((d) => String(d.id) === delegateId) ?? family.delegate;
+    const chosenDelegate = delegateId ? delegatesList.find((d) => String(d.id) === delegateId) ?? family.delegate : null;
     onSave(family.id, {
       category,
       delegate: chosenDelegate,
@@ -553,6 +573,7 @@ export function EditAidModal({ family, onClose, onSave }) {
                 onChange={(e) => setDelegateId(e.target.value)}
                 className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-800 focus:border-blue-500 focus:bg-white focus:outline-none"
               >
+                <option value="">بلا مندوب</option>
                 {family.delegate && !delegatesList.some((d) => String(d.id) === String(family.delegate.id)) && (
                   <option value={family.delegate.id}>{family.delegate.name}</option>
                 )}
@@ -663,7 +684,7 @@ export function VisitModal({ family, onClose, onConfirm }) {
     e.preventDefault();
     if (!note.trim()) return;
     onConfirm(family.id, {
-      date: '2026-11-15',
+      date: localToday(),
       delegateName: family.delegate?.name ?? 'المندوب',
       note: note.trim(),
     });

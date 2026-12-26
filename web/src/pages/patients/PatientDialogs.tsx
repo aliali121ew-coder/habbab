@@ -1,3 +1,5 @@
+import { AdPick } from '../ads/AdPick';
+import { getDispense } from '../../dispense';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { CheckCircle2, ClipboardList, HandCoins, HeartHandshake, Pill, Search, Stethoscope, User, UserCheck, UserPlus, X, type LucideIcon } from 'lucide-react';
 import { formatNumber } from '../../format';
@@ -26,7 +28,7 @@ function Sheet({ title, sub, icon, onClose, onSubmit, busy, error, submit, child
           <span className="pdl-head-icon" aria-hidden>{icon}</span>
           <div className="pdl-head-text">
             <h2 id="pdl-title">{title}</h2>
-            <p>{sub}</p>
+            {sub && <p>{sub}</p>}
           </div>
           <button type="button" className="pdl-x" onClick={() => ref.current?.close()} aria-label="إغلاق"><X size={18} aria-hidden /></button>
         </header>
@@ -53,12 +55,12 @@ function Field({ label, wide, children, hint }: { label: string; wide?: boolean;
 }
 
 /** One group of fields in the wide dialog: a tinted icon, a title and a line of help. */
-function Card({ icon: Icon, tone, title, hint, children }: { icon: LucideIcon; tone: string; title: string; hint: string; children: ReactNode }) {
+function Card({ icon: Icon, tone, title, children }: { icon: LucideIcon; tone: string; title: string; children: ReactNode }) {
   return (
     <section className={`pdl-card tone-${tone}`}>
       <header className="pdl-card-head">
         <span className="pdl-card-ic" aria-hidden><Icon size={18} /></span>
-        <div><h3>{title}</h3><p>{hint}</p></div>
+        <div><h3>{title}</h3></div>
       </header>
       <div className="pdl-card-body">{children}</div>
     </section>
@@ -103,8 +105,8 @@ function DelegateList({ value, onPick }: { value: string; onPick: (name: string)
 }
 
 /** A new patient. The four-part name is what other foundations' files are matched on. */
-export function AddPatientDialog({ onClose, onSave }: { onClose: () => void; onSave: (patient: PatientInput) => Promise<void> }) {
-  const [form, setForm] = useState({ name: '', gender: '' as '' | 'male' | 'female', age: '', condition: '', phone: '', address: '', notes: '' });
+export function AddPatientDialog({ start, onClose, onSave }: { start?: { name: string; phone: string } | null; onClose: () => void; onSave: (patient: PatientInput) => Promise<void> }) {
+  const [form, setForm] = useState({ name: start?.name ?? '', gender: '' as '' | 'male' | 'female', age: '', condition: '', phone: start?.phone ?? '', address: '', notes: '' });
   const [follow, setFollow] = useState<{ familyId: number | null; delegateId: number | null }>({ familyId: null, delegateId: null });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -131,11 +133,11 @@ export function AddPatientDialog({ onClose, onSave }: { onClose: () => void; onS
     }
   };
   return (
-    <Sheet title="إضافة مريض" sub="ملف جديد في سجل المرضى" icon={<UserPlus size={22} />} onClose={onClose} onSubmit={submit} busy={busy} error={error}
-      submit="حفظ المريض" variant="cards" note="الحقول المعلّمة بـ * مطلوبة، والباقي يمكن إكماله لاحقاً.">
-      <Card icon={User} tone="blue" title="بيانات المريض" hint="الاسم كما في الهوية">
-        <Field label="اسم المريض الرباعي *" wide hint="يُستخدم لمعرفة إن كان المريض مسجّلاً عند مؤسسة أخرى.">
-          <input value={form.name} onChange={set('name')} required minLength={3} maxLength={120} placeholder="مثال: علي حسين كاظم الموسوي" autoComplete="off" />
+    <Sheet title="إضافة مريض" sub="" icon={<UserPlus size={22} />} onClose={onClose} onSubmit={submit} busy={busy} error={error}
+      submit="حفظ المريض" variant="cards">
+      <Card icon={User} tone="blue" title="بيانات المريض">
+        <Field label="اسم المريض الرباعي *" wide>
+          <input value={form.name} onChange={set('name')} required minLength={3} maxLength={120} autoComplete="off" />
         </Field>
         <Field label="الجنس">
           <div className="pdl-seg" role="group" aria-label="الجنس">
@@ -146,24 +148,24 @@ export function AddPatientDialog({ onClose, onSave }: { onClose: () => void; onS
           </div>
         </Field>
         <Field label="العمر">
-          <input value={form.age} onChange={set('age')} inputMode="numeric" maxLength={3} placeholder="سنة" />
+          <input value={form.age} onChange={set('age')} inputMode="numeric" maxLength={3} />
         </Field>
       </Card>
-      <Card icon={Stethoscope} tone="rose" title="الحالة والتواصل" hint="المرض وكيف نصل إليه">
+      <Card icon={Stethoscope} tone="rose" title="الحالة والتواصل">
         <Field label="الحالة المرضية" wide>
-          <input value={form.condition} onChange={set('condition')} maxLength={120} placeholder="مثال: فشل كلوي — غسيل أسبوعي" />
+          <input value={form.condition} onChange={set('condition')} maxLength={120} />
         </Field>
         <Field label="رقم الهاتف" wide>
-          <input value={form.phone} onChange={set('phone')} inputMode="tel" dir="ltr" maxLength={20} placeholder="07xx xxx xxxx" />
+          <input value={form.phone} onChange={set('phone')} inputMode="tel" dir="ltr" maxLength={20} />
         </Field>
         <Field label="العنوان" wide>
-          <input value={form.address} onChange={set('address')} maxLength={200} placeholder="المنطقة / الحي" />
+          <input value={form.address} onChange={set('address')} maxLength={200} />
         </Field>
       </Card>
-      <Card icon={HeartHandshake} tone="green" title="المتابعة" hint="من يتابع المريض من المؤسسة">
+      <Card icon={HeartHandshake} tone="green" title="المتابعة">
         <div className="wide"><FollowFields familyId={follow.familyId} delegateId={follow.delegateId} onChange={setFollow} /></div>
         <Field label="ملاحظات" wide>
-          <textarea value={form.notes} onChange={set('notes')} maxLength={1000} rows={3} placeholder="ما يحتاج المندوب معرفته عن الحالة" />
+          <textarea value={form.notes} onChange={set('notes')} maxLength={1000} rows={3} />
         </Field>
       </Card>
     </Sheet>
@@ -183,6 +185,7 @@ export function AidDialog({ patientName, currency, initial, onClose, onSave }: {
   const [doctor, setDoctor] = useState(initial?.doctor ?? '');
   const [delegate, setDelegate] = useState(initial?.delegate ?? '');
   const [note, setNote] = useState(initial?.note ?? '');
+  const [adId, setAdId] = useState<number | undefined>(() => (initial ? undefined : getDispense()?.id));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const total = digits(amounts.cash) + digits(amounts.medicine) + digits(amounts.exams);
@@ -195,7 +198,7 @@ export function AidDialog({ patientName, currency, initial, onClose, onSave }: {
     setBusy(true);
     setError('');
     try {
-      await onSave({ date, cash: digits(amounts.cash), medicine: digits(amounts.medicine), exams: digits(amounts.exams), doctor: doctor.trim(), delegate: delegate.trim(), note: note.trim() });
+      await onSave({ date, cash: digits(amounts.cash), medicine: digits(amounts.medicine), exams: digits(amounts.exams), doctor: doctor.trim(), delegate: delegate.trim(), note: note.trim(), adId });
     } catch (failure) {
       setError((failure as Error).message);
       setBusy(false);
@@ -208,8 +211,8 @@ export function AidDialog({ patientName, currency, initial, onClose, onSave }: {
   ] as const;
   return (
     <Sheet title={initial ? 'تعديل مساعدة' : 'تسجيل مساعدة'} sub={patientName} icon={<HandCoins size={22} />} onClose={onClose} onSubmit={submit} busy={busy} error={error}
-      submit={initial ? 'حفظ التعديل' : 'حفظ المساعدة'} variant="cards" note="أدخل مبلغاً واحداً على الأقل: نقد أو دواء أو كشفية.">
-      <Card icon={HandCoins} tone="green" title="المساعدة" hint="التاريخ وما قُدّم للمريض">
+      submit={initial ? 'حفظ التعديل' : 'حفظ المساعدة'} variant="cards">
+      <Card icon={HandCoins} tone="green" title="المساعدة">
         <Field label="تاريخ المساعدة" wide>
           <input type="date" value={date} max={today()} required onChange={(e) => setDate(e.target.value)} dir="ltr" className="pdl-date" />
         </Field>
@@ -222,16 +225,17 @@ export function AidDialog({ patientName, currency, initial, onClose, onSave }: {
           ))}
         </div>
         <p className="pdl-total wide"><span>المجموع</span><b><bdi>{formatNumber(total)}</bdi> {currency}</b></p>
+        {!initial && <div className="wide"><AdPick value={adId} onChange={setAdId} /></div>}
       </Card>
-      <Card icon={UserCheck} tone="blue" title="المندوب" hint="من سلّم المساعدة">
+      <Card icon={UserCheck} tone="blue" title="المندوب">
         <div className="wide pdl-dl-wrap"><DelegateList value={delegate} onPick={setDelegate} /></div>
       </Card>
-      <Card icon={ClipboardList} tone="rose" title="الطبيب والتفاصيل" hint="من فحص المريض وملاحظة قصيرة">
+      <Card icon={ClipboardList} tone="rose" title="الطبيب والتفاصيل">
         <Field label="الطبيب" wide>
-          <input value={doctor} onChange={(e) => setDoctor(e.target.value)} maxLength={120} placeholder="اسم الطبيب أو المستشفى" />
+          <input value={doctor} onChange={(e) => setDoctor(e.target.value)} maxLength={120} />
         </Field>
         <Field label="التفاصيل" wide>
-          <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} rows={2} placeholder="مثال: علاج شهر تشرين الثاني" />
+          <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} rows={2} />
         </Field>
       </Card>
     </Sheet>

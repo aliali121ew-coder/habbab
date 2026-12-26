@@ -1,3 +1,4 @@
+import { aidSaved } from '../dispense';
 // المرضى, from the server (/api/patients). Kept in memory only (personal data of the signed-in
 // foundation), so the patients page, a patient's file, the home page and the reports read it at
 // once after one of them loaded it.
@@ -85,8 +86,8 @@ export const createPatient = (patient: PatientInput, linkTo?: number) =>
   api<{ id: number }>('/patients', { method: 'POST', body: { ...patient, linkTo } }).then((d) => d.id);
 export const updatePatient = (id: number, patch: Partial<PatientInput>) => api(`/patients/${id}`, { method: 'PATCH', body: patch });
 
-export type AidInput = Pick<AidRecord, 'date' | 'cash' | 'medicine' | 'exams' | 'doctor' | 'delegate' | 'note'>;
-export const addAid = (id: number, aid: AidInput) => api(`/patients/${id}/aids`, { method: 'POST', body: aid });
+export type AidInput = Pick<AidRecord, 'date' | 'cash' | 'medicine' | 'exams' | 'doctor' | 'delegate' | 'note'> & { adId?: number };
+export const addAid = (id: number, aid: AidInput) => api(`/patients/${id}/aids`, { method: 'POST', body: aid }).then(aidSaved);
 export const updateAid = (id: number, aidId: number, aid: AidInput) => api(`/patients/${id}/aids/${aidId}`, { method: 'PATCH', body: aid });
 export const removeAid = (id: number, aidId: number) => api(`/patients/${id}/aids/${aidId}`, { method: 'DELETE' });
 

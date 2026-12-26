@@ -1,3 +1,4 @@
+import { aidSaved } from '../dispense';
 // العوائل المتعففة, from the server (/api/families). The list is kept in memory only (not on
 // the device: it is personal data and belongs to the signed-in foundation), so the home page,
 // the patients page and the family file can read it at once after the families page loaded it.
@@ -183,8 +184,8 @@ export async function createFamily(family, linkTo) {
 
 export const updateFamily = (id, patch) => api(`/families/${id}`, { method: 'PATCH', body: patch });
 export const payFamily = (id, payment) => api(`/families/${id}/payments`, {
-  method: 'POST', body: { date: payment.date, amount: payment.amount, type: payment.type, receivedBy: payment.receivedBy, by: payment.by },
-});
+  method: 'POST', body: { date: payment.date, amount: payment.amount, type: payment.type, receivedBy: payment.receivedBy, by: payment.by, adId: payment.adId },
+}).then(aidSaved);
 export const bulkPayFamilies = (ids) => api('/families/bulk-pay', { method: 'POST', body: { ids, date: new Date().toISOString().slice(0, 10) } });
 export const visitFamily = (id, visit) => api(`/families/${id}/visits`, { method: 'POST', body: { date: visit.date, delegateName: visit.delegateName, note: visit.note } });
 export const addMember = (id, member) => api(`/families/${id}/members`, { method: 'POST', body: member });

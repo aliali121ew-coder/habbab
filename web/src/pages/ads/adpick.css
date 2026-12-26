@@ -1,0 +1,8 @@
+.ad-pick { display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
+.ad-pick select { width: 100%; min-width: 0; padding: 10px 12px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--bar-active) 45%, transparent); background: transparent; color: inherit; font: inherit; font-size: 16px; }
+.ad-pick small { font-weight: 400; opacity: .75; }
+.dsp { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; padding: 12px 14px; border-radius: 16px; border: 1.5px solid var(--bar-active); background: color-mix(in srgb, var(--bar-active) 12%, transparent); }
+.dsp p { flex: 1; min-width: 0; margin: 0; display: grid; gap: 2px; font-size: 14px; }
+.dsp span { font-size: 12px; opacity: .8; }
+.dsp button { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 0; background: var(--bar-active); color: #fff; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; flex: none; }
+.dsp.done { border-color: #dc2626; background: color-mix(in srgb, #dc2626 12%, transparent); }

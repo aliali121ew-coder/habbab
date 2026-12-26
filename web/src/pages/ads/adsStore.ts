@@ -14,6 +14,8 @@ export const KINDS: { id: AdKind; label: string }[] = [
 ];
 
 export const kindLabel = (k: AdKind) => KINDS.find((x) => x.id === k)?.label ?? '';
+/** The category as the foundation named it; announcements from before categories show their kind. */
+export const catLabel = (a: { kind: AdKind; category?: string }) => a.category || kindLabel(a.kind);
 
 /** One of the built-in drawings, or the manager's own picture. */
 export type Picture = 'food' | 'medical' | 'family' | 'own';
@@ -22,6 +24,7 @@ export interface Ad {
   /** Empty until it is published. */
   id: string;
   kind: AdKind;
+  category?: string;
   /** A short word on the picture, such as «صحي» or «قيد التنفيذ». */
   tag: string;
   title: string;
@@ -40,6 +43,16 @@ export interface Ad {
   /** What it cost, as written, e.g. «6,000,000 د.ع». */
   cost?: string;
   createdAt: number;
+  /** How many people it can serve; 0 or missing for no limit. */
+  quota?: number;
+  /** How many have received it. */
+  given?: number;
+  /** Closed because the number was reached. */
+  full?: boolean;
+  /** When the offer closes (ISO, UTC); empty for no countdown. */
+  ends?: string;
+  /** When it was marked «تم الإنجاز»; missing while the work is still going on. */
+  doneAt?: number;
 }
 
 export const PRESET_IMAGES: { id: Picture; label: string; src: string }[] = [
@@ -50,7 +63,7 @@ export const PRESET_IMAGES: { id: Picture; label: string; src: string }[] = [
 
 /** The picture as a background. The built-in drawings keep their figure on the left, so a narrow
  *  frame shows that side instead of cutting the figure in half. */
-export const picture = (src: string) => ({
+export const picture = (src: string) => (!src ? { backgroundColor: 'color-mix(in srgb, var(--bar-active) 60%, #222)' } : {
   backgroundImage: `url(${src})`,
   ...(/\.svg|image\/svg/.test(src.slice(0, 200)) ? { backgroundPosition: '14% center' } : {}),
 });
@@ -58,15 +71,22 @@ export const picture = (src: string) => ({
 /** A date typed as digits (2026-12-18) keeps its order inside Arabic text. */
 export const dateText = (date: string) => (/^\d[\d\-/.]*$/.test(date.trim()) ? `\u2066${date.trim()}\u2069` : date);
 
-type ServerAd = Omit<Ad, 'id' | 'image' | 'createdAt'> & { id: number; image: string | null; created_at: string };
+/** Numbers inside a count or an amount are written with thousands separators: «6,000,000 د.ع». */
+export const withCommas = (text: string) =>
+  text.replace(/(?<=\d),(?=\d)/g, '').replace(/\d+/g, (n) => n.replace(/\B(?=(\d{3})+$)/g, ','));
 
-export async function fetchAds(): Promise<Ad[]> {
-  const { items } = await api<{ items: ServerAd[] }>('/announcements');
-  return items.map(({ id, image, created_at, ...a }) => ({
-    ...a, id: String(id), createdAt: Date.parse(created_at),
-    image: image ?? PRESET_IMAGES.find((p) => p.id === a.picture)?.src ?? slideFood,
-  }));
+type ServerAd = Omit<Ad, 'id' | 'image' | 'createdAt' | 'doneAt'> & { id: number; image: string | null; created_at: string; done_at: string | null };
+
+export async function fetchAdList(): Promise<{ ads: Ad[]; categories: string[] }> {
+  const { items, categories } = await api<{ items: ServerAd[]; categories: string[] }>('/announcements');
+  return { categories, ads: items.map(({ id, image, created_at, done_at, ...a }) => ({
+    ...a, id: String(id), createdAt: Date.parse(created_at), doneAt: done_at ? Date.parse(done_at) : undefined,
+    people: withCommas(a.people ?? ''), cost: withCommas(a.cost ?? ''),
+    image: image ?? PRESET_IMAGES.find((p) => p.id === a.picture)?.src ?? '',
+  })) };
 }
+export const fetchAds = () => fetchAdList().then((d) => d.ads);
+export const saveCategories = (list: string[]) => api('/announcements/categories/list', { method: 'PUT', body: { list } });
 
 function toBlob(dataUrl: string): Blob {
   const [head, body] = dataUrl.split(',');
@@ -75,12 +95,19 @@ function toBlob(dataUrl: string): Blob {
 
 /** Publishes a new announcement, or saves the changes to one, for every account of the foundation. */
 export async function publishAd(ad: Ad): Promise<void> {
-  const { id, image, createdAt: _, ...data } = ad;
+  const { id, image, createdAt: _, doneAt: __, given: _g, full: _f, ...data } = ad;
   const form = new FormData();
   form.set('data', JSON.stringify(data));
   if (ad.picture === 'own' && image.startsWith('data:')) form.set('image', toBlob(image), 'ad.jpg');
   await api(id ? `/announcements/${id}` : '/announcements', { method: id ? 'PUT' : 'POST', form });
 }
+export const setDone = (ad: Ad, done: boolean) => api(`/announcements/${ad.id}/done`, { method: 'PUT', body: { done } });
+
+/** A finished work stays in the large slide this long, then moves to «أعمال المؤسسة». */
+export const DONE_DAYS = 7;
+export const daysLeft = (ad: Ad) => Math.ceil((ad.doneAt! + DONE_DAYS * 86_400_000 - Date.now()) / 86_400_000);
+export const isMoved = (ad: Ad) => !!ad.doneAt && daysLeft(ad) <= 0;
+export const monthOf = (time: number) => { const d = new Date(time); return `${d.getFullYear()}-${d.getMonth() + 1}`; };
 export const deleteAd = (id: string) => api(`/announcements/${id}`, { method: 'DELETE' });
 export const setFeatured = (ad: Ad, featured: boolean) => api(`/announcements/${ad.id}/featured`, { method: 'PUT', body: { featured } });
 
@@ -167,3 +194,27 @@ export function compressImageFile(file: File): Promise<string> {
     reader.readAsDataURL(file);
   });
 }
+
+/** A family or patient found before handing out, with what they have received so far. */
+export interface Found {
+  kind: 'family' | 'patient';
+  id: number;
+  name: string;
+  /** The head of the family, or the patient's condition. */
+  detail: string | null;
+  fileNo: string;
+  region: string | null;
+  phone: string | null;
+  delegate: string | null;
+  times: number;
+  total: number;
+  lastVisit: string | null;
+  recent: { date: string; type: string | null; amount: number }[];
+  /** A family's aid by kind, over all its records. */
+  byType: { type: string; count: number; amount: number }[];
+  /** The family's last help requests. */
+  requests: { title: string; status: 'pending' | 'review' | 'approved' | 'rejected'; date: string; delivered: number }[];
+  /** The announcements already received from. */
+  received: number[];
+}
+export const lookupPeople = (q: string) => api<{ items: Found[] }>(`/announcements/lookup?q=${encodeURIComponent(q)}`).then((d) => d.items);

@@ -2,6 +2,7 @@ import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../env';
 import { requireRole } from '../lib/auth';
+import { checkQuota, recipientStmt } from '../lib/adQuota';
 import { all, auditDetail, auditStmt, batch, diff, fid, first, stmt } from '../lib/db';
 import { fail, idParam, readJson, zPastDate } from '../lib/http';
 import { currentMonth, normalizeName } from '../lib/text';
@@ -467,16 +468,19 @@ const zPayment = z.object({
   type: z.string().trim().min(2).max(60),
   receivedBy: z.string().trim().max(120).optional(),
   by: z.string().trim().max(120).optional(),
+  adId: z.number().int().positive().optional(),
 });
 
 families.post('/:id/payments', async (c) => {
   const id = idParam(c.req.param('id'));
   const body = await readJson(c, zPayment);
   const family = await loadFamily(c, id);
+  if (body.adId) await checkQuota(c, body.adId, { family: id });
   await batch(c, [
     stmt(c, `INSERT INTO family_payments (foundation_id, family_id, paid_on, month, amount, type, received_by, paid_by, created_by)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       fid(c), id, body.date, body.date.slice(0, 7), body.amount, body.type, body.receivedBy ?? null, body.by ?? null, c.get('user').id),
+    ...(body.adId ? [recipientStmt(c, body.adId, { family: id }, 'payment')] : []),
     auditStmt(c, 'pay', 'family', id, auditDetail(family.name, undefined, JSON.stringify({ amount: body.amount, type: body.type }))),
   ]);
   return c.json({ ok: true }, 201);

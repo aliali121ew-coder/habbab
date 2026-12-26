@@ -190,6 +190,16 @@ export const requireSystem: MiddlewareHandler<AppEnv> = async (c, next) => {
   await next();
 };
 
+/** «القلم»: a manager, or an account the manager gave it to (read fresh, so it counts at once). */
+export const requireAdsEditor: MiddlewareHandler<AppEnv> = async (c, next) => {
+  const user = c.get('user');
+  if (user.role !== 'admin') {
+    const row = await first<{ can_edit_ads: number }>(c, 'SELECT can_edit_ads FROM users WHERE id = ? AND active = 1', user.id);
+    if (!row?.can_edit_ads) fail(403, 'ليست لديك صلاحية لهذا الإجراء');
+  }
+  await next();
+};
+
 export function requireRole(...roles: Role[]): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     if (!roles.includes(c.get('user').role)) fail(403, 'ليست لديك صلاحية لهذا الإجراء');

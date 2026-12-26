@@ -93,8 +93,8 @@ dialog.afm .afm-cancel, dialog.afm .afm-save { display: inline-flex; align-items
 
 @media (max-width: 1080px) { .afm-body { grid-template-columns: 1fr 1fr; } .afm-card.tone-c { grid-column: 1 / -1; } }
 @media (max-width: 767px) {
-  .afm { width: 100vw; max-width: 100vw; max-height: 100dvh; border-radius: 26px 26px 0 0; margin: auto 0 0; }
-  .afm-head { padding: 18px; gap: 12px; flex-wrap: wrap; }
+  .afm { width: calc(100% - 24px); max-width: calc(100% - 24px); max-height: calc(100dvh - 32px); border-radius: 26px; margin: auto; }
+  .afm-head { flex: none; padding: 14px 16px; gap: 12px; flex-wrap: wrap; }
   .afm-head-ic { width: 46px; height: 46px; border-radius: 15px; }
   .afm-head h2 { font-size: 18px; }
   .afm-head-sum { order: 5; width: 100%; display: flex; justify-content: space-between; align-items: center; padding: 8px 14px; }
@@ -107,3 +107,7 @@ dialog.afm .afm-cancel, dialog.afm .afm-save { display: inline-flex; align-items
 @media (prefers-reduced-motion: reduce) { .afm[open] { animation: none; } }
 
 :root[data-theme="dark"] .afm { --afm-bg: #141a26; }
+
+/* No scrollbar inside the window: the lists scroll by touch and wheel. */
+.afm-body { scrollbar-width: none; }
+.afm-body::-webkit-scrollbar { display: none; }

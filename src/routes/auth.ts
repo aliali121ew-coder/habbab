@@ -422,8 +422,8 @@ auth.get('/me', requireAuth, async (c) => {
   const limit = await c.env.API_LIMITER?.limit({ key: String(session.id) });
   if (limit && !limit.success) fail(429, 'طلبات كثيرة، انتظر قليلاً');
   const [row, place] = await Promise.all([
-    first<{ id: number; full_name: string; role: Role; must_change_password: number; foundation_id: number; can_contests: number; can_awards: number }>(
-      c, 'SELECT id, full_name, role, must_change_password, foundation_id, can_contests, can_awards FROM users WHERE id = ?', session.id,
+    first<{ id: number; full_name: string; role: Role; must_change_password: number; foundation_id: number; can_contests: number; can_awards: number; can_edit_ads: number }>(
+      c, 'SELECT id, full_name, role, must_change_password, foundation_id, can_contests, can_awards, can_edit_ads FROM users WHERE id = ?', session.id,
     ),
     first<{ name: string; status: string; features: string | null }>(
       c, 'SELECT name, status, features FROM foundations WHERE id = ?', session.foundation,
@@ -445,6 +445,7 @@ auth.get('/me', requireAuth, async (c) => {
     // what the account may do beyond its role; a manager has both
     can_contests: row.role === 'admin' || row.can_contests === 1,
     can_awards: row.role === 'admin' || row.can_awards === 1,
+    can_edit_ads: row.role === 'admin' || row.can_edit_ads === 1,
   });
 });
 

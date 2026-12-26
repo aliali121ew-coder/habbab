@@ -2,6 +2,7 @@ import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../env';
 import { requireRole } from '../lib/auth';
+import { checkQuota, recipientStmt } from '../lib/adQuota';
 import { all, auditDetail, auditStmt, batch, diff, fid, first, stmt } from '../lib/db';
 import { fail, idParam, readJson, zPastDate } from '../lib/http';
 import { normalizeName } from '../lib/text';
@@ -373,6 +374,7 @@ const zAid = z.object({
   doctor: z.string().trim().max(120).optional(),
   delegate: z.string().trim().max(120).optional(),
   note: z.string().trim().max(500).optional(),
+  adId: z.number().int().positive().optional(),
 }).refine((a) => a.cash + a.medicine + a.exams > 0, { message: 'أدخل مبلغاً واحداً على الأقل' });
 
 const aidNote = (a: { cash: number; medicine: number; exams: number }) => JSON.stringify({ cash: a.cash, medicine: a.medicine, exams: a.exams });
@@ -381,10 +383,12 @@ patients.post('/:id/aids', async (c) => {
   const id = idParam(c.req.param('id'));
   const body = await readJson(c, zAid);
   const patient = await loadPatient(c, id);
+  if (body.adId) await checkQuota(c, body.adId, { patient: id });
   await batch(c, [
     stmt(c, `INSERT INTO patient_aids (foundation_id, patient_id, given_on, cash, medicine, exams, doctor, delegate, note, created_by)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       fid(c), id, body.date, body.cash, body.medicine, body.exams, body.doctor ?? null, body.delegate ?? null, body.note ?? null, c.get('user').id),
+    ...(body.adId ? [recipientStmt(c, body.adId, { patient: id }, 'aid')] : []),
     auditStmt(c, 'aid', 'patient', id, auditDetail(patient.name, undefined, aidNote(body))),
   ]);
   return c.json({ ok: true }, 201);

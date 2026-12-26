@@ -1,0 +1,51 @@
+/* «صرف دفعة» on a phone: the same fields, packed so the window fits the screen. */
+@media (max-width: 767px) {
+  .pay-dlg { max-height: calc(100dvh - 24px); overflow-y: auto; }
+  .pay-dlg .pay-head { align-items: center; padding: 10px 14px; }
+  .pay-dlg .pay-head > div > span { width: 36px; height: 36px; border-radius: 12px; }
+  .pay-dlg .pay-head h2 { font-size: 14px; white-space: nowrap; }
+  .pay-dlg .pay-head h2 + span { white-space: nowrap; }
+  .pay-dlg .pay-head p { margin: 0; }
+  .pay-dlg .pay-body { padding: 10px 14px; }
+  .pay-dlg .pay-body > * + * { margin-top: 10px; }
+  .pay-dlg .pay-sum { padding: 6px; }
+  .pay-dlg .pay-sum dt { font-size: 10px; white-space: nowrap; }
+  .pay-dlg .pay-sum dd { margin: 0; }
+  .pay-dlg .pay-types { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .pay-dlg .pay-types button { gap: 3px; padding: 6px 2px; border-radius: 14px; }
+  .pay-dlg .pay-types button > span:first-child { width: 26px; height: 26px; border-radius: 9px; }
+  .pay-dlg .pay-types button > span:last-child { font-size: 10px; line-height: 1.5; }
+  .pay-dlg #fam-pay-amount { height: 42px; }
+  .pay-dlg .pay-presets { flex-wrap: nowrap; overflow-x: auto; margin-top: 6px; }
+  .pay-dlg .pay-presets button { flex: none; }
+  .pay-dlg .pay-who { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .pay-dlg .pay-who input { min-width: 0; padding-inline: 8px; }
+  .pay-dlg .ad-pick small { display: none; }
+  .pay-dlg .ad-pick select { padding-block: 6px; }
+  .pay-dlg .pay-foot button { white-space: nowrap; }
+  .pay-dlg .pay-foot > span { min-width: 0; font-size: 10px; }
+  .pay-dlg .pay-foot { position: sticky; bottom: 0; z-index: 2; padding: 8px 14px; background: var(--surface, #fff); }
+}
+
+/* On a computer the window is wide: the kinds of payment on one side, the figures and fields on the other. */
+@media (min-width: 768px) {
+  .pay-dlg { width: min(900px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto; border-radius: 28px; }
+  .pay-dlg .pay-head { align-items: center; padding: 18px 26px; border: 0; background: linear-gradient(130deg, var(--bar-active), color-mix(in srgb, var(--bar-active) 66%, #0b1020)); }
+  .pay-dlg .pay-head > div > span { width: 52px; height: 52px; border-radius: 18px; background: rgb(255 255 255 / 18%); box-shadow: none; }
+  .pay-dlg .pay-head h2 { font-size: 20px; color: #fff; }
+  .pay-dlg .pay-head p { font-size: 13px; color: rgb(255 255 255 / 85%); }
+  .pay-dlg .pay-head h2 + span { background: rgb(255 255 255 / 18%); color: #fff; box-shadow: none; }
+  .pay-dlg .pay-head > button { width: 38px; height: 38px; border: 0; border-radius: 50%; background: rgb(255 255 255 / 18%); color: #fff; }
+  .pay-dlg .pay-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); grid-template-rows: repeat(3, auto) 1fr; gap: 16px 22px; align-items: start; padding: 22px 26px; }
+  .pay-dlg .pay-body > * { margin: 0; }
+  .pay-dlg .pay-body > :nth-child(2) { grid-column: 1; grid-row: 1 / -1; align-self: stretch; display: flex; flex-direction: column; padding: 16px; border-radius: 22px; background: color-mix(in srgb, var(--bar-active) 6%, transparent); }
+  .pay-dlg .pay-body > :not(:nth-child(2)) { grid-column: 2; }
+  .pay-dlg .pay-types { flex: 1; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 10px; }
+  .pay-dlg .pay-types button { flex-direction: row; justify-content: flex-start; gap: 10px; padding: 10px 12px; text-align: start; }
+  .pay-dlg .pay-types button > span:first-child { flex: none; width: 40px; height: 40px; }
+  .pay-dlg .pay-types button > span:last-child { font-size: 12.5px; }
+  .pay-dlg .pay-sum { padding: 14px 8px; border-color: color-mix(in srgb, var(--bar-active) 22%, transparent); }
+  .pay-dlg .pay-sum dd { font-size: 16px; }
+  .pay-dlg .ad-pick select { padding-block: 8px; }
+  .pay-dlg .pay-foot { position: sticky; bottom: 0; z-index: 2; padding: 14px 26px; }
+}

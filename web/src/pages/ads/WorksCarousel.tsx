@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { ArrowLeft, ChevronLeft, ChevronRight, MapPin } from 'lucide-react';
-import { dateText, kindLabel, picture, type Ad } from './adsStore';
+import { dateText, catLabel, picture, type Ad } from './adsStore';
+import { AdPic } from './AdPic';
+import { numDate } from '../../format';
 
 const AUTO_MS = 4500;
 const STEP_PX = 115; // about how far apart the stacked cards sit
@@ -14,7 +16,9 @@ const mod = (a: number, m: number) => ((a % m) + m) % m;
  *  They turn on their own, and a card behind comes to the front when the mouse passes over it.
  *  The wider the screen, the more cards stand on each side (the works repeat round when there are
  *  fewer), always overlapping and always reaching the section's two edges. */
-export function WorksCarousel({ works, onOpen, paused }: { works: Ad[]; onOpen: (ad: Ad) => void; paused: boolean }) {
+export function WorksCarousel({ works, months, month, onMonth, onOpen, paused }: {
+  works: Ad[]; months: string[]; month: string; onMonth: (m: string) => void; onOpen: (ad: Ad) => void; paused: boolean;
+}) {
   const [center, setCenter] = useState(0);
   const hoverTimer = useRef<number | undefined>(undefined);
   const settleAt = useRef(0);
@@ -70,7 +74,6 @@ export function WorksCarousel({ works, onOpen, paused }: { works: Ad[]; onOpen: 
     return () => el.removeEventListener('wheel', onWheel);
   }, [n]);
 
-  if (!n) return null;
   const go = (d: number) => setCenter((c) => c + d);
   const slots: number[] = [];
   for (let o = -side; o <= side; o += 1) slots.push(center + o);
@@ -87,7 +90,13 @@ export function WorksCarousel({ works, onOpen, paused }: { works: Ad[]; onOpen: 
           </div>
         )}
       </div>
-      <div className="ads-works" ref={stage} style={{ '--step': `${step}px`, '--shrink': shrink } as CSSProperties}
+      {months.length > 1 && (
+        <div className="ads-months" role="group" aria-label="الشهر">
+          {months.map((m) => <button key={m} type="button" className={m === month ? 'on' : ''} aria-pressed={m === month} onClick={() => onMonth(m)}>{dateText(m)}</button>)}
+        </div>
+      )}
+      {!n && <p className="ads-works-none">لا توجد أعمال منجزة في شهر {dateText(month)}</p>}
+      {n > 0 && <div className="ads-works" ref={stage} style={{ '--step': `${step}px`, '--shrink': shrink } as CSSProperties}
         onTouchStart={(e) => { touchX.current = e.touches[0].clientX; }}
         onTouchEnd={(e) => {
           if (touchX.current == null) return;
@@ -119,7 +128,7 @@ export function WorksCarousel({ works, onOpen, paused }: { works: Ad[]; onOpen: 
                 }, 120);
               }}
               onPointerLeave={() => { window.clearTimeout(hoverTimer.current); hoverTimer.current = undefined; }}>
-              <div className="ads-work-pic" style={picture(w.image)}><span className="ads-tag">{w.tag || kindLabel(w.kind)}</span></div>
+              <div className="ads-work-pic" style={picture(w.image)}><AdPic src={w.image} /><span className="ads-tag">{w.tag || catLabel(w)}</span></div>
               <div className="ads-work-body">
                 <h4>{w.title}</h4>
                 {w.place && <p className="ads-work-place"><MapPin size={13} aria-hidden />{w.place}</p>}
@@ -131,7 +140,7 @@ export function WorksCarousel({ works, onOpen, paused }: { works: Ad[]; onOpen: 
                 )}
                 <dl className="ads-work-nums">
                   <div><dt>المستفيدون</dt><dd>{w.people || '—'}</dd></div>
-                  <div><dt>الحالة</dt><dd>{w.stage || 'مكتمل'}</dd></div>
+                  <div><dt>تاريخ الإنجاز</dt><dd>{dateText(numDate(new Date(w.doneAt!)))}</dd></div>
                 </dl>
                 <div className="ads-work-foot">
                   <div>
@@ -147,7 +156,7 @@ export function WorksCarousel({ works, onOpen, paused }: { works: Ad[]; onOpen: 
             </article>
           );
         })}
-      </div>
+      </div>}
     </section>
   );
 }

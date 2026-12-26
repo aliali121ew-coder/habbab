@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../env';
-import { requireRole } from '../lib/auth';
+import { requireAdsEditor } from '../lib/auth';
 import { edgeCached } from '../lib/cache';
 import { auditDetail, auditStmt, batch, fid, first, stmt } from '../lib/db';
 import { readJson } from '../lib/http';
@@ -39,7 +39,7 @@ impact.get('/', async (c) => {
   return c.json({ auto, manual });
 });
 
-impact.put('/', requireRole('admin'), async (c) => {
+impact.put('/', requireAdsEditor, async (c) => {
   const next = await readJson(c, zImpact);
   const kept = Object.fromEntries(Object.entries(next).filter(([, v]) => v !== null));
   await batch(c, [

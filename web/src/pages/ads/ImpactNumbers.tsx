@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Banknote, Check, HandHeart, HeartPulse, House, Pencil, Users, type LucideIcon } from 'lucide-react';
+import { Banknote, Check, HandHeart, HeartPulse, House, Pencil, RotateCcw, Users, type LucideIcon } from 'lucide-react';
 import { api } from '../../api';
 import { Modal } from './AdDialogs';
 
@@ -93,22 +93,27 @@ function NumbersEditor({ data, onClose, onSaved }: { data: Impact; onClose: () =
   return (
     <Modal label="تغيير الأرقام" onClose={onClose}>
       <form className="ads-nums-form" onSubmit={submit}>
-        <h2>تغيير الأرقام</h2>
-        <p>الخانة الفارغة تأخذ رقمها من سجلات المؤسسة وتتغير معها.</p>
-        {ITEMS.map(({ id, label, Icon }) => (
-          <div className="ads-row" key={id}>
-            <label>
-              <i aria-hidden><Icon size={17} /></i>
-              <span>{label}</span>
-              <input inputMode="numeric" value={text[id] && n(Number(text[id]))} placeholder={`${n(data.auto[id])} (من السجلات)`}
-                onChange={(e) => setText({ ...text, [id]: digits(e.target.value) })} />
-            </label>
-            {text[id] && <button type="button" className="ads-today" onClick={() => setText({ ...text, [id]: '' })}>تلقائي</button>}
-          </div>
-        ))}
+        <header>
+          <i aria-hidden><Pencil size={18} /></i>
+          <h2>تغيير الأرقام</h2>
+        </header>
+        <div className="ads-nf-grid">
+          {ITEMS.map(({ id, label, unit, Icon }) => (
+            <div className={`ads-nf ${id}`} key={id}>
+              <label>
+                <span><Icon size={16} aria-hidden />{label}{unit && <small>{unit}</small>}</span>
+                <input inputMode="numeric" dir="ltr" value={text[id] && n(Number(text[id]))} placeholder={n(data.auto[id])}
+                  onChange={(e) => setText({ ...text, [id]: digits(e.target.value) })} />
+              </label>
+              {text[id]
+                ? <button type="button" onClick={() => setText({ ...text, [id]: '' })}><RotateCcw size={13} aria-hidden />إرجاع للتلقائي</button>
+                : <em>تلقائي من السجلات</em>}
+            </div>
+          ))}
+        </div>
         {error && <p className="ads-err" role="alert">{error}</p>}
-        <div className="ads-det-acts">
-          <button type="submit" className="ads-btn solid" disabled={busy}><Check size={17} aria-hidden />حفظ</button>
+        <div className="ads-nf-acts">
+          <button type="submit" className="ads-btn solid" disabled={busy}><Check size={17} aria-hidden />{busy ? 'جارٍ الحفظ…' : 'حفظ'}</button>
           <button type="button" className="ads-btn soft" onClick={onClose}>إلغاء</button>
         </div>
       </form>

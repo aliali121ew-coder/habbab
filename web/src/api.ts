@@ -24,6 +24,8 @@ export interface Me {
   /** May open contests / hand prizes over: always for a manager, otherwise as the manager granted. */
   can_contests?: boolean;
   can_awards?: boolean;
+  /** «القلم»: may change announcements and the foundation's figures. */
+  can_edit_ads?: boolean;
 }
 
 export interface MonthTotal {

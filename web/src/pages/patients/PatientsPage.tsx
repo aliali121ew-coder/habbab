@@ -1,3 +1,4 @@
+import { clearRegister, peekRegister } from '../../dispense';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -117,7 +118,9 @@ const lastDate = (patient: Patient, last?: AidRecord) => last?.date ?? patient.c
 
 export function PatientsPage({ me }: { me: Me }) {
   const brand = useBranding();
-  const [adding, setAdding] = useState(false);
+  const [asked] = useState(() => peekRegister('patients'));
+  const [adding, setAdding] = useState(() => !!asked);
+  useEffect(clearRegister, []);
   const [pendingMatch, setPendingMatch] = useState<{ patient: PatientInput; matches: { id: number; foundation: string; region: null }[] } | null>(null);
   const [aidFor, setAidFor] = useState<Patient | null>(null);
   const [notice, setNotice] = useState('');
@@ -236,6 +239,11 @@ export function PatientsPage({ me }: { me: Me }) {
       {(notice || failure || error) && (
         <p className={`pt-notice${failure || error ? ' is-error' : ''}`} role={failure || error ? 'alert' : 'status'}>{failure || error || notice}</p>
       )}
+
+      {/* On a phone the header above is hidden, so «إضافة مريض» is the first thing on the page. */}
+      <button type="button" className="pt-add pt-m-add" onClick={() => setAdding(true)}>
+        <UserPlus size={18} aria-hidden /> إضافة مريض
+      </button>
 
       <section className="pt-cards" aria-label="الملخص">
         <article className="pt-card" data-tone="violet">
@@ -437,9 +445,6 @@ export function PatientsPage({ me }: { me: Me }) {
             </footer>
           )}
 
-          <button type="button" className="pt-add pt-m-add" onClick={() => setAdding(true)}>
-            <UserPlus size={18} aria-hidden /> إضافة مريض
-          </button>
 
           {/* Mobile-only compact cards matching Expenses style */}
           <div className="pt-m-list" role="list" aria-label="قائمة المرضى">
@@ -470,13 +475,9 @@ export function PatientsPage({ me }: { me: Me }) {
                     <ChevronLeft size={16} className="pt-m-card-chev" aria-hidden />
                   </div>
                   <div className="pt-m-card-foot">
-                    <span className="pt-m-card-meta">
-                      <span><FileText size={12} aria-hidden /><bdi>{patient.records.length}</bdi> {patient.records.length === 1 ? 'مراجعة' : 'مراجعات'}</span>
-                      <span><CalendarDays size={12} aria-hidden /><DateText iso={lastDate(patient, last)} /></span>
-                    </span>
-                    <b className="pt-m-card-amt">
-                      <bdi>{formatNumber(grandTotal)}</bdi> <span>{me.currency}</span>
-                    </b>
+                    <span><small>المراجعات</small><b><bdi>{patient.records.length}</bdi></b></span>
+                    <span><small>آخر مراجعة</small><b><DateText iso={lastDate(patient, last)} /></b></span>
+                    <span className="sum"><small>المجموع ({me.currency})</small><b><bdi>{formatNumber(grandTotal)}</bdi></b></span>
                   </div>
                 </button>
               );
@@ -988,7 +989,7 @@ export function PatientsPage({ me }: { me: Me }) {
         document.body,
       )}
 
-      {adding && <AddPatientDialog onClose={() => setAdding(false)} onSave={startCreate} />}
+      {adding && <AddPatientDialog start={asked} onClose={() => setAdding(false)} onSave={startCreate} />}
       {pendingMatch && (
         <MatchDialog
           kind="patient"

@@ -22,10 +22,6 @@ export function FollowFields({ familyId, delegateId, onChange }: {
 }) {
   const links = usePatientLinks();
   const family = links?.families.find((f) => f.id === familyId);
-  const who = delegateId
-    ? `يتابعه ${links?.delegates.find((d) => d.id === delegateId)?.name ?? 'المندوب المختار'} مباشرة.`
-    : family?.delegate ? `يتابعه مندوب العائلة: ${family.delegate}.`
-      : 'بلا مندوب: يراه موظفو المؤسسة فقط.';
   return (
     <div className="pfw">
       <label className="pfw-field">
@@ -42,7 +38,6 @@ export function FollowFields({ familyId, delegateId, onChange }: {
           {links?.delegates.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
         </select>
       </label>
-      <p className="pfw-who">{who}</p>
     </div>
   );
 }

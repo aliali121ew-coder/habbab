@@ -259,7 +259,7 @@ export function FamiliesTable({
                   <td className="px-4 py-3.5 whitespace-nowrap">
                     <div className="flex items-center gap-2.5">
                       <DelegateAvatar delegate={family.delegate} size="md" />
-                      <p className="min-w-0 truncate text-sm font-semibold text-slate-700">{family.delegate?.name}</p>
+                      <p className="min-w-0 truncate text-sm font-semibold text-slate-700">{family.delegate?.name ?? 'بلا مندوب'}</p>
                     </div>
                   </td>
 

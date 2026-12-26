@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { useBranding } from '../../branding';
 import { PictureSheet, loadImage, round, wrap } from '../contests/ShareSheet';
-import { dateText, kindLabel, type Ad } from './adsStore';
+import { dateText, catLabel, type Ad } from './adsStore';
 
 const FONT = '"Noto Kufi Arabic Variable", "Noto Kufi Arabic", sans-serif';
 const DECO = '"Reem Kufi", "Noto Kufi Arabic Variable", sans-serif';
@@ -45,7 +45,7 @@ async function drawAd(ad: Ad, foundation: string, address: string | null): Promi
   title.forEach((line, i) => ctx.fillText(line, right, y + i * 88));
   ctx.font = `700 30px ${FONT}`;
   let x = right;
-  for (const t of [kindLabel(ad.kind), ad.tag].filter(Boolean)) {
+  for (const t of [catLabel(ad), ad.tag].filter(Boolean)) {
     const w = ctx.measureText(t).width + 44;
     round(ctx, x - w, y - 142, w, 56, 28); ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fill();
     ctx.fillStyle = '#fff'; ctx.fillText(t, x - 22, y - 103);
@@ -60,7 +60,7 @@ async function drawAd(ad: Ad, foundation: string, address: string | null): Promi
   const meta = [ad.place, dateText(ad.date)].filter(Boolean).join('  ·  ');
   if (meta) { y += 66; ctx.fillStyle = '#6b7280'; ctx.font = `700 32px ${FONT}`; ctx.fillText(wrap(ctx, meta, cw - 120, 1)[0], right, y); }
 
-  const facts = ([['المستفيدون', ad.people], ['الكلفة', ad.cost], ['المرحلة', ad.stage]] as [string, string | undefined][]).filter(([, v]) => v);
+  const facts = ([['المستفيدون', ad.people], ['الكلفة', ad.cost]] as [string, string | undefined][]).filter(([, v]) => v);
   if (facts.length) {
     y += 40;
     const gap = 18, w = (cw - 100 - gap * (facts.length - 1)) / facts.length;
