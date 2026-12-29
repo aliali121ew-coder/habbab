@@ -1,3 +1,4 @@
+import type { Access } from './access';
 import { rememberPath } from './offlineSync';
 
 export type Role = 'admin' | 'accountant' | 'delegate' | 'health';
@@ -19,6 +20,8 @@ export interface Me {
   /** The user's own foundation. */
   home_foundation_id: number;
   features: Feature[];
+  /** What the account may do on each page (access.ts); a manager may do everything. */
+  access?: Access;
   /** مدير النظام */
   is_system: boolean;
   /** May open contests / hand prizes over: always for a manager, otherwise as the manager granted. */
@@ -70,6 +73,8 @@ export interface DelegateProfile {
   created_at: string;
   alive: number;
   deceased: number;
+  /** The FM serial printed as a barcode. */
+  code?: string | null;
   avatar_url: string | null;
 }
 
@@ -116,6 +121,12 @@ export interface SubscriberDetail {
   notes: string | null;
   created_at: string;
   payments: SubscriberPayment[];
+  /** The FM serial printed as a barcode. */
+  code: string | null;
+  join_date: string | null;
+  birth_year: number | null;
+  photo: string | null;
+  id_card: string | null;
 }
 
 export interface Page<T> {

@@ -28,7 +28,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const answer = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(answer.error || answer.message || 'تعذّر حذف الحساب، حاول مرة أخرى');
       form.reset();
-      show('تم حذف حسابك وكل بياناته نهائياً.', true);
+      show('تم حذف حسابك نهائياً.', true);
     } catch (error) {
       show(error instanceof Error ? error.message : 'تعذّر حذف الحساب، حاول مرة أخرى', false);
     } finally {

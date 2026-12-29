@@ -6,6 +6,8 @@
 // - Photos (/api/files/…): signed and never change, so cached once.
 // - Writes (POST, PATCH, DELETE) always go to the server; nothing is queued here.
 // The app deletes the data cache when anyone signs out (see localRecords.ts).
+// Written by the build (web/vite.config.ts): a new release is a new worker.
+const BUILD = '__BUILD__';
 const SHELL_CACHE = 'shell-v6';
 const DATA_CACHE = 'api-v1';
 const WORSHIP_AUDIO_CACHE = 'ahbab-worship-audio-v1';
@@ -18,6 +20,32 @@ const SHELL = [
   '/splash.css', '/splash.js', '/splash.webp', '/splash.mp4',
 ];
 let cacheEpoch = 0;
+
+// A build file the server no longer has can be answered with a web page: that is never the file.
+const isBuildFile = (response) => response.status === 200 && !(response.headers.get('content-type') || '').includes('text/html');
+
+// Build files carry a content hash, so one already on the device is not fetched again.
+async function keepBuildFile(cache, url) {
+  const hit = await cache.match(url);
+  if (hit && isBuildFile(hit)) return;
+  const response = await fetch(url);
+  if (!isBuildFile(response)) throw new Error(url);
+  await cache.put(url, response);
+}
+
+// Files of older releases, once the new release's own are all here.
+async function dropOldBuildFiles() {
+  const cache = await caches.open(SHELL_CACHE);
+  const saved = await cache.match('/precache.json');
+  const list = saved && await saved.json().catch(() => null);
+  if (!Array.isArray(list) || !list.length) return;
+  const keep = new Set(list);
+  const old = (await cache.keys()).filter((request) => {
+    const path = new URL(request.url).pathname;
+    return path.startsWith('/assets/') && !keep.has(path);
+  });
+  await Promise.all(old.map((request) => cache.delete(request)));
+}
 
 self.addEventListener('message', (event) => {
   if (event.data?.type === 'CLEAR_CACHE') {
@@ -42,13 +70,15 @@ self.addEventListener('install', (event) => {
         await cache.put('/', homeRes);
         for (const m of html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)) assets.add(m[1]);
       }
-      if (precacheRes && precacheRes.ok) {
-        const list = await precacheRes.json().catch(() => []);
-        if (Array.isArray(list)) for (const u of list) assets.add(u);
-      }
-      await Promise.allSettled([...assets].map((url) => cache.add(url)));
-    } catch {
-      // Offline during install: keep whatever SHELL already cached.
+      const list = precacheRes && precacheRes.ok ? await precacheRes.clone().json().catch(() => null) : null;
+      if (Array.isArray(list)) for (const u of list) assets.add(u);
+      const results = await Promise.allSettled([...assets].map((url) => keepBuildFile(cache, url)));
+      if (!Array.isArray(list) || results.some((r) => r.status === 'rejected')) throw new Error(`incomplete ${BUILD}`);
+      await cache.put('/precache.json', precacheRes);
+    } catch (error) {
+      // An update that did not arrive whole: the present worker stays, and the browser tries again
+      // later with only what is missing. On a first visit, whatever arrived is kept.
+      if (self.registration.active) throw error;
     }
     await self.skipWaiting();
   })());
@@ -63,6 +93,7 @@ self.addEventListener('activate', (event) => {
       .then((cache) => cache.keys().then((requests) => Promise.all(requests
         .filter((request) => new URL(request.url).pathname.startsWith('/api/worship/page/'))
         .map((request) => cache.delete(request)))))
+      .then(dropOldBuildFiles)
       .then(() => self.clients.claim()),
   );
 });
@@ -135,16 +166,17 @@ function dataNetworkFirst(event) {
 function cacheFirst(event, cacheName) {
   const { request } = event;
   return caches.match(request, { cacheName }).then((hit) => {
-    if (hit) return hit;
+    if (hit && isBuildFile(hit)) return hit;
     return fetch(request)
       .then((response) => {
-        if (response.ok && response.status === 200) {
+        if (response.status === 200 && !isBuildFile(response)) return new Response('', { status: 404 });
+        if (response.status === 200) {
           const copy = response.clone();
           event.waitUntil(caches.open(cacheName).then((cache) => cache.put(request, copy)));
         }
         return response;
       })
-      .catch(async () => (await caches.match(request)) || new Response('', { status: 503 }));
+      .catch(async () => new Response('', { status: 503 }));
   });
 }
 

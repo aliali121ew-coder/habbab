@@ -140,7 +140,7 @@ function ExpenseView({ item, status, change, currency, onEdit, onClose }: {
           ))}
         </dl>
         <footer className="exp-view-foot">
-          <button type="button" className="btn primary" onClick={onEdit}><Pencil size={16} aria-hidden /> تعديل القيد</button>
+          <button data-edit type="button" className="btn primary" onClick={onEdit}><Pencil size={16} aria-hidden /> تعديل القيد</button>
           <button type="button" className="btn" onClick={onClose}>إغلاق</button>
         </footer>
       </section>

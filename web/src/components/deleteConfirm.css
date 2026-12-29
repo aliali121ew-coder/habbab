@@ -1,0 +1,17 @@
+/* The delete warning with its five-second wait. */
+dialog.pt-del { box-sizing: border-box; width: min(400px, calc(100vw - 32px)); margin: auto; padding: 24px 22px 20px; border: 0; border-radius: 24px; background: var(--surface, #fff); color: var(--ink, #0f172a); text-align: center; font: inherit; box-shadow: 0 30px 70px -20px rgb(15 23 42 / 45%); }
+dialog.pt-del[open] { display: grid; justify-items: center; gap: 8px; }
+dialog.pt-del::backdrop { background: rgb(15 23 42 / 45%); backdrop-filter: blur(4px); }
+.pt-del-icon { display: grid; place-items: center; width: 68px; height: 68px; border-radius: 50%; color: #dc2626; background: rgb(220 38 38 / 11%); box-shadow: 0 0 0 8px rgb(220 38 38 / 5%); margin-bottom: 6px; }
+.pt-del h2 { margin: 0; font-size: 1.25rem; }
+.pt-del b { font-size: 1.05rem; color: #dc2626; }
+.pt-del p { margin: 0; font-size: .86rem; line-height: 1.8; opacity: .75; }
+.pt-del p.pt-del-error { opacity: 1; color: #dc2626; }
+.pt-del-bar { width: 100%; height: 5px; margin-top: 6px; border-radius: 99px; background: rgb(220 38 38 / 14%); overflow: hidden; }
+.pt-del-bar i { display: block; height: 100%; background: #dc2626; animation: pt-del-fill 5s linear forwards; }
+@keyframes pt-del-fill { from { width: 0; } to { width: 100%; } }
+.pt-del-acts { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; width: 100%; margin-top: 8px; }
+.pt-del-acts button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 48px; border-radius: 14px; border: 1px solid var(--line, #e2e8f0); background: none; color: inherit; font: inherit; font-weight: 800; cursor: pointer; }
+.pt-del-acts button.danger { border: 0; background: #dc2626; color: #fff; }
+.pt-del-acts button.danger:disabled { opacity: .5; cursor: default; }
+.pt-del-acts button { white-space: nowrap; font-size: .9rem; padding: 0 6px; }

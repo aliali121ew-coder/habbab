@@ -85,7 +85,8 @@ export function useLiveDelegates() {
 
 export function DelegateAvatar({ delegate, size = 'sm' }) {
   const [data, setData] = useState(() => cachedData ?? { list: [], byName: {}, byId: {} });
-  const [imgFailed, setImgFailed] = useState(false);
+  // The link that failed, not a yes/no: a photo missing from the server is asked for once, not again and again.
+  const [failedSrc, setFailedSrc] = useState(null);
 
   useEffect(() => {
     listeners.add(setData);
@@ -95,14 +96,11 @@ export function DelegateAvatar({ delegate, size = 'sm' }) {
 
   const nameKey = normName(delegate?.name);
   const idKey = delegate?.id != null ? String(delegate.id) : '';
-  const photoSrc = !imgFailed
-    ? (data.byName[nameKey] || (idKey && data.byId[idKey]) || delegate?.avatar || delegate?.avatar_url || null)
-    : null;
-
-  useEffect(() => { setImgFailed(false); }, [photoSrc]);
+  const photo = data.byName[nameKey] || (idKey && data.byId[idKey]) || delegate?.avatar || delegate?.avatar_url || null;
+  const photoSrc = photo === failedSrc ? null : photo;
 
   const tone = AVATAR_TONES[(delegate?.id ?? 0) % AVATAR_TONES.length];
-  const dim = size === 'md' ? 'h-9 w-9 text-xs' : 'h-7 w-7 text-[11px]';
+  const dim = size === 'lg' ? 'h-[76px] w-[76px] text-2xl' : size === 'md' ? 'h-9 w-9 text-xs' : 'h-7 w-7 text-[11px]';
   const initial = delegate?.name?.trim()?.charAt(0) || 'م';
 
   if (photoSrc) {
@@ -114,7 +112,7 @@ export function DelegateAvatar({ delegate, size = 'sm' }) {
         height={320}
         loading="lazy"
         decoding="async"
-        onError={() => setImgFailed(true)}
+        onError={() => setFailedSrc(photoSrc)}
         className={`${dim} shrink-0 rounded-full object-cover ring-2 ring-white/80 shadow-xs`}
       />
     );

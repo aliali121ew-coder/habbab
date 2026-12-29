@@ -2,10 +2,14 @@ import { Hono, type Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { AppEnv, Env } from './env';
 import { runMonthlyJobs } from './jobs';
+import { publishDue } from './lib/social';
+import { social } from './routes/social';
 import { requireAuth } from './lib/auth';
+import { applyAccess } from './lib/access';
 import { requireAnyFeature, requireFeature } from './lib/features';
 import { system } from './routes/system';
 import { branding } from './routes/branding';
+import { loginLook } from './routes/loginLook';
 import { families } from './routes/families';
 import { patients } from './routes/patients';
 import { requests } from './routes/requests';
@@ -16,6 +20,7 @@ import { notifications } from './routes/notifications';
 import { offlineMaps } from './routes/offlineMaps';
 import { apply } from './routes/apply';
 import { fail } from './lib/http';
+import { accounts } from './routes/accounts';
 import { audit, dashboard, delegates, meta, users } from './routes/admin';
 import { auth } from './routes/auth';
 import { google } from './routes/google';
@@ -23,6 +28,7 @@ import { closings } from './routes/closings';
 import { boxes } from './routes/boxes';
 import { aid } from './routes/aid';
 import { announcements } from './routes/announcements';
+import { beneficiaries } from './routes/beneficiaries';
 import { impact } from './routes/impact';
 import { summary } from './routes/summary';
 import { contests } from './routes/contests';
@@ -67,6 +73,8 @@ app.route('/api/auth/google', google);
 app.route('/api/auth', auth);
 // The public link families use to send a request (no account).
 app.route('/api/apply', apply);
+// The logo, name and address the sign-in page shows.
+app.route('/api/login-look', loginLook);
 
 const api = new Hono<AppEnv>();
 api.use('*', requireAuth);
@@ -78,6 +86,8 @@ api.use('*', async (c, next) => {
   if (limit && !limit.success) fail(429, 'طلبات كثيرة، انتظر قليلاً');
   await next();
 });
+// Then only for an account the manager opened its page to, as far as it may go there.
+api.use('*', applyAccess);
 // Each section answers only for a foundation that has its feature switched on.
 api.use('/subscribers/*', requireFeature('subscribers', '/subscribers/lookup'));
 api.use('/collections/*', requireFeature('subscribers', '/collections/overview'));
@@ -110,8 +120,11 @@ api.get('/maps/config', (c) => c.json({ mapToken: c.env.MAPBOX_TOKEN ?? null }))
 api.route('/maps/offline', offlineMaps);
 api.route('/system', system);
 api.route('/branding', branding);
+api.route('/social', social);
 api.route('/impact', impact);
 api.route('/announcements', announcements);
+// Shared by every foundation in the programme, so no feature switches it off.
+api.route('/beneficiaries', beneficiaries);
 api.route('/dashboard', dashboard);
 api.route('/meta', meta);
 api.route('/subscribers', subscribers);
@@ -129,16 +142,24 @@ api.route('/summary', summary);
 api.route('/contests', contests);
 api.route('/delegates', delegates);
 api.route('/users', users);
+api.route('/accounts', accounts);
 api.route('/audit', audit);
 app.route('/api', api);
 
-app.notFound((c) => c.json({ error: 'غير موجود' }, 404));
+// Every page lives under "/" (#/…): any other address typed by hand goes there. A build file that a newer
+// release removed is a plain 404, so an open page knows to load the new version.
+app.notFound((c) => {
+  const page = c.req.method === 'GET' && !/^\/(api|assets)(\/|$)/.test(c.req.path) && (c.req.header('accept') ?? '').includes('text/html');
+  if (page) return c.redirect('/', 302);
+  c.header('cache-control', 'no-store');
+  return c.json({ error: 'غير موجود' }, 404);
+});
 
 // The section a request belongs to, as the activity log names it.
 const SECTIONS: Record<string, string> = {
   subscribers: 'المشتركون', collections: 'التحصيل والمندوبون', delegates: 'المندوبون', closings: 'الإقفال الشهري',
   programs: 'البرامج', transactions: 'الحركات المالية', expenses: 'المصاريف', prescriptions: 'الوصفات',
-  users: 'الحسابات', branding: 'الإعدادات', system: 'المؤسسات', families: 'العوائل', patients: 'المرضى', requests: 'طلبات المساعدة', boxes: 'صناديق الصدقات', donations: 'المساعدات والتبرعات', announcements: 'الإعلانات', impact: 'الإعلانات',
+  users: 'الحسابات', accounts: 'الحسابات', branding: 'الإعدادات', social: 'النشر على الصفحات', system: 'المؤسسات', families: 'العوائل', patients: 'المرضى', requests: 'طلبات المساعدة', boxes: 'صناديق الصدقات', donations: 'المساعدات والتبرعات', announcements: 'الإعلانات', beneficiaries: 'المستفيدون', impact: 'الإعلانات',
 };
 
 // A save or change refused for lack of permission (403) is written to the foundation's activity
@@ -179,6 +200,7 @@ app.onError((error, c) => {
 export default {
   fetch: app.fetch,
   scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext) {
-    ctx.waitUntil(runMonthlyJobs(env, new Date(event.scheduledTime)));
+    // The nightly backup has its own time; every other tick publishes on the foundations' pages.
+    ctx.waitUntil(event.cron === '0 1 * * *' ? runMonthlyJobs(env, new Date(event.scheduledTime)) : publishDue(env));
   },
 };

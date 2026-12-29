@@ -1,16 +1,16 @@
 import { getDispense } from '../../dispense';
 import './payModal.css';
-import { AdPick } from '../../pages/ads/AdPick';
 import { useEffect, useRef, useState } from 'react';
 import {
-  Banknote, Calendar, Check, ClipboardCheck, HandCoins, HeartHandshake,
+  Banknote, Calendar, Check, ClipboardCheck, HandCoins, HeartHandshake, ImagePlus,
   Pencil, Pill, ShoppingBasket, Stethoscope, User, Wallet, X,
 } from 'lucide-react';
 import { useBranding } from '../../branding';
-import { DELEGATES } from '../../data/families';
 import { CATEGORY_CONFIG, formatIQD, totalEntitlement } from '../../utils/format';
 import { useLiveDelegates } from './DelegateChip';
 import { useIsDelegate } from './role';
+import { CodeSquare } from '../CodeSquare';
+import { compressReceipt } from '../../image';
 
 const toDigits = (val) => String(val ?? '')
   .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
@@ -37,200 +37,25 @@ const PAYMENT_TYPES = [
 // Announcement categories that are one of the payment types above.
 const TYPE_OF = { 'سلة غذائية': 'سلة غذائية', 'رواتب': 'راتب شهري', 'صرف دواء وعمليات': 'أدوية' };
 
-export function AddFamilyModal({ open, onClose, onCreate, start }) {
-  const dialogRef = useRef(null);
-  const delegatesList = useLiveDelegates();
-  const isDelegate = useIsDelegate();
-  const [name, setName] = useState(start?.name ? `عائلة ${start.name}` : '');
-  const [headName, setHeadName] = useState(start?.name ?? '');
-  const [region, setRegion] = useState('الكاظمية');
-  const [address, setAddress] = useState('');
-  const [phone, setPhone] = useState(start?.phone ?? '');
-  const [housing, setHousing] = useState('إيجار');
-  const [rent, setRent] = useState('250000');
-  const [category, setCategory] = useState('intensive');
-  const [socialStatus, setSocialStatus] = useState('أرملة وأيتام');
-  const [delegateId, setDelegateId] = useState('');
-  const [salary, setSalary] = useState('250000');
-  const [aid, setAid] = useState('150000');
-  const [notes, setNotes] = useState('');
-
-  useEffect(() => {
-    const el = dialogRef.current;
-    if (!el) return;
-    if (open && !el.open) el.showModal();
-    else if (!open && el.open) el.close();
-  }, [open]);
-
-  if (!open) return null;
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (!name.trim()) return;
-    const delegate = delegatesList.find((d) => String(d.id) === delegateId) ?? null;
-    const id = Date.now();
-    const salaryNum = Math.max(0, parseAmount(salary));
-    const aidNum = Math.max(0, parseAmount(aid));
-
-    onCreate({
-      id,
-      fileNo: `FM-${String(id).slice(-4)}`,
-      name: name.trim(),
-      headName: headName.trim() || name.trim(),
-      category,
-      socialStatus,
-      region: region.trim(),
-      address: address.trim() || `بغداد – ${region.trim()}`,
-      phone: phone.trim(),
-      housing,
-      rent: housing === 'إيجار' || housing === 'سكن مشترك' ? Math.max(0, parseAmount(rent)) : 0,
-      income: 'مسجل حديثاً قيد المراجعة',
-      delegate,
-      entitlements: { salary: salaryNum, aid: aidNum, medicine: 0, checkups: 0 },
-      paidThisMonth: 0,
-      arrears: salaryNum + aidNum,
-      arrearsMonths: 1,
-      lastVisit: new Date().toISOString().slice(0, 10),
-      notes: notes.trim() || 'ملف عائلة مسجل حديثاً، بانتظار استكمال الكشف الميداني.',
-      members: [
-        { name: headName.trim() || name.trim(), relation: 'رب الأسرة', age: 40, status: socialStatus },
-      ],
-      patients: [],
-      payments: [],
-      visits: [
-        { date: new Date().toISOString().slice(0, 10), delegateName: delegate?.name ?? '', note: 'فتح الملف وتدقيق البيانات الأولية.' },
-      ],
-    });
-    setName('');
-    setHeadName('');
-    setAddress('');
-    setPhone('');
-    setNotes('');
-    onClose();
-  };
-
-  const rentShown = housing === 'إيجار' || housing === 'سكن مشترك';
-  const total = parseAmount(salary) + parseAmount(aid);
-  const PRIORITY = [
-    { key: 'critical', label: 'حرجة' },
-    { key: 'intensive', label: 'متوسطة' },
-    { key: 'stable', label: 'جيدة' },
-  ];
-  const field = (label, control, opts = {}) => (
-    <label className={`afm-field${opts.wide ? ' wide' : ''}`}>
-      <span>{label}{opts.required && <b aria-hidden> *</b>}</span>
-      {control}
-      {opts.hint && <small>{opts.hint}</small>}
-    </label>
-  );
-  const money = (value, set) => (
-    <div className="afm-money">
-      <input type="text" inputMode="numeric" dir="ltr" value={formatWithCommas(value)} onChange={(e) => set(toDigits(e.target.value))} placeholder="0" />
-      <em>د.ع</em>
-    </div>
-  );
-
-  return (
-    <dialog ref={dialogRef} onClose={onClose} className="afm" aria-labelledby="afm-title">
-      <header className="afm-head">
-        <span className="afm-head-art" aria-hidden />
-        <span className="afm-head-ic" aria-hidden><HeartHandshake /></span>
-        <div className="afm-head-t">
-          <h2 id="afm-title">إضافة عائلة جديدة</h2>
-        </div>
-        <div className="afm-head-sum" aria-live="polite">
-          <small>الاستحقاق الشهري</small>
-          <b dir="ltr">{formatWithCommas(total) || '0'} <em>د.ع</em></b>
-        </div>
-        <button type="button" onClick={onClose} aria-label="إغلاق" className="afm-x"><X /></button>
-      </header>
-
-      <form onSubmit={handleSubmit}>
-        <div className="afm-body">
-          <section className="afm-card tone-a">
-            <h3><span aria-hidden><User /></span>بيانات العائلة</h3>
-            {field('اسم العائلة', <input type="text" required value={name} onChange={(e) => setName(e.target.value)} />, { required: true, wide: true })}
-            {field('اسم رب الأسرة الرباعي', <input type="text" value={headName} onChange={(e) => setHeadName(e.target.value)} />, { wide: true })}
-            {field('رقم الهاتف', <input type="tel" inputMode="tel" dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} className="num" />, { wide: true })}
-            <div className="afm-field wide">
-              <span>درجة الأولوية</span>
-              <div className="afm-prio" role="radiogroup" aria-label="درجة الأولوية">
-                {PRIORITY.map((o) => (
-                  <button key={o.key} type="button" role="radio" aria-checked={category === o.key} className={`p-${o.key}`} onClick={() => setCategory(o.key)}>
-                    <i aria-hidden />{o.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </section>
-
-          <section className="afm-card tone-b">
-            <h3><span aria-hidden><ClipboardCheck /></span>الحالة والسكن</h3>
-            {!isDelegate && field('المندوب المسؤول', (
-              <select value={delegateId} onChange={(e) => setDelegateId(e.target.value)}>
-                <option value="">بلا مندوب</option>
-                {delegatesList.map((d) => <option key={d.id} value={d.id}>{d.name}{d.region ? ` (${d.region})` : ''}</option>)}
-              </select>
-            ), { wide: true })}
-            {field('الحالة الاجتماعية', (
-              <select value={socialStatus} onChange={(e) => setSocialStatus(e.target.value)}>
-                <option value="أرملة وأيتام">أرملة وأيتام</option>
-                <option value="مريض مزمن">مريض مزمن</option>
-                <option value="كبار سن وعاجز">كبار سن وعاجز</option>
-                <option value="متعففة / دخل محدود">متعففة / دخل محدود</option>
-              </select>
-            ), { wide: true })}
-            {field('المنطقة', <input type="text" required value={region} onChange={(e) => setRegion(e.target.value)} />, { required: true })}
-            {field('نوع السكن', (
-              <select value={housing} onChange={(e) => setHousing(e.target.value)}>
-                <option value="إيجار">إيجار</option>
-                <option value="ملك بسيط">ملك بسيط</option>
-                <option value="سكن مشترك">سكن مشترك</option>
-                <option value="تجاوز / كرفان">تجاوز / كرفان</option>
-              </select>
-            ))}
-            {rentShown && field('مبلغ الإيجار الشهري', money(rent, setRent), { wide: true })}
-          </section>
-
-          <section className="afm-card tone-c">
-            <h3><span aria-hidden><Wallet /></span>الاستحقاقات الشهرية</h3>
-            {field('الراتب الشهري', money(salary, setSalary), { wide: true })}
-            {field('المساعدات الشهرية', money(aid, setAid), { wide: true })}
-            <div className="afm-total wide">
-              <span>المجموع الشهري</span>
-              <b dir="ltr">{formatWithCommas(total) || '0'} <em>د.ع</em></b>
-            </div>
-            {field('ملاحظات الحالة', <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />, { wide: true })}
-          </section>
-        </div>
-
-        <footer className="afm-foot">
-          <p><Calendar aria-hidden />يُفتح الملف اليوم ويُسجَّل أول كشف باسم المندوب.</p>
-          <button type="button" onClick={onClose} className="afm-cancel">إلغاء</button>
-          <button type="submit" className="afm-save"><Check aria-hidden /><span>حفظ العائلة</span></button>
-        </footer>
-      </form>
-    </dialog>
-  );
-}
-
 /** Today on this device's calendar, as YYYY-MM-DD. */
 const localToday = () => new Date().toLocaleDateString('en-CA');
 
 export function PaymentModal({ family, onClose, onConfirm }) {
   const dialogRef = useRef(null);
   const due = family ? totalEntitlement(family) : 0;
-  const defaultAmount = family ? (family.arrears > 0 ? family.arrears : family.entitlements?.salary || 200000) : 200000;
-
-  const [amount, setAmount] = useState(String(defaultAmount));
+  // The amount starts from what the family is actually owed, or empty: never a made-up figure.
+  const owed = (f) => (f?.arrears > 0 ? f.arrears : f?.entitlements?.salary) || '';
+  const [amount, setAmount] = useState(String(owed(family)));
   const [type, setType] = useState('راتب شهري');
   const [receivedBy, setReceivedBy] = useState(family?.headName ?? '');
   const [date, setDate] = useState(localToday);
   const [adId, setAdId] = useState(undefined);
+  const [note, setNote] = useState('');
 
   useEffect(() => {
     if (!family) return;
-    setAmount(String(family.arrears > 0 ? family.arrears : family.entitlements?.salary || 200000));
+    setNote('');
+    setAmount(String(owed(family)));
     setReceivedBy(family.headName ?? '');
     // Handing out from an announcement: its category is the payment type, and anything that is
     // not a salary gets its value typed, not the family's salary filled in.
@@ -255,19 +80,19 @@ export function PaymentModal({ family, onClose, onConfirm }) {
   const presets = [
     ...(family.arrears > 0 ? [{ label: 'سداد المتبقي', val: family.arrears }] : []),
     ...(family.entitlements?.salary > 0 ? [{ label: 'الراتب الشهري', val: family.entitlements.salary }] : []),
-    { label: '100,000', val: 100_000 },
-    { label: '250,000', val: 250_000 },
   ];
 
   const submit = (e) => {
     e.preventDefault();
-    const safeAmount = Math.max(1000, parseAmount(amount));
+    const safeAmount = parseAmount(amount);
+    if (!(safeAmount > 0)) return;
     onConfirm(family.id, {
       date,
       amount: safeAmount,
       type,
       receivedBy: receivedBy.trim() || family.headName,
       by: family.delegate?.name ?? 'الإدارة',
+      note: note.trim(),
       adId,
     });
     onClose();
@@ -308,7 +133,7 @@ export function PaymentModal({ family, onClose, onConfirm }) {
       <form onSubmit={submit}>
         <div className="pay-body space-y-5 p-6">
           {/* Live Balance Strip */}
-          <dl className="pay-sum grid grid-cols-3 gap-2 rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3 text-center">
+          {(due > 0 || family.paidThisMonth > 0) && <dl className="pay-sum grid grid-cols-3 gap-2 rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3 text-center">
             <div>
               <dt className="text-[11px] text-slate-500">المستحق الشهري</dt>
               <dd className="mt-0.5 text-xs font-bold text-slate-900 tabular-nums">{formatIQD(due)}</dd>
@@ -323,10 +148,10 @@ export function PaymentModal({ family, onClose, onConfirm }) {
                 {formatIQD(family.arrears)}
               </dd>
             </div>
-          </dl>
+          </dl>}
 
           {/* Visual Payment Type Selector */}
-          <div>
+          <div className="pay-kind">
             <span className="mb-2 block text-xs font-semibold text-slate-600">نوع الدفعة</span>
             <div className="pay-types grid grid-cols-2 gap-2.5 sm:grid-cols-4">
               {(PAYMENT_TYPES.some((t) => t.id === type) ? PAYMENT_TYPES : [...PAYMENT_TYPES, { id: type, label: type, icon: HandCoins, tone: 'text-blue-600 bg-blue-500/10' }]).map((item) => {
@@ -425,7 +250,16 @@ export function PaymentModal({ family, onClose, onConfirm }) {
             </label>
           </div>
 
-          <AdPick value={adId} onChange={setAdId} />
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-semibold text-slate-600">ملاحظات (اختياري)</span>
+            <input
+              type="text"
+              maxLength={300}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-medium text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
+            />
+          </label>
         </div>
 
         <footer className="pay-foot flex items-center justify-between gap-3 border-t border-slate-200/70 bg-slate-50/70 px-6 py-4">
@@ -670,6 +504,10 @@ export function EditAidModal({ family, onClose, onSave }) {
 export function VisitModal({ family, onClose, onConfirm }) {
   const dialogRef = useRef(null);
   const [note, setNote] = useState('');
+  const [rating, setRating] = useState('مستقرة');
+  const [photo, setPhoto] = useState(null);
+  const [preview, setPreview] = useState('');
+  const [photoError, setPhotoError] = useState('');
 
   useEffect(() => {
     const el = dialogRef.current;
@@ -678,17 +516,38 @@ export function VisitModal({ family, onClose, onConfirm }) {
     else if (!family && el.open) el.close();
   }, [family]);
 
+  useEffect(() => {
+    if (!photo) { setPreview(''); return undefined; }
+    const url = URL.createObjectURL(photo);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photo]);
+
   if (!family) return null;
+
+  const pick = async (file) => {
+    if (!file) return;
+    setPhotoError('');
+    try {
+      setPhoto(await compressReceipt(file));
+    } catch (failure) {
+      setPhotoError(failure.message);
+    }
+  };
 
   const submit = (e) => {
     e.preventDefault();
     if (!note.trim()) return;
     onConfirm(family.id, {
+      rating,
+      photo: photo ?? undefined,
       date: localToday(),
       delegateName: family.delegate?.name ?? 'المندوب',
       note: note.trim(),
     });
     setNote('');
+    setRating('مستقرة');
+    setPhoto(null);
     onClose();
   };
 
@@ -719,7 +578,16 @@ export function VisitModal({ family, onClose, onConfirm }) {
       </div>
 
       <form onSubmit={submit}>
-        <div className="p-6">
+        <div className="space-y-4 p-6">
+          <div>
+            <span className="mb-1.5 block text-xs font-semibold text-slate-600">التقييم</span>
+            <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="التقييم">
+              {[['مستقرة', 'border-emerald-500 bg-emerald-50 text-emerald-700'], ['تحتاج متابعة', 'border-amber-500 bg-amber-50 text-amber-700'], ['حرجة', 'border-rose-500 bg-rose-50 text-rose-700']].map(([name, on]) => (
+                <button key={name} type="button" role="radio" aria-checked={rating === name} onClick={() => setRating(name)}
+                  className={`h-10 rounded-xl border text-xs font-bold ${rating === name ? on : 'border-slate-200 bg-white text-slate-500'}`}>{name}</button>
+              ))}
+            </div>
+          </div>
           <label className="block">
             <span className="mb-1.5 block text-xs font-semibold text-slate-600">ملاحظات وتقرير الزيارة *</span>
             <textarea
@@ -731,6 +599,12 @@ export function VisitModal({ family, onClose, onConfirm }) {
               className="w-full rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-3 focus:ring-blue-500/15"
             />
           </label>
+          <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-blue-300 bg-blue-50/50 p-3 text-xs font-bold text-blue-700">
+            {preview ? <img src={preview} alt="" className="h-14 w-14 rounded-lg object-cover" /> : <ImagePlus className="h-6 w-6" aria-hidden />}
+            <span>{preview ? 'تغيير الصورة' : 'إرفاق صورة (اختياري)'}</span>
+            <input type="file" accept="image/*" className="hidden" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} />
+          </label>
+          {photoError && <p className="text-xs font-bold text-rose-600" role="alert">{photoError}</p>}
         </div>
 
         <footer className="flex justify-end gap-2 border-t border-slate-200/70 bg-slate-50/70 px-6 py-4">
@@ -795,7 +669,7 @@ export function OfficialFamiliesPrintSheet({ families, monthLabel }) {
         <tbody>
           {families.map((fam) => (
             <tr key={fam.id}>
-              <td className="border border-slate-300 p-2 font-mono" dir="ltr">{fam.fileNo}</td>
+              <td className="border border-slate-300 p-1 text-center" dir="ltr"><CodeSquare value={fam.fileNo} size={52} /></td>
               <td className="border border-slate-300 p-2 font-semibold">{fam.name}</td>
               <td className="border border-slate-300 p-2">{CATEGORY_CONFIG[fam.category]?.label}</td>
               <td className="border border-slate-300 p-2">{fam.delegate?.name}</td>

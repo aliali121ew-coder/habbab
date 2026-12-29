@@ -1,8 +1,8 @@
 import { memo, useCallback, useEffect, useMemo, useState, type MouseEvent } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, Clock, Printer, Search } from 'lucide-react';
+import { ArrowLeftRight, ChevronDown, ChevronLeft, ChevronRight, Clock, Pencil, Printer, Search, Trash2, TriangleAlert } from 'lucide-react';
 import { api, type GridRow, type Me, type Overview, type Page } from '../../api';
 import { StateMessage } from '../../components/StateMessage';
-import { formatNumber, initialOf, today } from '../../format';
+import { formatNumber, today } from '../../format';
 import {
   SubscriberModal,
   formatDateSlash,
@@ -11,16 +11,24 @@ import {
   isOverdueFourMonths,
 } from './SubscriberModal';
 import { PrintSheetModal } from './PrintSheetModal';
+import './AddSubscriberDialog.css';
+import { MoveOneDialog } from '../delegates/MoveOneDialog';
+import { EditSubscriberDialog } from './EditSubscriberDialog';
+import { DeleteConfirm } from '../../components/DeleteConfirm';
+import { doneCheck } from '../../components/doneCheck';
 import { WhatsAppButton } from './WhatsAppButton';
+import { LateSend } from './LateSend';
 import { useIsPhone } from '../../useIsPhone';
 import { onQueueChange, queuedPayments } from '../../paymentQueue';
 
-const ROWS_PER_PAGE = 10;
+const ROWS_PER_PAGE = 12;
 
 type PayFilter = 'all' | 'unpaid' | 'overdue' | 'paid';
 
 interface RowProps {
   row: GridRow;
+  /** Its place on the page, from 1. */
+  no: number;
   year: number;
   currentMonth: number | null;
   currency: string;
@@ -29,11 +37,15 @@ interface RowProps {
   onPrintRow: (row: GridRow) => void;
   // WhatsApp receipts are sent by the administration only.
   canMessage: boolean;
+  delegateId: number | null;
   /** A payment for this subscriber recorded offline and not yet sent. */
   pending?: boolean;
+  /** Set while «تعديل» is on: a tick box, and edit, delete and move in place of the usual actions. */
+  tools?: { onEdit: (row: GridRow) => void; onDelete: (row: GridRow) => void; onMove: (row: GridRow) => void; onToggle: (row: GridRow) => void };
+  picked?: boolean;
 }
 
-const Row = memo(function Row({ row, year, currentMonth, currency, delegateName, onSelectRow, onPrintRow, canMessage, pending = false }: RowProps) {
+const Row = memo(function Row({ row, no, year, currentMonth, currency, delegateName, delegateId, onSelectRow, onPrintRow, canMessage, pending = false, tools, picked = false }: RowProps) {
   const unpaid = formatUnpaidSummary(row.paid_mask, currentMonth);
   const lastDate = formatDateSlash(row.last_paid_date);
 
@@ -47,17 +59,20 @@ const Row = memo(function Row({ row, year, currentMonth, currency, delegateName,
       className="reg-row-interactive"
       tabIndex={0}
       aria-label={`عرض تفاصيل المشترك ${row.full_name}`}
-      onClick={() => onSelectRow(row)}
+      onClick={() => (tools ? tools.onToggle(row) : onSelectRow(row))}
       onKeyDown={(event) => {
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
-          onSelectRow(row);
+          if (tools) tools.onToggle(row);
+          else onSelectRow(row);
         }
       }}
     >
+      <td className="reg-col-serial" data-label="ت"><bdi>{no}</bdi></td>
+
       <th scope="row" className="reg-name">
         <div className="sub-cell">
-          <span className="sub-avatar" aria-hidden>{initialOf(row.full_name)}</span>
+          {tools && <input type="checkbox" className="reg-pick" checked={picked} aria-label={`تحديد ${row.full_name}`} onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()} onChange={() => tools.onToggle(row)} />}
           <strong className="sub-name">{row.full_name}</strong>
           {pending && <span className="sub-pending" title="سُجّل بدون اتصال وسيُرسل عند عودته"><Clock size={12} aria-hidden /> بانتظار الإرسال</span>}
         </div>
@@ -69,6 +84,7 @@ const Row = memo(function Row({ row, year, currentMonth, currency, delegateName,
 
       <td className="reg-col-unpaid" data-label="الأشهر غير المسددة" title={unpaid.detail}>
         <span className={`unpaid-text ${unpaid.count === 0 ? 'clean' : 'has-unpaid'}`}>
+          {isOverdueFourMonths(row.paid_mask, currentMonth) && <TriangleAlert size={17} className="late-mark" aria-label="متأخر" />}
           <bdi>{unpaid.text}</bdi>
         </span>
       </td>
@@ -79,7 +95,15 @@ const Row = memo(function Row({ row, year, currentMonth, currency, delegateName,
         </span>
       </td>
 
-      <td className="reg-col-action" onClick={(event) => event.stopPropagation()}>
+      <td className="reg-col-action" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
+        {tools ? (
+          <>
+            <button type="button" className="reg-icon" title="تعديل البيانات" aria-label={`تعديل ${row.full_name}`} onClick={() => tools.onEdit(row)}><Pencil size={17} aria-hidden /></button>
+            <button type="button" className="reg-icon danger" title="حذف من السجل" aria-label={`حذف ${row.full_name}`} onClick={() => tools.onDelete(row)}><Trash2 size={17} aria-hidden /></button>
+            <button type="button" className="reg-icon" title="نقل إلى مندوب" aria-label={`نقل ${row.full_name}`} onClick={() => tools.onMove(row)}><ArrowLeftRight size={17} aria-hidden /></button>
+          </>
+        ) : (
+        <>
         <button
           type="button"
           className="print-row-btn"
@@ -90,7 +114,11 @@ const Row = memo(function Row({ row, year, currentMonth, currency, delegateName,
           <Printer size={15} aria-hidden />
           <span>طباعة</span>
         </button>
-        {canMessage && <WhatsAppButton row={row} year={year} currentMonth={currentMonth} currency={currency} delegateName={delegateName} />}
+        {canMessage && (isOverdueFourMonths(row.paid_mask, currentMonth)
+          ? <LateSend row={row} year={year} currentMonth={currentMonth} currency={currency} delegateId={delegateId} delegateName={delegateName} />
+          : <WhatsAppButton row={row} year={year} currentMonth={currentMonth} currency={currency} delegateName={delegateName} />)}
+        </>
+        )}
       </td>
     </tr>
   );
@@ -114,6 +142,8 @@ interface Props {
   /** Set from outside (the full-list page's cards); the register's own buttons follow it. */
   filter?: PayFilter;
   onFilterChange?: (filter: PayFilter) => void;
+  /** «تعديل» is on: rows can be ticked, edited, deleted and moved to another delegate. */
+  editMode?: boolean;
 }
 
 export type { PayFilter };
@@ -132,7 +162,13 @@ export function Register({
   onShowMore,
   filter,
   onFilterChange,
+  editMode = false,
 }: Props) {
+  type Person = { id: number; full_name: string };
+  const [moving, setMoving] = useState<Person[] | null>(null);
+  const [removing, setRemoving] = useState<Person[] | null>(null);
+  const [editingRow, setEditingRow] = useState<GridRow | null>(null);
+  const [picked, setPicked] = useState<Map<number, string>>(new Map());
   const [ownFilter, setOwnFilter] = useState<PayFilter>('all');
   const payFilter = filter ?? ownFilter;
   const setPayFilter = (value: PayFilter) => (onFilterChange ? onFilterChange(value) : setOwnFilter(value));
@@ -298,6 +334,37 @@ export function Register({
     [rows, selectedRowId],
   );
 
+  // Ticks belong to one list: another tab, delegate, filter or search starts over.
+  useEffect(() => { setPicked(new Map()); }, [editMode, status, delegateId, payFilter, query]);
+  const toggle = useCallback((row: GridRow) => setPicked((current) => {
+    const nextPicked = new Map(current);
+    if (!nextPicked.delete(row.id)) nextPicked.set(row.id, row.full_name);
+    return nextPicked;
+  }), []);
+  const tools = useMemo(() => (editMode ? {
+    onEdit: setEditingRow,
+    onDelete: (row: GridRow) => setRemoving([row]),
+    onMove: (row: GridRow) => setMoving([row]),
+    onToggle: toggle,
+  } : undefined), [editMode, toggle]);
+  // «تحديد الكل»: everyone in this tab; under a filter or search, only the rows on the screen.
+  const narrowed = Boolean(query) || payFilter !== 'all';
+  const everyone = narrowed ? pageRows.length : (totalCount ?? 0);
+  const allPicked = picked.size > 0 && picked.size >= everyone;
+  const pickAll = async () => {
+    if (allPicked) { setPicked(new Map()); return; }
+    if (narrowed || delegateId === null) { setPicked(new Map(pageRows.map((row) => [row.id, row.full_name]))); return; }
+    try {
+      const all = await api<{ items: (Person & { status: string })[] }>(`/subscribers/of/${delegateId}`);
+      setPicked(new Map(all.items.filter((item) => item.status === status).map((item) => [item.id, item.full_name])));
+    } catch (failure) {
+      window.alert((failure as Error).message);
+    }
+  };
+  const chosen = () => [...picked].map(([id, full_name]) => ({ id, full_name }));
+  // After a delete or a move the list and the delegate's figures are read again.
+  const reload = () => { setPicked(new Map()); setMoving(null); setRemoving(null); setAttempt((value) => value + 1); onPaymentChanged(); };
+
   const selectedDelegateName = delegateId !== null
     ? (overview?.delegate?.full_name ?? overview?.delegates.find((d) => d.id === delegateId)?.full_name ?? null)
     : null;
@@ -313,14 +380,7 @@ export function Register({
 
   return (
     <section className="register" aria-label="سجل المشتركين">
-      <header className="register-head">
-        <div className="register-title">
-          <h2>
-            سجل المشتركين <bdi>{year}</bdi>
-            {selectedDelegateName && <> — {selectedDelegateName}</>}
-          </h2>
-        </div>
-
+      <header className={isPhone ? 'register-head' : 'register-head one-row'}>
         {/* Phone: one row — a sliding alive/deceased pill, the pay filter as a dropdown, search. */}
         {isPhone && !preview ? (
           <div className="reg-bar">
@@ -397,10 +457,19 @@ export function Register({
         <StateMessage kind="empty" title="لا توجد سجلات مطابقة" hint={query || payFilter !== 'all' ? 'جرّب تغيير البحث أو الفلتر' : 'أضف أول مشترك من الزر أعلاه'} />
       )}
 
+      {editMode && phase !== 'loading' && pageRows.length > 0 && (
+        <div className="reg-picked">
+          <label><input type="checkbox" className="reg-pick" checked={allPicked} onChange={() => void pickAll()} /> تحديد الكل{picked.size > 0 && <> — محدد <bdi>{formatNumber(picked.size)}</bdi></>}</label>
+          <button type="button" disabled={!picked.size} onClick={() => setMoving(chosen())}><ArrowLeftRight size={16} aria-hidden /> نقل</button>
+          <button type="button" className="danger" disabled={!picked.size} onClick={() => setRemoving(chosen())}><Trash2 size={16} aria-hidden /> حذف</button>
+        </div>
+      )}
+
       {phase !== 'loading' && pageRows.length > 0 && (
         <table className="reg-table reg-table-clean">
           <thead>
             <tr>
+              <th scope="col" className="reg-col-serial">ت</th>
               <th scope="col" className="reg-name">اسم المشترك</th>
               <th scope="col" className="reg-col-tier">فئة الاشتراك</th>
               <th scope="col" className="reg-col-unpaid">الأشهر غير المسددة</th>
@@ -409,9 +478,10 @@ export function Register({
             </tr>
           </thead>
           <tbody>
-            {pageRows.map((row) => (
+            {pageRows.map((row, index) => (
               <Row
                 key={row.id}
+                no={index + 1}
                 row={row}
                 year={year}
                 currentMonth={currentMonth}
@@ -420,7 +490,10 @@ export function Register({
                 onSelectRow={(picked) => setSelectedRowId(picked.id)}
                 onPrintRow={(picked) => setPrintRow(picked)}
                 canMessage={me.role === 'admin'}
+                delegateId={delegateId}
                 pending={pendingIds.has(row.id)}
+                tools={tools}
+                picked={picked.has(row.id)}
               />
             ))}
           </tbody>
@@ -478,6 +551,37 @@ export function Register({
             <ChevronLeft size={16} aria-hidden />
           </button>
         </nav>
+      )}
+
+      {moving && delegateId !== null && (
+        <MoveOneDialog people={moving} from={delegateId} delegates={overview?.delegates ?? []} onClose={() => setMoving(null)} onMoved={reload} />
+      )}
+
+      {removing && (
+        <DeleteConfirm
+          title={removing.length === 1 ? 'حذف من السجل' : 'حذف المحددين من السجل'}
+          name={removing.length === 1 ? removing[0].full_name : `${formatNumber(removing.length)} مشتركين`}
+          text="يُحذف من سجل المشتركين. تبقى وصولات التسديد السابقة محفوظة في الحسابات."
+          wait={removing.length === 1 ? 0 : undefined}
+          onClose={() => setRemoving(null)}
+          onConfirm={async () => {
+            await api('/subscribers/remove', { method: 'POST', body: { ids: removing.map((person) => person.id) } });
+            doneCheck('تم الحذف');
+            reload();
+          }}
+        />
+      )}
+
+      {editingRow && (
+        <EditSubscriberDialog
+          row={editingRow}
+          year={year}
+          onClose={() => setEditingRow(null)}
+          onSaved={(patch) => {
+            setRows((current) => current.map((item) => (item.id === editingRow.id ? { ...item, ...patch } : item)));
+            setEditingRow(null);
+          }}
+        />
       )}
 
       {selectedRow && (

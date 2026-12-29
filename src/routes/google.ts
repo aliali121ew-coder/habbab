@@ -8,6 +8,7 @@ import { z } from 'zod';
 import type { AppEnv } from '../env';
 import { startMemberSession } from '../lib/auth';
 import { fromB64Url, hmac, hmacVerify, toB64Url } from '../lib/crypto';
+import { deleteMember, refuseBlockedPhone } from '../lib/blocked';
 import { batch, first, stmt } from '../lib/db';
 import { fail, readJson } from '../lib/http';
 import { normaliseFullName, normalisePhone } from '../lib/members';
@@ -22,6 +23,7 @@ const decoder = new TextDecoder();
 const secure = (c: Context<AppEnv>) => new URL(c.req.url).protocol === 'https:';
 const flowCookie = (c: Context<AppEnv>) => (secure(c) ? '__Host-gflow' : 'gflow');
 const pendingCookie = (c: Context<AppEnv>) => (secure(c) ? '__Host-gnew' : 'gnew');
+const deleteCookieName = (c: Context<AppEnv>) => (secure(c) ? '__Host-gdel' : 'gdel');
 const callbackUrl = (c: Context<AppEnv>) => `${new URL(c.req.url).origin}/api/auth/google/callback`;
 // Lax: the cookie must come back on the top-level return from Google.
 const cookieOptions = (c: Context<AppEnv>, minutes: number) => ({
@@ -128,6 +130,8 @@ google.get('/callback', async (c) => {
   if (member) {
     if (!member.active || member.foundation_status !== 'active') {
       event(c, 'google_inactive');
+      // Blocked, so it has no session to delete its account from: Google has just proved whose it is.
+      setCookie(c, deleteCookieName(c), await seal(c, 'gdel', { id: member.id, exp: Date.now() + FLOW_MINUTES * 60_000 }), cookieOptions(c, FLOW_MINUTES));
       return back(c, '#/google/blocked');
     }
     // an account opened with a password and the same confirmed e-mail: link Google to it
@@ -165,6 +169,7 @@ google.post('/complete', async (c) => {
   if (!fullName) fail(422, 'اكتب الاسم الثلاثي بالأحرف العربية (ثلاث كلمات على الأقل)');
   const phone = normalisePhone(body.phone);
   if (!phone) fail(422, 'رقم الهاتف غير صحيح، اكتبه بصيغة 07XXXXXXXXX');
+  await refuseBlockedPhone(c, phone);
 
   const [byPhone, byEmail] = await Promise.all([
     first<{ id: number; email_verified: number }>(c, 'SELECT id, email_verified FROM members WHERE phone = ?', phone),
@@ -195,6 +200,17 @@ google.post('/complete', async (c) => {
   deleteCookie(c, pendingCookie(c), { path: '/', secure: secure(c) });
   await startMemberSession(c, row);
   return c.json({ id: row.id, full_name: fullName, kind: 'member' as const }, 201);
+});
+
+// A blocked account opened with Google deletes itself here, just after signing in at Google.
+google.post('/delete', async (c) => {
+  await readJson(c, z.strictObject({ confirm: z.literal('حذف', { error: 'اكتب كلمة «حذف» للتأكيد' }) }));
+  const proof = await unseal<{ id: number; exp: number }>(c, 'gdel', getCookie(c, deleteCookieName(c)));
+  if (!proof) fail(422, 'انتهت المهلة، ادخل بحساب Google من جديد ثم احذف');
+  await deleteMember(c, proof.id);
+  event(c, 'member_deleted');
+  deleteCookie(c, deleteCookieName(c), { path: '/', secure: secure(c) });
+  return c.json({ ok: true });
 });
 
 // «تسجيل الدخول» on the completion form: forget the Google account waiting there.

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, HeartPulse, House, Phone, Search, UserCheck, UserPlus, UserRoundSearch, UserX, X } from 'lucide-react';
+import { can } from '../../access';
 import type { Me } from '../../api';
 import { formatNumber, numDate } from '../../format';
 import { catLabel, lookupPeople, type Ad, type Found } from './adsStore';
@@ -35,8 +36,8 @@ export function PeopleSearch({ me, open, onGive }: { me: Me; open: Ad[]; onGive:
   useEffect(() => { setChoosing(false); }, [q]);
   // Only the pages this account can add a file on.
   const pages = [
-    { page: 'families' as const, label: 'عائلة متعففة', Icon: House, ok: me.features.includes('families') && (me.role === 'admin' || me.role === 'delegate') },
-    { page: 'patients' as const, label: 'مريض', Icon: HeartPulse, ok: me.features.includes('patients') && (me.role === 'admin' || me.role === 'health') },
+    { page: 'families' as const, label: 'عائلة متعففة', Icon: House, ok: me.features.includes('families') && can(me, 'families', 'edit') },
+    { page: 'patients' as const, label: 'مريض', Icon: HeartPulse, ok: me.features.includes('patients') && can(me, 'patients', 'edit') },
   ].filter((p) => p.ok);
   const register = (page: 'families' | 'patients') => {
     askRegister(page, q);

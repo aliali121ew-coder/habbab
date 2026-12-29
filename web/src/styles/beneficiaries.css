@@ -1,0 +1,395 @@
+/* «البحث عن المستفيدين»: a centred search, one card per person in the app glass and palette colour,
+   and wide windows that reuse «إضافة عائلة جديدة» (families-add.css). */
+.bnf { --acc: var(--bar-active); --glass: rgb(255 255 255 / 72%); --edge: color-mix(in srgb, var(--acc) 14%, transparent); max-width: 1180px; margin: 0 auto; padding-bottom: 32px; }
+:root[data-theme="dark"] .bnf { --glass: color-mix(in srgb, var(--surface) 82%, transparent); --edge: var(--line); }
+.bnf svg { width: 18px; height: 18px; flex: none; }
+.bnf button { font: inherit; cursor: pointer; }
+
+/* search */
+.bnf-hero { display: grid; justify-items: center; gap: 8px; max-width: 700px; margin: clamp(12px, 9vh, 90px) auto 20px; padding: 30px 24px; text-align: center; border-radius: 30px; background: var(--glass); border: 1px solid var(--edge); box-shadow: 0 24px 50px -34px color-mix(in srgb, var(--acc) 60%, transparent); backdrop-filter: blur(14px); transition: margin .25s; }
+.bnf-hero > i { display: grid; place-items: center; width: 66px; height: 66px; border-radius: 22px; color: #fff; background: linear-gradient(140deg, color-mix(in srgb, var(--acc) 72%, #fff), var(--acc)); box-shadow: 0 14px 26px -14px var(--acc); }
+.bnf-hero > i svg { width: 32px; height: 32px; }
+.bnf-hero h1 { margin: 4px 0 0; font-size: 21px; font-weight: 800; color: var(--ink); }
+.bnf-hero p { margin: 0; font-size: 12.5px; color: var(--ink-3); }
+.bnf-hero form { display: grid; justify-items: center; gap: 14px; width: 100%; margin-top: 12px; }
+.bnf-hero label { display: flex; align-items: center; gap: 10px; width: 100%; height: 54px; padding: 0 16px; border-radius: 18px; border: 1.5px solid var(--edge); background: var(--surface); color: var(--ink-3); }
+.bnf-hero label:focus-within { border-color: var(--acc); box-shadow: 0 0 0 4px color-mix(in srgb, var(--acc) 15%, transparent); }
+.bnf-hero input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: inherit; font-size: 14px; color: var(--ink); box-shadow: none; }
+.bnf-hero label button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink-2); }
+.bnf-go { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-width: 200px; height: 50px; padding: 0 30px; border: 0; border-radius: 999px; font-weight: 800; font-size: 15px; color: #fff; background: linear-gradient(120deg, color-mix(in srgb, var(--acc) 72%, #a855f7), var(--acc)); box-shadow: 0 16px 28px -16px var(--acc); transition: transform .2s, filter .2s; }
+.bnf-go:hover { transform: translateY(-2px); filter: brightness(1.06); }
+.bnf-go:disabled { opacity: .7; transform: none; }
+.bnf-error { margin: 0; padding: 8px 14px; border-radius: 12px; font-size: 12.5px; font-weight: 700; color: var(--danger); background: var(--danger-soft); }
+dialog.afm .bnf-error { margin: 0 24px 8px; }
+
+.bnf-missing { display: grid; justify-items: center; gap: 8px; max-width: 700px; margin: 0 auto; padding: 28px 20px; text-align: center; border-radius: 26px; background: var(--glass); border: 1.5px dashed color-mix(in srgb, var(--acc) 34%, transparent); }
+.bnf-missing i svg { width: 38px; height: 38px; color: var(--ink-3); }
+.bnf-missing h2 { margin: 0; font-size: 17px; color: var(--ink); overflow-wrap: anywhere; }
+.bnf-missing p { margin: 0 0 8px; font-size: 13px; color: var(--ink-3); }
+
+/* results */
+.bnf-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 4px 12px; color: var(--ink-2); font-size: 13px; }
+.bnf-bar button { display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 16px; border-radius: 999px; border: 1.5px solid var(--edge); background: var(--glass); color: var(--acc); font-weight: 800; font-size: 12.5px; }
+.bnf-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(330px, 100%), 400px)); justify-content: center; gap: 16px; margin: 0; padding: 0; list-style: none; }
+.bnf-card { display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 26px; background: var(--glass); border: 1px solid var(--edge); box-shadow: 0 20px 40px -32px color-mix(in srgb, var(--acc) 70%, transparent); backdrop-filter: blur(14px); }
+.bnf-card header { display: flex; align-items: center; gap: 12px; }
+.bnf-card header > i { display: grid; place-items: center; width: 50px; height: 50px; flex: none; border-radius: 17px; font-style: normal; font-weight: 800; font-size: 19px; color: #fff; background: linear-gradient(140deg, color-mix(in srgb, var(--acc) 70%, #fff), var(--acc)); }
+.bnf-card header > div { min-width: 0; }
+.bnf-card h2 { margin: 0; font-size: 15px; font-weight: 800; color: var(--ink); overflow-wrap: anywhere; }
+.bnf-card header p { display: flex; flex-wrap: wrap; gap: 5px; margin: 5px 0 0; }
+.bnf-card header p span { --k: var(--acc); padding: 2px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; color: var(--k); background: color-mix(in srgb, var(--k) 12%, transparent); }
+.bnf-card header p .k-patient { --k: #e11d48; } .bnf-card header p .k-request { --k: #d97706; }
+.bnf-card dl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
+.bnf-card dl div { min-width: 0; padding: 8px 11px; border-radius: 13px; background: color-mix(in srgb, var(--acc) 6%, transparent); }
+.bnf-card dl .wide { grid-column: 1 / -1; }
+.bnf-card dt { font-size: 10.5px; color: var(--ink-3); }
+.bnf-card dd { margin: 0; font-size: 12.5px; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
+.bnf-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.bnf-tags span { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; font-size: 11.5px; font-weight: 700; color: var(--ink-2); border: 1px solid var(--edge); }
+.bnf-tags svg { width: 14px; height: 14px; }
+.bnf-tags .sick { color: #e11d48; border-color: rgb(225 29 72 / 22%); background: rgb(225 29 72 / 8%); }
+.bnf-stats { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; }
+.bnf-stats div { display: grid; justify-items: center; padding: 10px; border-radius: 16px; border: 1px solid var(--edge); }
+.bnf-stats b { font-size: 19px; font-weight: 800; color: var(--acc); font-variant-numeric: tabular-nums; }
+.bnf-stats small, .bnf-last > small { font-size: 10.5px; color: var(--ink-3); }
+.bnf-last { padding: 9px 12px; border-radius: 14px; background: rgb(16 185 129 / 10%); }
+.bnf-last p { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; margin: 2px 0 0; font-size: 12px; color: var(--ink-2); }
+.bnf-last b { color: var(--ink); }
+.bnf-card footer { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: auto; }
+.bnf-card footer button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 8px; border-radius: 14px; border: 1.5px solid var(--edge); background: none; color: var(--acc); font-weight: 800; font-size: 12.5px; white-space: nowrap; }
+.bnf-card footer .main { border: 0; color: #fff; background: var(--acc); }
+:root[data-theme="dark"] .bnf-card footer .main, :root[data-theme="dark"] .bnf-hero > i, :root[data-theme="dark"] .bnf-card header > i { background: color-mix(in srgb, var(--acc) 72%, #000); }
+:root[data-theme="dark"] .bnf-card footer button:not(.main), :root[data-theme="dark"] .bnf-bar button, :root[data-theme="dark"] .bnf-stats b { color: color-mix(in srgb, var(--acc) 65%, #fff); }
+
+/* form */
+/* Seven illnesses in an even block: four, then three with the last taking the spare place. */
+dialog.afm .bnf-chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+dialog.afm .bnf-chips button:last-child:nth-child(4n + 3) { grid-column: span 2; }
+dialog.afm .bnf-chips button, dialog.afm .bnf-kinds button { white-space: nowrap; min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1.5px solid var(--line); background: none; color: var(--ink-2); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+dialog.afm .bnf-kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+dialog.afm .bnf-kinds button { min-height: 44px; padding: 0 4px; border-radius: 13px; }
+dialog.afm .bnf-chips button[aria-pressed="true"], dialog.afm .bnf-kinds button[aria-checked="true"] { border-color: var(--afm-acc); color: #fff; background: var(--afm-acc); }
+dialog.afm .bnf-chips button.none { background: color-mix(in srgb, #94a3b8 16%, transparent); border-color: color-mix(in srgb, #94a3b8 34%, transparent); color: var(--ink-2); }
+dialog.afm .bnf-chips button.none[aria-pressed="true"] { background: color-mix(in srgb, #94a3b8 32%, transparent); border-color: #94a3b8; color: var(--ink); }
+.bnf-count { display: flex; align-items: center; justify-content: space-between; padding: 6px; border-radius: 15px; border: 1.5px solid var(--line); }
+.bnf-count b { font-size: 22px; font-weight: 800; color: var(--ink); }
+dialog.afm .bnf-count button { display: grid; place-items: center; width: 44px; height: 40px; border: 0; border-radius: 12px; color: #fff; background: #10b981; cursor: pointer; }
+dialog.afm .bnf-count button:disabled { opacity: .35; }
+.bnf-count svg { width: 18px; height: 18px; }
+.bnf-kid { grid-column: 1 / -1; border-radius: 16px; border: 1.5px solid var(--line); overflow: hidden; }
+.bnf-kid.open { border-color: #10b981; }
+dialog.afm .bnf-kid-head { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 0; background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+.bnf-kid-head i { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 10px; font-style: normal; font-weight: 800; color: #059669; background: rgb(16 185 129 / 14%); }
+.bnf-kid-head span { display: grid; flex: 1; min-width: 0; }
+.bnf-kid-head b { font-size: 13px; overflow-wrap: anywhere; }
+.bnf-kid-head small { font-size: 11px; color: var(--ink-3); }
+.bnf-kid-head svg { width: 18px; height: 18px; flex: none; transition: transform .2s; }
+.bnf-kid.open .bnf-kid-head svg { transform: rotate(180deg); }
+.bnf-kid-body { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 4px 12px 12px; }
+dialog.afm .bnf-kid-drop { grid-column: 1 / -1; min-height: 38px; border: 0; border-radius: 12px; color: var(--danger); background: var(--danger-soft); font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
+.bnf-kids-empty { grid-column: 1 / -1; margin: 0; font-size: 12px; text-align: center; color: var(--ink-3); }
+dialog.afm.bnf-small { width: min(560px, calc(100vw - 24px)); }
+dialog.afm.bnf-small .afm-body { grid-template-columns: 1fr; }
+dialog.afm.bnf-small .afm-card { grid-column: auto; }
+dialog.afm.bnf-small .afm-foot { justify-content: flex-end; }
+
+/* profile: details beside the aid history on a computer */
+dialog.afm.bnf-profile { width: min(1240px, calc(100vw - 32px)); height: min(820px, calc(100dvh - 32px)); }
+.bnf-profile .afm-head h2 { overflow-wrap: anywhere; }
+.bnf-profile-body { display: grid; grid-template-columns: 320px minmax(0, 1fr); flex: 1; min-height: 0; background: color-mix(in srgb, var(--ink) 3%, var(--afm-bg)); }
+.bnf-profile-body > aside, .bnf-history { min-height: 0; overflow-y: auto; padding: 18px; }
+.bnf-profile-body > aside { display: flex; flex-direction: column; gap: 12px; border-inline-end: 1px solid var(--line); }
+.bnf-profile-body section { padding: 14px; border-radius: 18px; border: 1px solid var(--line); background: var(--afm-bg); }
+.bnf-profile-body h3 { margin: 0 0 8px; font-size: 13px; font-weight: 800; color: var(--afm-acc); }
+.bnf-profile-body p { margin: 0; font-size: 12.5px; color: var(--ink); }
+.bnf-pre { white-space: pre-line; }
+.bnf-profile-body dl { display: grid; gap: 6px; margin: 0; }
+.bnf-profile-body dl div { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; }
+.bnf-profile-body dt { color: var(--ink-3); flex: none; }
+.bnf-profile-body dd { margin: 0; font-weight: 700; color: var(--ink); text-align: end; overflow-wrap: anywhere; }
+.bnf-profile-body ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.bnf-profile-body li { display: grid; padding: 8px 10px; border-radius: 12px; background: color-mix(in srgb, var(--afm-acc) 6%, transparent); }
+.bnf-profile-body li b { font-size: 12.5px; color: var(--ink); }
+.bnf-profile-body li small { font-size: 11px; color: var(--ink-3); }
+.bnf-profile-body li em { font-style: normal; font-size: 11px; font-weight: 700; color: #e11d48; }
+.bnf-history table { width: 100%; border-collapse: separate; border-spacing: 0 6px; font-size: 12.5px; }
+.bnf-history th { padding: 0 10px 4px; font-size: 11px; font-weight: 700; text-align: start; color: var(--ink-3); }
+.bnf-history td { padding: 11px 10px; background: var(--afm-bg); color: var(--ink); border-block: 1px solid var(--line); }
+.bnf-history td:first-child { border-inline-start: 1px solid var(--line); border-start-start-radius: 13px; border-end-start-radius: 13px; white-space: nowrap; }
+.bnf-history td:last-child { border-inline-end: 1px solid var(--line); border-start-end-radius: 13px; border-end-end-radius: 13px; }
+.bnf-history td.own { font-weight: 800; color: var(--afm-acc); }
+.bnf-history td.num { font-weight: 800; font-variant-numeric: tabular-nums; }
+dialog.afm .bnf-history .act button { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 10px; color: var(--danger); background: var(--danger-soft); cursor: pointer; }
+.bnf-history .act svg { width: 15px; height: 15px; }
+.bnf-none { padding: 24px 0; text-align: center; color: var(--ink-3) !important; }
+.bnf-open { display: inline-flex; align-items: center; gap: 7px; height: 46px; padding: 0 16px; border-radius: 14px; border: 1.5px solid var(--line); color: var(--afm-acc); font-size: 12.5px; font-weight: 800; text-decoration: none; }
+.bnf-open svg { width: 16px; height: 16px; }
+.bnf-profile .afm-foot p { display: block; margin: 0; }
+
+@media (max-width: 767px) {
+  .bnf-hero { margin-top: 8px; padding: 22px 16px; border-radius: 26px; }
+  .bnf-go { width: 100%; }
+  dialog.afm.bnf-small { width: calc(100% - 24px); }
+  dialog.afm.bnf-profile { width: calc(100% - 16px); max-width: calc(100% - 16px); height: calc(100dvh - 24px); }
+  .bnf-profile-body { display: block; overflow-y: auto; }
+  .bnf-profile-body > aside, .bnf-history { overflow: visible; padding: 14px; border: 0; }
+  .bnf-history thead { display: none; }
+  .bnf-history table, .bnf-history tbody { display: block; }
+  .bnf-history tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; margin-bottom: 10px; padding: 12px; border-radius: 16px; border: 1px solid var(--line); background: var(--afm-bg); }
+  dialog.afm .bnf-history td { display: grid; padding: 0; border: 0; border-radius: 0; background: none; }
+  .bnf-history td[data-label]::before { content: attr(data-label); font-size: 10.5px; font-weight: 500; color: var(--ink-3); }
+  .bnf-history td.act:empty { display: none; }
+  .bnf-profile .afm-foot { flex-wrap: wrap; }
+  .bnf-profile .afm-foot p { display: none; }
+  .bnf-profile .afm-foot > * { flex: 1; justify-content: center; }
+}
+dialog.afm.bnf-profile .afm-save, dialog.afm.bnf-profile .afm-cancel { white-space: nowrap; padding: 0 12px; }
+
+/* photo, documents and the foundation filter */
+.bnf-card header > i { overflow: hidden; }
+.bnf-card header > i img { width: 100%; height: 100%; object-fit: cover; }
+.bnf-photo { display: grid; justify-items: center; gap: 10px; }
+dialog.afm .bnf-photo-pic { display: grid; place-items: center; width: 150px; height: 150px; padding: 0; overflow: hidden; border-radius: 26px; border: 2px dashed color-mix(in srgb, var(--afm-acc) 34%, transparent); background: color-mix(in srgb, var(--afm-acc) 7%, transparent); color: var(--afm-acc); cursor: pointer; }
+dialog.afm .bnf-photo-pic.has { border-style: solid; cursor: zoom-in; }
+.bnf-photo-pic img { width: 100%; height: 100%; object-fit: cover; }
+.bnf-photo-pic svg { width: 40px; height: 40px; }
+.bnf-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+dialog.afm .bnf-pick, dialog.afm .bnf-row button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 0 13px; border-radius: 12px; border: 1.5px solid var(--line); background: none; color: var(--afm-acc); font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
+.bnf-pick svg, .bnf-row button svg { width: 15px; height: 15px; }
+dialog.afm .bnf-pick.wide { width: 100%; border-style: dashed; margin-top: 8px; }
+.bnf-pick input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.bnf-pick:focus-within { outline: 2px solid var(--afm-acc); outline-offset: 2px; }
+.bnf-docs { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.bnf-profile-body .bnf-docs li { display: flex; align-items: center; gap: 8px; padding: 7px 8px; }
+dialog.afm .bnf-doc { display: flex; flex: 1; align-items: center; gap: 9px; min-width: 0; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: start; text-decoration: none; cursor: pointer; }
+.bnf-doc > i { display: grid; place-items: center; width: 40px; height: 40px; flex: none; overflow: hidden; border-radius: 11px; background: var(--afm-bg); color: #e11d48; }
+.bnf-doc img { width: 100%; height: 100%; object-fit: cover; }
+.bnf-doc svg { width: 19px; height: 19px; }
+.bnf-doc span { display: grid; min-width: 0; }
+.bnf-doc b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+dialog.afm .bnf-docs .del { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border: 0; border-radius: 10px; color: var(--danger); background: var(--danger-soft); cursor: pointer; }
+.bnf-docs .del svg { width: 15px; height: 15px; }
+.bnf-hint { display: block; margin-top: 6px; font-size: 10.5px; color: var(--ink-3); }
+.bnf-view { position: fixed; inset: 0; z-index: 130; display: grid; place-items: center; padding: 20px; background: rgb(2 6 23 / 88%); }
+.bnf-view img { max-width: 100%; max-height: calc(100dvh - 110px); border-radius: 16px; object-fit: contain; }
+.bnf-view img.portrait { width: min(520px, 100%); height: auto; }
+.bnf-view-bar { position: absolute; top: max(14px, env(safe-area-inset-top)); inset-inline: 16px; display: flex; justify-content: space-between; gap: 10px; }
+.bnf-view-bar > span { display: flex; gap: 10px; }
+:is(dialog.afm, body) .bnf-view-bar :is(a, button) { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; border: 1px solid rgb(255 255 255 / 30%); background: rgb(255 255 255 / 14%); color: #fff; cursor: pointer; }
+.bnf-history-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.bnf-history-head h3 { margin: 0; }
+.bnf-history-head span { font-size: 12px; font-weight: 700; color: var(--ink-2); }
+.bnf-col-filter { display: flex; align-items: center; gap: 8px; }
+dialog.afm .bnf-history select { min-height: 34px; max-width: 260px; padding: 0 10px; border-radius: 11px; border: 1.5px solid var(--line); background: var(--afm-bg); color: var(--ink); font: inherit; font-size: 12px; font-weight: 700; }
+.bnf-phone-filter { display: none; }
+@media (max-width: 767px) {
+  .bnf-phone-filter { display: block; width: 100%; margin-bottom: 8px; }
+  dialog.afm .bnf-history .bnf-phone-filter select { width: 100%; max-width: none; min-height: 42px; }
+}
+
+/* The hidden file inputs stay inside their button: left loose they stretched the window, and picking
+   a file scrolled its header away. `clip` also means nothing can scroll the window itself. */
+.bnf-pick { position: relative; }
+dialog.afm.bnf-profile, dialog.afm.bnf-profile[open] { overflow: clip; }
+/* Each card as tall as what it holds, so an opened child is scrolled to, never cut off. */
+dialog.afm .afm-body { grid-auto-rows: max-content; }
+.bnf-kid { overflow: clip; }
+.bnf-kid-body { align-items: start; }
+
+/* the answer, in a small window in the middle of the screen: the photo large, everything else close */
+dialog.afm.bnf-results { width: min(460px, calc(100vw - 24px)); overflow: clip; border-radius: 24px; }
+dialog.afm.bnf-results.list { width: min(560px, calc(100vw - 24px)); }
+.bnf-results .afm-head { flex: none; gap: 10px; padding: 9px 14px; }
+.bnf-results .afm-head-ic, .bnf-results .afm-head p { display: none; }
+.bnf-results .afm-head h2 { font-size: 15px; }
+.bnf-results .afm-x { width: 32px; height: 32px; border-radius: 11px; }
+.bnf-results-body { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px; scrollbar-width: none; }
+.bnf-results-body::-webkit-scrollbar { display: none; }
+.bnf-results .bnf-card { display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 7px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; }
+.bnf-results .bnf-card > * { grid-column: 1 / -1; }
+.bnf-results .bnf-card header > i { width: 100px; height: 100px; border-radius: 24px; font-size: 38px; }
+.bnf-results .bnf-card dl { gap: 6px; }
+.bnf-results .bnf-card dl div, .bnf-results .bnf-card dl .wide { grid-column: auto; padding: 4px 10px; border-radius: 10px; }
+.bnf-results .bnf-tags span { padding: 2px 10px; }
+.bnf-results .bnf-card > .bnf-stats, .bnf-results .bnf-card > .bnf-last { grid-column: auto; }
+.bnf-results .bnf-stats { grid-template-columns: auto 1fr; gap: 6px; }
+.bnf-results .bnf-stats div { align-content: center; padding: 3px 8px; border-radius: 11px; }
+.bnf-results .bnf-stats b { font-size: 15px; }
+.bnf-results .bnf-stats small { white-space: nowrap; font-size: 9.5px; }
+.bnf-results .bnf-last { padding: 5px 10px; border-radius: 11px; }
+.bnf-results .bnf-last p { gap: 0 8px; margin: 0; font-size: 11px; }
+.bnf-results .bnf-card footer button { min-height: 38px; border-radius: 12px; }
+/* «another person» sits quietly under the answer */
+.bnf-results .bnf-bar { order: 2; margin: 8px 0 0; justify-content: center; }
+.bnf-results .bnf-bar button { height: 30px; border: 0; background: none; font-size: 12px; }
+.bnf-list { display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 2px 2px 8px; list-style: none; }
+.bnf-list button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px; text-align: start; border: 1.5px solid color-mix(in srgb, var(--acc) 26%, transparent); border-radius: 20px; background: var(--glass); box-shadow: 0 10px 22px -16px color-mix(in srgb, var(--acc) 80%, transparent); color: var(--ink); }
+.bnf-list button:hover, .bnf-list button:focus-visible { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 10%, transparent); }
+.bnf-list button > i { display: grid; place-items: center; width: 62px; height: 62px; flex: none; overflow: hidden; border-radius: 18px; font-style: normal; font-weight: 800; font-size: 24px; color: #fff; background: linear-gradient(140deg, color-mix(in srgb, var(--acc) 70%, #fff), var(--acc)); }
+:root[data-theme="dark"] .bnf-list button > i { background: color-mix(in srgb, var(--acc) 72%, #000); }
+.bnf-list img { width: 100%; height: 100%; object-fit: cover; }
+.bnf-list .who { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+.bnf-list .who > b { font-size: 14px; font-weight: 800; overflow-wrap: anywhere; }
+.bnf-list .tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.bnf-list em { --k: var(--acc); padding: 0 9px; border-radius: 999px; font-style: normal; font-size: 10.5px; font-weight: 800; color: var(--k); background: color-mix(in srgb, var(--k) 12%, transparent); }
+.bnf-list .k-patient { --k: #e11d48; } .bnf-list .k-request { --k: #d97706; }
+.bnf-list .who > small { display: flex; flex-wrap: wrap; gap: 0 10px; font-size: 11px; color: var(--ink-3); }
+.bnf-list .count { display: grid; flex: none; min-width: 48px; text-align: center; }
+.bnf-list .count b { font-size: 17px; color: var(--acc); }
+.bnf-list .count small { font-size: 9.5px; color: var(--ink-3); }
+:root[data-theme="dark"] .bnf-list .count b { color: color-mix(in srgb, var(--acc) 65%, #fff); }
+.bnf-list button > svg { width: 18px; height: 18px; flex: none; color: var(--ink-3); }
+
+/* the same soft dim as the app's other windows */
+.bnf dialog.afm::backdrop { background: rgb(15 23 42 / 38%); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+
+/* the date: a field that reads the day, and the app's calendar opening under it */
+.bnf-date { --brand: var(--bar-active); }
+.bnf-date .dp-trigger { width: 100%; height: 44px; justify-content: flex-start; border-radius: 13px; border-color: var(--line); background: color-mix(in srgb, var(--ink) 2.5%, var(--afm-bg)); font-size: 13px; font-weight: 700; }
+.bnf-date .dp-icon { color: var(--bar-active); }
+.bnf-date .dp-inline { position: static; width: 100%; margin-top: 8px; padding: 10px; box-shadow: none; border-radius: 16px; }
+.bnf-date .dp-day { height: 36px; }
+.bnf-date .dp-day > span { width: 32px; height: 32px; }
+.bnf-date .dp-day:disabled { opacity: .3; cursor: default; }
+/* the calendar needs the card's whole width */
+dialog.afm.bnf-small .bnf-date, dialog.afm.bnf-small .bnf-date + * { grid-column: 1 / -1; }
+
+/* «إضافة عائلة» and «إضافة مريض» (RegisterDialogs): the same window with a fourth card. */
+dialog.afm.bnf-register { width: min(1440px, calc(100vw - 24px)); }
+dialog.afm.bnf-register::backdrop { background: rgb(15 23 42 / 38%); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+dialog.afm.bnf-register .afm-body { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 18px; }
+dialog.afm.bnf-register .afm-card { padding: 14px; }
+dialog.afm .bnf-kinds.two { grid-template-columns: 1fr 1fr; }
+.bnf-follow, .bnf-follow .pfw { grid-column: 1 / -1; min-width: 0; }
+.bnf-follow .pfw { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.bnf-follow .pfw select { width: 100%; }
+@media (max-width: 1279px) { dialog.afm.bnf-register .afm-body { grid-template-columns: 1fr 1fr; } dialog.afm.bnf-register .afm-card.tone-c { grid-column: auto; } }
+@media (max-width: 767px) { dialog.afm.bnf-register { width: calc(100% - 24px); } dialog.afm.bnf-register .afm-body { grid-template-columns: 1fr; } }
+
+/* Many names: the list scrolls under a scrollbar that stays in sight. */
+.bnf-results.list .bnf-results-body { overflow: hidden; }
+.bnf-results.list .bnf-list { min-height: 0; overflow-y: auto; scrollbar-width: auto; scrollbar-color: auto; padding-inline: 4px 8px; }
+.bnf-results.list .bnf-list::-webkit-scrollbar { display: block; width: 9px; }
+.bnf-results.list .bnf-list::-webkit-scrollbar-track { border-radius: 9px; background: color-mix(in srgb, var(--acc) 10%, transparent); }
+.bnf-results.list .bnf-list::-webkit-scrollbar-thumb { border-radius: 9px; background: color-mix(in srgb, var(--acc) 60%, transparent); }
+.bnf-results.list .bnf-list li { flex: none; }
+.bnf-results.list .bnf-bar { flex: none; }
+/* On a computer: most of the screen, four to a row and five rows before scrolling. */
+@media (min-width: 900px) {
+  dialog.afm.bnf-results.list { width: 80vw; max-width: 80vw; }
+  .bnf-results.list .bnf-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 116px; align-content: start; max-height: 644px; }
+  .bnf-results.list .bnf-list button { height: 100%; gap: 10px; padding: 10px 12px; }
+  .bnf-results.list .bnf-list button > i { width: 56px; height: 56px; }
+  .bnf-results.list .bnf-list button > svg { display: none; }
+  .bnf-results.list .bnf-list .who > b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 13px; }
+  .bnf-results.list .bnf-list .who > small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bnf-results.list .bnf-list .who > small > * { margin-left: 8px; }
+  .bnf-results.list .bnf-list .count { min-width: 36px; }
+}
+@media (min-width: 1100px) { .bnf-results.list .bnf-list { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* The family serial and its square code. */
+.bnf-list em.code { --k: #475569; }
+:root[data-theme="dark"] .bnf-list em.code { --k: #cbd5e1; }
+.bnf-results .bnf-card header > div { flex: 1; }
+@media (max-width: 420px) { .bnf-results .bnf-card header > i { width: 80px; height: 80px; } }
+/* Reading a barcode with the camera. */
+.bnf-hero .bnf-scan-go { display: inline-flex; align-items: center; justify-content: center; gap: 8px; align-self: center; margin-top: 10px; min-height: 42px; padding: 0 18px; border-radius: 999px; border: 1.5px solid var(--edge); background: var(--glass); color: var(--acc); font-weight: 800; font-size: 13px; }
+:root[data-theme="dark"] .bnf-hero .bnf-scan-go { color: color-mix(in srgb, var(--acc) 65%, #fff); }
+.bnf-scan { display: flex; flex-direction: column; gap: 10px; padding: 14px; text-align: center; font-size: 13px; color: var(--ink-2); }
+.bnf-scan div { position: relative; overflow: hidden; border-radius: 18px; background: #000; aspect-ratio: 4 / 3; }
+.bnf-scan video { width: 100%; height: 100%; object-fit: contain; }
+.bnf-scan i { position: absolute; top: 50%; left: 50%; height: 62%; aspect-ratio: 1; translate: -50% -50%; border: 3px solid #fff; border-radius: 18px; box-shadow: 0 0 0 999px rgb(0 0 0 / .35); }
+.bnf-scan p { margin: 0; }
+
+/* The card of one person: the photo, and the name in a card of its own beside it. */
+.bnf-results .bnf-card header { align-items: stretch; gap: 10px; }
+.bnf-results .bnf-card header > .bnf-name { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; padding: 10px 12px; text-align: center; border: 1.5px solid color-mix(in srgb, var(--acc) 26%, transparent); border-radius: 22px; background: linear-gradient(150deg, color-mix(in srgb, var(--acc) 12%, transparent), color-mix(in srgb, var(--acc) 3%, transparent)); box-shadow: 0 12px 24px -20px color-mix(in srgb, var(--acc) 90%, transparent); }
+.bnf-results .bnf-card header > .bnf-name h2 { font-size: 17px; line-height: 1.5; }
+.bnf-results .bnf-card header > .bnf-name p { justify-content: center; margin: 0; }
+.bnf-results .bnf-card header > .bnf-name p span { color: #fff; background: var(--k); }
+/* The square code sits among the boxes, as tall as two of them. */
+.bnf-results .bnf-card dl.has-code { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+.bnf-results .bnf-card dl .code { grid-column: 3; grid-row: 1 / span 3; display: grid; place-items: center; padding: 0; background: none; }
+@media (max-width: 420px) {
+  .bnf-results .bnf-card dl.has-code { grid-template-columns: minmax(0, 1fr) auto; }
+  .bnf-results .bnf-card dl.has-code .code { grid-column: 2; grid-row: 1 / span 6; }
+  .bnf-results .bnf-card dl.has-code > div:not(.code) { grid-column: 1; }
+}
+
+/* A foundation: its emblem and short name on one line. */
+.bnf-fo { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.bnf-fo > i { display: grid; place-items: center; width: 28px; height: 28px; flex: none; overflow: hidden; border-radius: 50%; border: 1px solid var(--edge, var(--line)); background: #fff; font-style: normal; font-size: 12px; font-weight: 800; color: var(--bar-active); }
+.bnf-fo img { width: 100%; height: 100%; object-fit: contain; }
+@media (max-width: 767px) {
+  /* The foundation heads each aid card. */
+  dialog.afm .bnf-history td[data-label="المؤسسة"] { order: -1; grid-column: 1 / -1; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .bnf-history td[data-label="المؤسسة"]::before { display: none; }
+}
+.bnf-profile-body > aside .bnf-code { display: flex; justify-content: center; }
+
+/* The children's card is as tall as the cards beside it; its list scrolls inside. */
+dialog.afm .afm-card.bnf-kids-card { display: flex; flex-direction: column; }
+.bnf-kids-card > * { flex: none; }
+.bnf-kids-card > .bnf-kids-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; padding-inline-end: 6px; }
+.bnf-kids-list > * { flex: none; }
+.bnf-kids-list::-webkit-scrollbar { width: 9px; }
+.bnf-kids-list::-webkit-scrollbar-track { border-radius: 9px; background: rgb(16 185 129 / 12%); }
+.bnf-kids-list::-webkit-scrollbar-thumb { border-radius: 9px; background: rgb(16 185 129 / 65%); }
+@media (min-width: 768px) { dialog.afm .afm-card.bnf-kids-card { contain: size; min-height: 480px; } }
+@media (max-width: 767px) { .bnf-kids-card > .bnf-kids-list { max-height: 60dvh; } }
+/* Photo and name are one card, fading away at the foot with no edge. */
+.bnf-results .bnf-card header { align-items: center; gap: 12px; padding: 12px 12px 16px; border-radius: 26px 26px 0 0; background: linear-gradient(180deg, color-mix(in srgb, var(--acc) 20%, transparent), color-mix(in srgb, var(--acc) 7%, transparent) 60%, transparent); }
+.bnf-results .bnf-card header > .bnf-name { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.bnf-results .bnf-card dl div.sick { background: color-mix(in srgb, #e11d48 10%, transparent); }
+.bnf-results .bnf-card dl div.sick dd { color: #e11d48; }
+:root[data-theme="dark"] .bnf-results .bnf-card dl div.sick dd { color: #fb7185; }
+
+/* Search, and beside it a new registration. */
+.bnf-actions { display: flex; justify-content: center; gap: 10px; width: 100%; }
+.bnf-actions > button { display: inline-flex; flex: 1; max-width: 250px; align-items: center; justify-content: center; gap: 8px; margin: 0; white-space: nowrap; }
+.bnf-hero .bnf-new { border: 1.5px solid var(--edge); border-radius: 999px; background: #fff; color: var(--bar-active); font-weight: 800; font-size: 14px; box-shadow: 0 14px 26px -20px color-mix(in srgb, var(--bar-active) 90%, transparent); }
+.bnf-new svg { width: 18px; height: 18px; }
+.bnf-hero .bnf-actions > button { flex: 1 1 0; width: auto; min-width: 0; padding-inline: 10px; }
+/* The square code is a box like the others: the same width, level with the rows beside it. */
+.bnf-results .bnf-card dl.has-code { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.bnf-results .bnf-card dl div.code { align-self: stretch; }
+.bnf-results .bnf-card dl .code .code-square { display: grid; place-items: center; width: 100% !important; height: 100%; border: 0; border-radius: 10px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--acc) 22%, transparent); }
+.bnf-results .bnf-card dl .code .code-square > span { margin: 6px; }
+@media (max-width: 420px) { .bnf-results .bnf-card dl.has-code { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* «آخر مساعدة»: a white card of its own — when, then which foundation and what. */
+.bnf-results .bnf-card > .bnf-stats, .bnf-results .bnf-card > .bnf-last { grid-column: 1 / -1; }
+.bnf-results .bnf-stats { grid-template-columns: 1fr 1fr; }
+.bnf-results .bnf-card > .bnf-last { padding: 0; overflow: hidden; border: 1.5px solid color-mix(in srgb, var(--acc) 18%, transparent); border-radius: 16px; background: #fff; box-shadow: 0 12px 24px -22px color-mix(in srgb, var(--acc) 90%, transparent); }
+.bnf-results .bnf-last p { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; }
+.bnf-results .bnf-last .head { padding: 5px 12px; border-bottom: 1px solid color-mix(in srgb, var(--acc) 12%, transparent); font-size: 11px; color: var(--ink-3); }
+.bnf-results .bnf-last .head small { font-size: 11px; font-weight: 800; color: var(--acc); }
+.bnf-results .bnf-last .body { padding: 9px 12px; font-size: 13px; font-weight: 800; color: var(--ink); }
+.bnf-results .bnf-last .body .bnf-fo > i { width: 36px; height: 36px; }
+.bnf-results .bnf-last .body > b { padding: 3px 14px; border-radius: 999px; font-size: 12px; color: var(--acc); background: color-mix(in srgb, var(--acc) 10%, transparent); }
+:root[data-theme="dark"] .bnf-results .bnf-card > .bnf-last { background: rgb(255 255 255 / 5%); }
+/* The two actions sit in a card of their own, apart from the facts above. */
+.bnf-results .bnf-card > footer { gap: 8px; margin-top: 4px; padding: 10px; border: 1.5px solid color-mix(in srgb, var(--acc) 22%, transparent); border-radius: 18px; background: color-mix(in srgb, var(--acc) 7%, transparent); }
+.bnf-results .bnf-card > footer button:not(.main) { background: #fff; }
+:root[data-theme="dark"] .bnf-results .bnf-card > footer button:not(.main) { background: rgb(255 255 255 / 6%); }
+/* Four to a row: every card ends where the wife's card ends. The fourth goes two fields to a line. */
+@media (min-width: 1280px) {
+  dialog.afm.bnf-register .afm-card.bnf-follow-card { contain: size; overflow-y: auto; scrollbar-width: thin; gap: 7px 8px; align-content: start; }
+  .bnf-register .bnf-follow-card > .afm-field.wide:not(:has(.afm-prio)):not(:first-of-type) { grid-column: auto; }
+  .bnf-register .bnf-follow-card > .afm-total.wide { grid-column: auto; align-self: end; flex-direction: column; justify-content: center; gap: 0; padding: 4px 8px; }
+  dialog.afm.bnf-register .bnf-follow-card .afm-prio button { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 7px 4px; }
+  .bnf-register .bnf-follow-card .afm-prio button i { margin: 0; }
+  .bnf-register .bnf-follow-card :is(input, select) { width: 100%; min-width: 0; }
+  dialog.afm.bnf-register .afm-card.bnf-kids-card { min-height: 0; }
+}
+
+/* A child's photo on «إضافة عائلة». */
+.bnf-kid-photo { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 700; color: var(--ink-2); }
+.bnf-kid-photo > span { flex: 1; }
+dialog.afm .bnf-kid-photo .pic { display: grid; place-items: center; width: 56px; height: 56px; flex: none; overflow: hidden; padding: 0; border-radius: 16px; border: 1.5px dashed var(--line); background: none; color: var(--afm-acc); cursor: pointer; }
+.bnf-kid-photo .pic img { width: 100%; height: 100%; object-fit: cover; }
+dialog.afm .bnf-kid-photo .del { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border: 0; border-radius: 10px; color: var(--danger); background: var(--danger-soft); cursor: pointer; }
+.bnf-kid-photo svg { width: 18px; height: 18px; }
+/* A child's number, taken from the family's serial. */
+.bnf-kid-code { flex: none; margin-inline-start: auto; padding: 2px 9px; border-radius: 99px; font-style: normal; font-size: 11px; font-weight: 800; letter-spacing: .03em; color: var(--afm-acc); background: color-mix(in srgb, var(--afm-acc) 12%, transparent); white-space: nowrap; }
+.bnf-kids-list { overflow-anchor: none; }

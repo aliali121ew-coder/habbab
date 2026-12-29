@@ -60,6 +60,13 @@ export function HomeDashboard({ me, overview, month, collected, spent, items, do
     query.addEventListener('change', update);
     return () => query.removeEventListener('change', update);
   }, []);
+  // The late figures come with the bell's messages, so the card, the bell and the lists agree.
+  const [lateNotes, setLateNotes] = useState<number[] | null>(null);
+  useEffect(() => {
+    void api<{ items: { kind: string; body: string }[] }>('/notifications')
+      .then((d) => setLateNotes(d.items.filter((i) => i.kind === 'late').map((i) => parseInt(i.body, 10))))
+      .catch(() => undefined);
+  }, []);
   const [waiting, setWaiting] = useState(0);
 
   useEffect(() => {
@@ -85,8 +92,8 @@ export function HomeDashboard({ me, overview, month, collected, spent, items, do
   const best = [...delegates]
     .sort((a, b) => Number(a.late > 0) - Number(b.late > 0) || b.rate - a.rate || b.paid_amount - a.paid_amount || a.late - b.late)
     .slice(0, 6);
-  const late = overview.delegates.reduce((sum, d) => sum + d.late, 0);
-  const lateDelegates = overview.delegates.filter((d) => d.late > 0).length;
+  const late = lateNotes?.reduce((sum, n) => sum + n, 0) ?? overview.delegates.reduce((sum, d) => sum + d.late, 0);
+  const lateDelegates = lateNotes?.length ?? overview.delegates.filter((d) => d.late > 0).length;
 
   // Fixed alert cards: each always shows — in its warning colour when there is something to do,
   // green with a calm line when there is not.
@@ -233,7 +240,9 @@ export function HomeDashboard({ me, overview, month, collected, spent, items, do
             <h2 id="hd-alerts-title" className="hd-h2">التنبيهات</h2>
             <div className="hd-notices">
               {alerts.map((a) => (
-                <a key={a.key} href={a.href} className={`hd-notice tone-${a.tone}`}>
+                <a key={a.key} href={a.href} className={`hd-notice tone-${a.tone}`}
+                  // The late alert opens the bell, which lists each delegate and opens their late list.
+                  onClick={a.key === 'late' && late > 0 ? (e) => { e.preventDefault(); window.dispatchEvent(new Event('ahbab:open-bell')); } : undefined}>
                   <span className="hd-notice-icon"><a.icon size={20} aria-hidden /></span>
                   <span className="hd-notice-text"><b>{a.title}</b><small>{a.note}</small></span>
                 </a>

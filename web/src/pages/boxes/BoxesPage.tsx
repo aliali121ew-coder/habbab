@@ -248,7 +248,7 @@ export function BoxesPage({ me }: { me: Me }) {
                             </button>
                           </div>
                           {row.status === 'active' && amount === 0 && (
-                            <button type="button" className="bxp-collect" onClick={() => setCollecting(row)}>
+                            <button data-edit type="button" className="bxp-collect" onClick={() => setCollecting(row)}>
                               <HandCoins size={16} aria-hidden /> استلام
                             </button>
                           )}

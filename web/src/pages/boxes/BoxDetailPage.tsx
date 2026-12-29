@@ -203,12 +203,12 @@ export function BoxDetailPage({ me }: { me: Me }) {
                         <td className="bx-c-actions" onClick={(event) => event.stopPropagation()}>
                           <div className="bx-actions">
                             {items.map((item) => (
-                              <button key={item.id} type="button" className="icon-btn" aria-label={`تعديل استلام ${name}`} title={`${formatNumber(item.amount)} · ${showDate(item.collected_on)}`} onClick={() => setCollecting({ collection: item })}>
+                              <button data-edit key={item.id} type="button" className="icon-btn" aria-label={`تعديل استلام ${name}`} title={`${formatNumber(item.amount)} · ${showDate(item.collected_on)}`} onClick={() => setCollecting({ collection: item })}>
                                 <Pencil size={15} aria-hidden />
                               </button>
                             ))}
                             {canRecord && items.length === 0 && (
-                              <button type="button" className="btn bx-collect" onClick={() => setCollecting({ collection: null, date: dayIn })}>
+                              <button data-edit type="button" className="btn bx-collect" onClick={() => setCollecting({ collection: null, date: dayIn })}>
                                 <HandCoins size={15} aria-hidden /> تسجيل
                               </button>
                             )}

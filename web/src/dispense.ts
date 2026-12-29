@@ -24,11 +24,24 @@ export const aidSaved = <T>(result: T) => { window.dispatchEvent(new Event(AID_S
 
 /** «تسجيل جديد» from the search: the page to add on, and what was typed, taken once. */
 const NEW = 'ahbab:register';
-export type Register = { name: string; phone: string };
+export type Register = {
+  name: string; phone: string;
+  /** Everything already known of the person, to fill the window with. */
+  person?: object;
+  /** Open «صرف مساعدة» on the file once it is saved. */
+  pay?: boolean;
+  /** A patient to link to the file once it is saved. */
+  patientId?: number;
+};
 export function askRegister(page: 'families' | 'patients', typed: string) {
   setDispense(null);
   const phone = /^[\d٠-٩+ ]+$/.test(typed);
   sessionStorage.setItem(NEW, JSON.stringify({ page, name: phone ? '' : typed, phone: phone ? typed : '' }));
+}
+/** «تسجيل مساعدة» for a family with no file yet: add the file, then pay from it. */
+export function askFamilyFile(person: { name: string; phone: string }, patientId?: number) {
+  setDispense(null);
+  sessionStorage.setItem(NEW, JSON.stringify({ page: 'families', name: person.name, phone: person.phone, person, pay: !patientId, patientId }));
 }
 export function peekRegister(page: 'families' | 'patients'): Register | null {
   const asked = JSON.parse(sessionStorage.getItem(NEW) ?? 'null') as (Register & { page: string }) | null;

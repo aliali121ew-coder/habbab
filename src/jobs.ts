@@ -1,3 +1,4 @@
+import { pruneLoginTries } from './lib/loginGuard';
 import type { Env } from './env';
 import { encryptBytes } from './lib/crypto';
 
@@ -129,5 +130,6 @@ export async function archiveOldRecords(env: Env) {
 export async function runMonthlyJobs(env: Env, now: Date) {
   await exportBackup(env, now.toISOString().slice(0, 10));
   await pruneBackups(env, now);
+  await pruneLoginTries(env.DB, now.getTime());
   if (now.getUTCDate() === 1) await archiveOldRecords(env);
 }

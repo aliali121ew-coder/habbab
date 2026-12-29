@@ -1,7 +1,9 @@
 import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { syncForOffline } from './offlineSync';
+import { Eye } from 'lucide-react';
 import { api, ApiError, markSavedCopy, setSessionLostHandler, type Me } from './api';
 import { Shell } from './components/Shell';
+import { AutomationRunner } from './pages/automation/AutomationRunner';
 import { StateMessage } from './components/StateMessage';
 import { DispenseBar } from './components/DispenseBar';
 import { OfflineBar } from './components/OfflineBar';
@@ -11,22 +13,18 @@ import { Login } from './pages/Login';
 import { MemberHome, type MemberMe } from './pages/MemberHome';
 import { DevAutoLogin, IS_LOCAL, markSignedOut } from './pages/DevAutoLogin';
 import { ChangePassword } from './pages/ChangePassword';
-import { useRoute } from './route';
+import { useRoute, type Route } from './route';
 import { hasFeature, routeFeature } from './features';
 import { BrandingProvider } from './branding';
 import { SettingsTrail } from './components/SettingsTrail';
-import type { Feature, Role } from './api';
-
-// The page a role lands on by default needs this feature (the manager's home needs none).
-const ROLE_FEATURE: Record<Role, Feature | undefined> = {
-  admin: undefined, delegate: 'subscribers', accountant: 'expenses', health: 'patients',
-};
+import { can, firstPage, meOn, pageOf } from './access';
 
 // Each page is its own file, fetched when first opened, so a phone downloads and prepares only
 // what it shows. After the first screen every page is fetched quietly in the background, so
 // moving around stays instant and the whole app is on the device for offline use.
 const pages = {
   ads: () => import('./pages/ads/AdsPage'),
+  beneficiaries: () => import('./pages/beneficiaries/BeneficiariesPage'),
   about: () => import('./pages/about/AboutPage'),
   delegates: () => import('./pages/delegates/DelegatesPage'),
   soon: () => import('./pages/ComingSoonPage'),
@@ -53,12 +51,17 @@ const pages = {
   apply: () => import('./pages/requests/ApplyPage'),
 };
 const AdsPage = lazy(() => pages.ads().then((m) => ({ default: m.AdsPage })));
+const BeneficiariesPage = lazy(() => pages.beneficiaries().then((m) => ({ default: m.BeneficiariesPage })));
 const AboutPage = lazy(() => pages.about().then((m) => ({ default: m.AboutPage })));
 const ActivityPage = lazy(() => pages.activity().then((m) => ({ default: m.ActivityPage })));
 const WorshipPage = lazy(() => pages.worship().then((m) => ({ default: m.WorshipPage })));
 const RequestsPage = lazy(() => pages.requests().then((m) => ({ default: m.RequestsPage })));
 const ApplyPage = lazy(() => pages.apply().then((m) => ({ default: m.ApplyPage })));
 const SystemPage = lazy(() => pages.system().then((m) => ({ default: m.SystemPage })));
+const AutomationPage = lazy(() => import('./pages/automation/AutomationPage').then((m) => ({ default: m.AutomationPage })));
+const UsersPage = lazy(() => import('./pages/users/UsersPage').then((m) => ({ default: m.UsersPage })));
+const IdentityPage = lazy(() => import('./pages/identity/IdentityPage').then((m) => ({ default: m.IdentityPage })));
+const ServerPage = lazy(() => pages.settings().then((m) => ({ default: m.ServerPage })));
 const SettingsPage = lazy(() => pages.settings().then((m) => ({ default: m.SettingsPage })));
 const DelegatesPage = lazy(() => pages.delegates().then((m) => ({ default: m.DelegatesPage })));
 const ComingSoonPage = lazy(() => pages.soon().then((m) => ({ default: m.ComingSoonPage })));
@@ -111,9 +114,21 @@ function readCachedMe(): Me | null {
   }
 }
 
+const RELOADED_KEY = 'ahbab:reloaded-at';
+
 class PageErrorBoundary extends Component<{ resetKey: string; children: ReactNode }, { hasError: boolean }> {
   state = { hasError: false };
   static getDerivedStateFromError() { return { hasError: true }; }
+  // The programme was updated while this page was open, so the files of the page being opened are gone
+  // from the server: loading once brings the new version. Not again within a minute, whatever happens.
+  componentDidCatch(error: unknown) {
+    if (!navigator.onLine || !/dynamically imported module|importing a module script|unable to preload css/i.test(String((error as Error)?.message ?? error))) return;
+    try {
+      if (Date.now() - Number(sessionStorage.getItem(RELOADED_KEY) ?? 0) < 60_000) return;
+      sessionStorage.setItem(RELOADED_KEY, String(Date.now()));
+    } catch { return; }
+    window.location.reload();
+  }
   componentDidUpdate(prevProps: { resetKey: string }) {
     if (prevProps.resetKey !== this.props.resetKey && this.state.hasError) {
       this.setState({ hasError: false });
@@ -124,8 +139,8 @@ class PageErrorBoundary extends Component<{ resetKey: string; children: ReactNod
       return (
         <StateMessage
           kind="error"
-          title="تعذّر فتح هذه الصفحة بدون إنترنت"
-          hint="افتحها مرة واحدة أثناء وجود الإنترنت لحفظها على جهازك."
+          title={navigator.onLine ? 'تعذّر فتح هذه الصفحة' : 'تعذّر فتح هذه الصفحة بدون إنترنت'}
+          hint={navigator.onLine ? 'أعد المحاولة لتحميل أحدث نسخة من البرنامج.' : 'افتحها مرة واحدة أثناء وجود الإنترنت لحفظها على جهازك.'}
           onRetry={() => {
             this.setState({ hasError: false });
             window.location.reload();
@@ -147,6 +162,11 @@ export function App() {
   useEffect(() => { window.scrollTo(0, 0); }, [route]);
   // Once signed in and the first page is up, bring the other pages onto the device.
   useEffect(() => { if (status === 'ready') prefetchPages(); }, [status]);
+
+  // A page opened to this account only to look at: its buttons that change something are hidden
+  // (styles/view-only.css), and the server refuses the change whatever the page shows.
+  const viewOnly = status === 'ready' && !!me && isViewOnly(me, route);
+  useEffect(() => { document.documentElement.toggleAttribute('data-view-only', viewOnly); }, [viewOnly]);
 
   // Payments recorded offline go out when the app opens, when the connection returns, and every
   // 30 seconds while some are still waiting (paymentQueue.ts).
@@ -263,7 +283,10 @@ export function App() {
   if (status === 'loading') return <div className="boot" aria-busy="true"><span className="boot-star" /></div>;
   if (status === 'error') return <StateMessage kind="error" title="تعذّر تحميل التطبيق" onRetry={load} />;
   if (status === 'member' && member) {
-    return <MemberHome me={member} onSignedOut={() => { markSignedOut(true); setMember(null); setStatus('login'); }} />;
+    const out = () => { markSignedOut(true); setMember(null); setStatus('login'); };
+    // the manager gave this account a new password: it chooses its own before anything else
+    if (member.must_change_password) return <ChangePassword name={member.full_name} onDone={load} onSignOut={async () => { await api('/auth/logout', { method: 'POST' }).catch(() => undefined); out(); }} />;
+    return <MemberHome me={member} onSignedOut={out} />;
   }
   if (status === 'login' || !me) {
     const page = <><InstallBanner /><Login onDone={load} /></>;
@@ -291,77 +314,72 @@ export function App() {
     <Shell me={me} onSignedOut={() => { markSignedOut(true); clearLocalRecords(); setMe(null); setStatus('login'); }}>
       <OfflineBar userId={me.id} currency={me.currency} />
       <SettingsTrail />
+      {me.role === 'admin' && <AutomationRunner me={me} />}
       {(route === 'families' || route === 'family-detail') && <DispenseBar kind="families" />}
       {(route === 'patients' || route === 'patient-detail') && <DispenseBar kind="patients" />}
       <PageErrorBoundary resetKey={String(route)}>
       <Suspense fallback={<div className="page-loading" aria-busy="true"><span className="boot-star" /></div>}>
-      {route === 'system' && me.is_system
-        ? <SystemPage me={me} />
-        : route === 'about'
-        ? <AboutPage me={me} />
-        // Every account reads the announcements; only the manager is offered the publishing buttons.
-        : route === 'ads'
-        ? <AdsPage me={me} />
-        : !hasFeature(me, routeFeature(route) ?? ROLE_FEATURE[me.role])
-        ? <StateMessage kind="empty" title="هذه الصفحة غير مفعّلة لمؤسستك" hint="يفعّلها مدير النظام من صفحة المؤسسات." />
-        : route === 'donors' && me.role === 'admin'
-        ? <DonorsPage me={me} />
-        : typeof route === 'string' && route.startsWith('donor:') && me.role === 'admin'
-        ? <DonorPage key={route} me={me} name={route.slice(6)} />
-        : route === 'soon:donations' && me.role === 'admin'
-        ? <DonationsPage me={me} />
-        : route === 'soon:activity' && me.role === 'admin'
-        ? <ActivityPage me={me} />
-        : route === 'soon:settings' && me.role === 'admin'
-        ? <SettingsPage me={me} />
-        : route === 'soon:requests' && me.role === 'admin'
-        ? <RequestsPage />
-        : route === 'soon:worship' && me.role === 'admin'
-        ? <WorshipPage />
-        : route === 'soon:reports' && me.role === 'admin'
-        ? <ReportsPage me={me} />
-        : route === 'soon:contests' && me.role === 'admin'
-        ? <ContestsPage me={me} />
-        : typeof route === 'string' && route.startsWith('soon:') && me.role === 'admin'
-        ? <ComingSoonPage slug={route.slice(5)} />
-        : route === 'family-detail' && (me.role === 'admin' || me.role === 'delegate')
-        ? <FamilyDetailPage role={me.role === 'delegate' ? 'delegate' : 'admin'} />
-        : route === 'families' && (me.role === 'admin' || me.role === 'delegate')
-          ? <FamiliesPage role={me.role === 'delegate' ? 'delegate' : 'admin'} />
-          : route === 'soon:requests' && me.role === 'delegate'
-          ? <RequestsPage role="delegate" />
-          // A delegate's patients: those of their families and those given to them (read only).
-          : route === 'patient-detail' && me.role === 'delegate'
-          ? <PatientDetailPage me={me} />
-          : route === 'patients' && me.role === 'delegate'
-          ? <PatientsPage me={me} />
-          : me.role === 'delegate'
-            // A delegate's own register; «عرض المشتركين» (#/delegates/<id>/list) opens the full list.
-            ? (typeof route === 'string' && route.startsWith('list:')
-              ? <SubscribersPage key="list" me={me} delegateId={me.id} fullList />
-              : <SubscribersPage key="own" me={me} delegateId={me.id} />)
-            : route === 'patient-detail' && (me.role === 'health' || me.role === 'admin')
-              ? <PatientDetailPage me={me} />
-              : me.role === 'health' || (route === 'patients' && me.role === 'admin')
-                ? <PatientsPage me={me} />
-                : route === 'expenses-ledger'
-                  ? <ExpensesLedgerPage me={me} />
-                  : route === 'boxes'
-                  ? <BoxesPage me={me} />
-                  : route === 'box-detail'
-                  ? <BoxDetailPage me={me} />
-                  : route === 'expenses' || me.role === 'accountant'
-                    ? <ExpensesPage me={me} />
-                    : typeof route === 'number'
-                      ? <SubscribersPage key={route} me={me} delegateId={route} />
-                      : typeof route === 'string' && route.startsWith('list:')
-                      ? <SubscribersPage key={route} me={me} delegateId={Number(route.slice(5))} fullList />
-                      : route === 'delegates'
-                        ? <DelegatesPage me={me} />
-                        : <HomePage me={me} />}
+      {viewOnly && <p className="view-note"><Eye size={15} aria-hidden />عرض فقط</p>}
+      <CurrentPage me={me} route={route} />
       </Suspense>
       </PageErrorBoundary>
     </Shell>
     </BrandingProvider>
   );
+}
+
+const isViewOnly = (me: Me, route: Route) => {
+  const page = pageOf(route, me.role);
+  // these only show, for everyone
+  if (page === 'open' || page === 'manager' || page === 'worship' || page === 'reports' || page === 'activity') return false;
+  return can(me, page) && !can(me, page, 'edit');
+};
+
+/** The page of the address, for an account that may open it. */
+function CurrentPage({ me: account, route }: { me: Me; route: Route }) {
+  const page = pageOf(route, account.role);
+  const manager = account.role === 'admin';
+  const allowed = page === 'open' || (page === 'manager' ? manager : can(account, page));
+  // An account whose home is closed starts on the first page it has.
+  const elsewhere = route === 'home' && !(allowed && hasFeature(account, account.role === 'delegate' ? 'subscribers' : undefined)) ? firstPage(account) : null;
+  useEffect(() => { if (elsewhere) location.replace(elsewhere); }, [elsewhere]);
+  if (elsewhere) return null;
+  if (!allowed) return <StateMessage kind="empty" title="هذه الصفحة غير مفتوحة لحسابك" hint="يفتحها لك مدير المؤسسة من صفحة المستخدمين." />;
+  if (!hasFeature(account, routeFeature(route))) {
+    return <StateMessage kind="empty" title={manager ? 'هذه الصفحة غير مفعّلة لمؤسستك' : 'هذه الصفحة غير مفعّلة لحسابك'} hint={manager ? 'يفعّلها مدير النظام من صفحة المؤسسات.' : 'يفتحها لك مدير المؤسسة.'} />;
+  }
+  const me = meOn(account, page);
+  const own = me.role === 'delegate';
+  if (typeof route === 'number') return own ? <SubscribersPage key="own" me={me} delegateId={me.id} /> : <SubscribersPage key={route} me={me} delegateId={route} />;
+  if (route.startsWith('donor:')) return <DonorPage key={route} me={me} name={route.slice(6)} />;
+  switch (route) {
+    case 'about': return <AboutPage me={me} />;
+    case 'ads': return <AdsPage me={me} />;
+    case 'beneficiaries': return <BeneficiariesPage me={me} />;
+    case 'identity': return <IdentityPage me={me} />;
+    case 'automation': return <AutomationPage />;
+    case 'users': return <UsersPage me={me} />;
+    case 'system': return me.is_system ? <SystemPage me={me} /> : <HomePage me={me} />;
+    case 'server': return me.is_system ? <ServerPage /> : <SettingsPage me={me} />;
+    case 'donors': return <DonorsPage me={me} />;
+    case 'soon:donations': return <DonationsPage me={me} />;
+    case 'soon:activity': return <ActivityPage me={me} />;
+    case 'soon:settings': return <SettingsPage me={me} />;
+    case 'soon:requests': return own ? <RequestsPage role="delegate" /> : <RequestsPage manage={can(account, 'requests', 'edit')} />;
+    case 'soon:worship': return <WorshipPage />;
+    case 'soon:reports': return <ReportsPage me={me} />;
+    case 'soon:contests': return <ContestsPage me={me} />;
+    case 'family-detail': return <FamilyDetailPage role={own ? 'delegate' : 'admin'} />;
+    case 'families': return <FamiliesPage role={own ? 'delegate' : 'admin'} patients={hasFeature(me, 'patients')} />;
+    // A delegate's patients: those of their families and those given to them (read only).
+    case 'patient-detail': return <PatientDetailPage me={me} />;
+    case 'patients': return <PatientsPage me={me} />;
+    case 'expenses-ledger': return <ExpensesLedgerPage me={me} />;
+    case 'expenses': return <ExpensesPage me={me} />;
+    case 'boxes': return <BoxesPage me={me} />;
+    case 'box-detail': return <BoxDetailPage me={me} />;
+    case 'delegates': return own ? <SubscribersPage key="own" me={me} delegateId={me.id} /> : <DelegatesPage me={me} />;
+    case 'home': return own ? <SubscribersPage key="own" me={me} delegateId={me.id} /> : <HomePage me={me} />;
+    default: return route.startsWith('soon:') ? <ComingSoonPage slug={route.slice(5)} /> : <HomePage me={me} />;
+  }
 }

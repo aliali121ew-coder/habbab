@@ -1,0 +1,101 @@
+.add-dialog.sub-new { width: min(560px, calc(100vw - 20px)); }
+.sub-new .add-head { background: linear-gradient(135deg, var(--bar-active), var(--brand)); }
+.sub-new-photo { position: relative; display: grid; flex: none; place-items: center; width: 74px; height: 74px; overflow: visible; border: 2px dashed rgb(255 255 255 / 65%); border-radius: 50%; background: rgb(255 255 255 / 14%); color: #fff; cursor: pointer; }
+.sub-new-photo img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.sub-new-photo i { position: absolute; bottom: -2px; left: -2px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: var(--bar-active); background: #fff; }
+.sub-new input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.sub-new-serial { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; padding: 2px 10px; border-radius: 999px; background: rgb(255 255 255 / 18%); font-size: 11px; font-weight: 700; }
+.sub-new-types { display: flex; flex-wrap: wrap; gap: 8px; }
+.sub-new-types button { flex: 1 1 110px; min-height: 42px; border: 1px solid var(--line, #e2e8f0); border-radius: 12px; background: none; color: inherit; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
+.sub-new-types button[aria-checked="true"] { border-color: transparent; color: #fff; background: var(--bar-active); }
+.sub-new-card { display: flex; align-items: center; gap: 12px; min-height: 74px; padding: 10px 12px; border: 2px dashed color-mix(in srgb, var(--bar-active) 45%, transparent); border-radius: 14px; color: var(--bar-active); background: color-mix(in srgb, var(--bar-active) 6%, transparent); font-size: 13px; font-weight: 800; cursor: pointer; }
+.sub-new-card img { width: 84px; height: 54px; border-radius: 8px; object-fit: cover; }
+.sub-new-card small { display: block; font-size: 11px; font-weight: 600; opacity: .7; }
+.sub-new .add-field .datepicker, .sub-new .add-field .dp-trigger { width: 100%; }
+.sub-code-btn { display: inline-grid; justify-items: center; padding: 0; border: 0; background: none; cursor: pointer; }
+.sub-hero img.sub-photo { flex: none; width: 58px; height: 58px; border-radius: 50%; object-fit: cover; }
+.sub-new .add-body { scrollbar-width: none; }
+.sub-new .add-body::-webkit-scrollbar { display: none; }
+.sub-edit-wait { display: grid; gap: 10px; }
+.sub-edit-wait span { height: 72px; border-radius: 14px; background: color-mix(in srgb, var(--bar-active) 9%, transparent); animation: sub-wait 1s ease-in-out infinite alternate; }
+@keyframes sub-wait { to { opacity: .4; } }
+@media (prefers-reduced-motion: reduce) { .sub-edit-wait span { animation: none; } }
+/* The fields beside a column holding the barcode and the ID card. */
+.sub-new-main, .sub-new-side { display: grid; align-content: start; gap: 10px; min-width: 0; }
+.sub-new-code { display: grid; justify-items: center; gap: 8px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; color: var(--bar-active); background: var(--surface); }
+.sub-new-code small { color: var(--ink-2); font-size: 11.5px; font-weight: 700; }
+.sub-new-side .sub-new-card { flex-direction: column; justify-content: center; text-align: center; }
+@media (min-width: 860px) {
+  .add-dialog.sub-new { width: min(940px, calc(100vw - 32px)); }
+  .sub-new .add-body { grid-template-columns: minmax(0, 1fr) 210px; gap: 12px; padding: 14px 16px; }
+  .sub-new-main { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .sub-new-main > :is(.add-field-wide, .add-conflict, .form-error, .sub-edit-wait) { grid-column: 1 / -1; }
+  .sub-new-main .add-grid { display: contents; }
+  .sub-new .add-field { gap: 5px; padding: 9px 12px; }
+  .sub-new .add-head { padding-block: 10px; }
+  .sub-new-photo { width: 62px; height: 62px; }
+}
+/* The register's row actions are icons alone; each button keeps its name for readers and hover. */
+.register .reg-col-action :is(.print-row-btn, .whatsapp-row-btn) span { display: none; }
+.register .reg-col-action :is(.print-row-btn, .whatsapp-row-btn) { justify-content: center; width: 40px; min-width: 40px; padding: 0; gap: 0; }
+/* The subscriber's pass: the barcode on the theme colour beside three small cards. */
+.sub-papers { display: flex; align-items: stretch; gap: 10px; margin-bottom: 14px; }
+.sub-pass { display: flex; flex: none; align-items: center; gap: 14px; padding: 10px 18px 10px 10px; border: 0; border-radius: 20px; color: #fff; background: linear-gradient(135deg, var(--bar-active), var(--brand)); box-shadow: 0 18px 30px -20px color-mix(in srgb, var(--bar-active) 90%, transparent); font: inherit; text-align: start; cursor: pointer; transition: transform .15s; }
+.sub-pass:hover { transform: translateY(-2px); }
+.sub-pass .code-square { padding: 8px; border-radius: 14px; background: #fff; }
+.sub-pass > span:not(.code-square) { display: grid; gap: 3px; }
+.sub-pass small { font-size: 11px; font-weight: 600; opacity: .85; }
+.sub-pass bdi { font-size: 21px; font-weight: 800; letter-spacing: .04em; white-space: nowrap; }
+.sub-pass em { display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; font-style: normal; opacity: .8; }
+.sub-chips { display: grid; flex: 1; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; min-width: 0; margin: 0; }
+.sub-chips > div { display: grid; align-content: center; justify-items: center; gap: 4px; padding: 10px 6px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); text-align: center; }
+.sub-chips i { display: grid; place-items: center; width: 36px; height: 36px; margin-bottom: 2px; border-radius: 12px; color: var(--bar-active); background: color-mix(in srgb, var(--bar-active) 12%, transparent); }
+.sub-chips dt { color: var(--ink-3); font-size: 11px; font-weight: 700; }
+.sub-chips dd { margin: 0; color: var(--ink); font-size: 13.5px; font-weight: 800; }
+.sub-chips a { color: var(--bar-active); }
+.sub-chips .no-card { border-style: dashed; }
+.sub-chips .no-card i { color: var(--ink-3); background: color-mix(in srgb, var(--ink-3) 12%, transparent); }
+.sub-chips .no-card dd { color: var(--ink-3); }
+@media (max-width: 620px) {
+  .sub-papers { flex-direction: column; }
+  .sub-pass { justify-content: center; }
+  .sub-chips { gap: 7px; }
+  .sub-chips dd { font-size: 12px; }
+}
+.sub-chips dd button { padding: 0; border: 0; color: var(--bar-active); background: none; font: inherit; font-weight: 800; text-decoration: underline; cursor: pointer; }
+dialog.pic-dlg { width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); height: fit-content; margin: auto; padding: 0; overflow: hidden; border: 0; border-radius: 24px; background: var(--paper); color: var(--ink); box-shadow: 0 40px 90px -30px rgb(15 23 42 / 65%); }
+dialog.pic-dlg::backdrop { background: rgb(8 12 20 / 60%); backdrop-filter: blur(5px); }
+.pic-dlg header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; color: #fff; background: linear-gradient(135deg, var(--bar-active), var(--brand)); }
+.pic-dlg h2 { margin: 0; font-size: 15px; font-weight: 800; }
+.pic-dlg p { margin: 2px 0 0; font-size: 12px; opacity: .85; }
+.pic-dlg header button { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 12px; color: #fff; background: rgb(255 255 255 / 20%); cursor: pointer; }
+.pic-dlg img { display: block; width: calc(100% - 24px); max-height: calc(100dvh - 150px); margin: 12px; border-radius: 14px; object-fit: contain; }
+.age-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.age-inputs label { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 0 10px; border: 1px solid var(--line, #e2e8f0); border-radius: 12px; }
+.age-inputs label:focus-within { border-color: var(--bar-active); }
+.age-inputs span { flex: none; font-size: 11px; font-weight: 700; opacity: .65; }
+.age-inputs input { width: 100%; min-width: 0; min-height: 38px; height: 38px; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-align: center; }
+.sub-new button.sub-new-photo { padding: 0; }
+.sub-new button.sub-new-card { font: inherit; font-size: 13px; font-weight: 800; }
+.sub-new-main > .delegate-account-box { min-width: 0; }
+.sub-new-side .delegate-photo-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+@media (min-width: 860px) { .sub-new-main > .add-field-wide { grid-column: 1 / -1; } }
+/* The register's bar on a wide screen: alive/deceased, the pay filter and a short search in one line. */
+:root:root .register .register-head.one-row { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px; }
+:root:root .register .register-head.one-row .register-filters { display: contents; }
+/* The pay filter on the right; the search with alive/deceased beside it on the left. */
+:root:root .register .register-head.one-row .filter-seg { order: 1; }
+:root:root .register .register-head.one-row .search { order: 2; margin-inline-start: auto; flex: 0 1 260px; width: auto; min-width: 160px; }
+:root:root .register .register-head.one-row > .seg { order: 3; }
+/* «خيارات» on the register: date, print and edit in a small list. */
+.reg-menu { position: relative; }
+.reg-menu-list { position: absolute; top: calc(100% + 6px); inset-inline-end: 0; z-index: 30; display: grid; gap: 4px; min-width: 200px; padding: 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: 0 14px 30px -14px rgb(0 0 0 / 45%); }
+.reg-menu-list[hidden] { display: none; }
+:root:root .reg-menu-list button { width: 100%; justify-content: flex-start; gap: 8px; border: 0; box-shadow: none; white-space: nowrap; }
+.reg-menu-list .btn-label, .reg-menu-list span { display: inline; }
+/* The serial column, on wide screens; the phone's cards stay as they are. */
+:root:root .register .reg-table .reg-col-serial { width: 56px; min-width: 56px; padding-inline: 12px; text-align: center; white-space: nowrap; font-size: .95rem; font-weight: 700; color: var(--ink); }
+@media (max-width: 767px) { :root:root .register .reg-table .reg-col-serial { display: none; } }
+/* The serial stands apart from the names: a small tinted square. */
+.register .reg-table .reg-col-serial bdi { display: inline-grid; place-items: center; min-width: 30px; height: 30px; border-radius: 9px; background: color-mix(in srgb, var(--brand) 12%, var(--surface)); color: var(--brand); font-size: .85rem; }
+:root[data-theme="dark"] .register .reg-table .reg-col-serial bdi { color: var(--bar-active); }

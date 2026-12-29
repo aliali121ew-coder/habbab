@@ -7,6 +7,7 @@ import { all, auditDetail, auditStmt, batch, diff, fid, first, stmt } from '../l
 import { fail, idParam, readJson, zPastDate } from '../lib/http';
 import { normalizeName } from '../lib/text';
 import { putEncrypted, readImage, signFileLink } from './prescriptions';
+import { logoLink } from './beneficiaries';
 import { notModified, versioned } from '../lib/versions';
 
 // المرضى. Each patient comes with every aid it received: this foundation's in full, and, when
@@ -177,11 +178,11 @@ async function patientsPage(c: Ctx) {
     first<{ n: number; cash: number; own_med: number; ex: number; visits: number; aids: number; own_any: number }>(c,
       `${base} SELECT COUNT(*) AS n, COALESCE(SUM(cash), 0) AS cash, COALESCE(SUM(own_med), 0) AS own_med, COALESCE(SUM(ex), 0) AS ex,
         COALESCE(SUM(visits), 0) AS visits, COALESCE(SUM(aids), 0) AS aids, MAX(own_n > 0) AS own_any FROM b`, ...baseParams),
-    all<{ name: string }>(c, `${base} SELECT DISTINCT fo.name FROM b
+    all<{ name: string; id: number; logo_key: string | null }>(c, `${base} SELECT fo.name, MIN(fo.id) AS id, fo.logo_key FROM b
         -- scope-ok: shared on purpose — the names of the other foundations that confirmed the same patients
         JOIN patients p2 ON p2.link_id = b.link_id AND p2.foundation_id <> ? AND p2.deleted_at IS NULL
         JOIN patient_aids a ON a.patient_id = p2.id AND a.deleted_at IS NULL
-        JOIN foundations fo ON fo.id = p2.foundation_id ORDER BY fo.name`, ...baseParams, fid(c)),
+        JOIN foundations fo ON fo.id = p2.foundation_id GROUP BY fo.name ORDER BY fo.name`, ...baseParams, fid(c)),
     ownName(c),
   ]);
 
@@ -199,6 +200,8 @@ async function patientsPage(c: Ctx) {
     return shape(c, row, aids.filter((a) => a.patient_id === id), row.link_id === null ? [] : shared.filter((s) => s.link_id === row.link_id), foundation);
   }));
   const otherNames = others.map((o) => o.name);
+  // scope-ok: the emblem key of the user's own foundation
+  const own = await first<{ logo_key: string | null }>(c, 'SELECT logo_key FROM foundations WHERE id = ?', fid(c));
   return c.json({
     items, foundation, page, size, total: matched?.n ?? 0,
     sums: { cash: matched?.cash ?? 0, medicine: matched?.med ?? 0, exams: matched?.ex ?? 0 },
@@ -207,6 +210,8 @@ async function patientsPage(c: Ctx) {
       visits: head?.visits ?? 0, aids: head?.aids ?? 0, foundations: (head?.own_any ? 1 : 0) + otherNames.length,
     },
     foundations: [foundation, ...otherNames],
+    // The emblems, in the same order.
+    logos: [logoLink(fid(c), own?.logo_key ?? null), ...others.map((o) => logoLink(o.id, o.logo_key))],
   });
 }
 
@@ -271,6 +276,14 @@ const zPatient = {
   notes: z.string().trim().max(1000).optional(),
 };
 
+const zHousehold = z.object({
+  spouse: z.object({ name: z.string().trim().max(120), birth: z.number().int().min(1900).max(2100).nullable(), chronic: z.string().trim().max(200) }).nullable(),
+  children: z.array(z.object({
+    name: z.string().trim().max(120), gender: z.string().trim().max(10), birth: z.number().int().min(1900).max(2100).nullable(),
+    status: z.string().trim().max(80), chronic: z.string().trim().max(200), notes: z.string().trim().max(300),
+  })).max(30),
+}).optional();
+
 // Files of the same patient at other foundations, by the four-part name: the foundation's name
 // and nothing else of the file, so the user can say whether it is the same person.
 patients.post('/match', async (c) => {
@@ -310,16 +323,16 @@ async function checkLinks(c: Ctx, familyId: number | null, delegateId: number | 
 }
 
 patients.post('/', async (c) => {
-  const body = await readJson(c, z.object({ ...zPatient, linkTo: z.number().int().positive().optional() }));
+  const body = await readJson(c, z.object({ ...zPatient, household: zHousehold, linkTo: z.number().int().positive().optional() }));
   const nameNorm = normalizeName(body.name);
   const link = body.linkTo ? await linkTo(c, body.linkTo, nameNorm) : null;
   await checkLinks(c, body.familyId ?? null, body.delegateId ?? null);
   const [created] = await batch(c, [
-    stmt(c, `INSERT INTO patients (foundation_id, file_no, name, name_norm, age, gender, condition, address, phone, notes, link_id, family_id, delegate_id, created_by)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+    stmt(c, `INSERT INTO patients (foundation_id, file_no, name, name_norm, age, gender, condition, address, phone, notes, link_id, family_id, delegate_id, created_by, household)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
       fid(c), `tmp-${crypto.randomUUID()}`, body.name, nameNorm, body.age ?? null, body.gender ?? null,
       body.condition ?? null, body.address ?? null, body.phone ?? null, body.notes ?? null, link?.group ?? null,
-      body.familyId ?? null, body.delegateId ?? null, c.get('user').id),
+      body.familyId ?? null, body.delegateId ?? null, c.get('user').id, body.household ? JSON.stringify(body.household) : null),
   ]);
   const id = (created.results[0] as { id: number }).id;
   await batch(c, [

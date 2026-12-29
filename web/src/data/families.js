@@ -4,6 +4,7 @@ import { aidSaved } from '../dispense';
 // the patients page and the family file can read it at once after the families page loaded it.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api';
+import { doneCheck } from '../components/doneCheck';
 
 // Delegates now come from the server (useLiveDelegates in components/families/DelegateChip).
 export const DELEGATES = [];
@@ -172,26 +173,79 @@ export async function createFamily(family, linkTo) {
       delegateId: family.delegate?.id ?? null,
       entitlements: family.entitlements,
       notes: family.notes,
-      members: (family.members ?? []).map((m) => ({ name: m.name, relation: m.relation, age: m.age, status: m.status, chronic: m.chronic })),
+      members: (family.members ?? []).map((m) => ({ name: m.name, relation: m.relation, age: m.age, gender: m.gender, status: m.status, chronic: m.chronic, notes: m.notes || undefined })),
       linkTo: linkTo ?? undefined,
+      serial: family.serial,
+      registerId: family.registerId,
     },
   });
+  // The children's photos go once the members have their numbers; they keep the order they were sent in.
+  if ((family.members ?? []).some((m) => m.photo)) {
+    try {
+      const saved = (await getFamily(id)).members ?? [];
+      for (const [i, m] of family.members.entries()) if (m.photo && saved[i]) await saveMemberPhoto(id, saved[i].id, m.photo);
+    } catch { /* the family is saved; a photo can be added from its file */ }
+  }
   for (const visit of family.visits ?? []) {
     await api(`/families/${id}/visits`, { method: 'POST', body: { date: visit.date, delegateName: visit.delegateName, note: visit.note } });
   }
+  doneCheck('تمت إضافة العائلة');
   return id;
 }
 
 export const updateFamily = (id, patch) => api(`/families/${id}`, { method: 'PATCH', body: patch });
-export const removePayment = (familyId, paymentId) => api(`/families/${familyId}/payments/${paymentId}`, { method: 'DELETE' });
+// The tick shows only when the server agreed; a refusal passes through to the page.
+const ticked = (label) => (result) => { doneCheck(label); return result; };
+export const removePayment = (familyId, paymentId) => api(`/families/${familyId}/payments/${paymentId}`, { method: 'DELETE' }).then(ticked('حُذفت الدفعة'));
+export const updatePayment = (familyId, paymentId, payment) => api(`/families/${familyId}/payments/${paymentId}`, { method: 'PATCH', body: payment });
+/** @param {number} familyId @param {number} visitId @param {Blob} photo */
+export function uploadVisitPhoto(familyId, visitId, photo) {
+  const form = new FormData();
+  form.set('image', photo, 'image');
+  return api(`/families/${familyId}/visits/${visitId}/photo`, { method: 'POST', form });
+}
+const visitFields = (v) => ({ date: v.date, delegateName: v.delegateName, note: v.note, rating: v.rating || undefined });
+// `photo` goes apart from the fields: only a newly chosen Blob is sent.
+export async function updateVisit(familyId, visitId, visit) {
+  await api(`/families/${familyId}/visits/${visitId}`, { method: 'PATCH', body: visitFields(visit) });
+  if (visit.photo instanceof Blob) await uploadVisitPhoto(familyId, visitId, visit.photo);
+}
+export const removeVisit = (familyId, visitId) => api(`/families/${familyId}/visits/${visitId}`, { method: 'DELETE' }).then(ticked('حُذفت الزيارة'));
+export const removeFamily = (id) => api(`/families/${id}`, { method: 'DELETE' }).then(ticked('حُذفت العائلة'));
 export const payFamily = (id, payment) => api(`/families/${id}/payments`, {
-  method: 'POST', body: { date: payment.date, amount: payment.amount, type: payment.type, receivedBy: payment.receivedBy, by: payment.by, adId: payment.adId },
+  method: 'POST', body: { date: payment.date, amount: payment.amount, type: payment.type, receivedBy: payment.receivedBy, by: payment.by, note: payment.note, adId: payment.adId },
 }).then(aidSaved);
 export const bulkPayFamilies = (ids) => api('/families/bulk-pay', { method: 'POST', body: { ids, date: new Date().toISOString().slice(0, 10) } });
-export const visitFamily = (id, visit) => api(`/families/${id}/visits`, { method: 'POST', body: { date: visit.date, delegateName: visit.delegateName, note: visit.note } });
-export const addMember = (id, member) => api(`/families/${id}/members`, { method: 'POST', body: member });
-export const updateMember = (id, memberId, member) => api(`/families/${id}/members/${memberId}`, { method: 'PATCH', body: member });
-export const removeMember = (id, memberId) => api(`/families/${id}/members/${memberId}`, { method: 'DELETE' });
+export async function visitFamily(id, visit) {
+  const made = await api(`/families/${id}/visits`, { method: 'POST', body: visitFields(visit) });
+  if (visit.photo) await uploadVisitPhoto(id, made.id, visit.photo);
+}
+// `photo` goes apart from the fields: a Blob is a new picture, null removes it.
+async function saveMemberPhoto(id, memberId, photo) {
+  const path = `/families/${id}/members/${memberId}/photo`;
+  if (photo === null) return api(path, { method: 'DELETE' });
+  if (!photo) return undefined;
+  const form = new FormData();
+  form.set('image', photo, 'image');
+  return api(path, { method: 'POST', form });
+}
+/** @param {number} id @param {number} memberId @param {Blob} photo */
+export const uploadMemberPhoto = (id, memberId, photo) => saveMemberPhoto(id, memberId, photo);
+/** @param {number} id @param {any} member */
+export async function addMember(id, { photo = undefined, ...member }) {
+  const made = await api(`/families/${id}/members`, { method: 'POST', body: member });
+  if (photo && made?.id) await saveMemberPhoto(id, made.id, photo);
+  doneCheck('تمت إضافة الفرد');
+}
+/** @param {number} id @param {number} memberId @param {any} member */
+export async function updateMember(id, memberId, { photo = undefined, ...member }) {
+  const body = { ...member, chronic: member.chronic ?? '', phone: member.phone ?? '', notes: member.notes ?? '' };
+  await api(`/families/${id}/members/${memberId}`, { method: 'PATCH', body });
+  await saveMemberPhoto(id, memberId, photo);
+  doneCheck('تم حفظ التعديلات');
+}
+export const memberToPatient = (id, memberId) => api(`/families/${id}/members/${memberId}/patient`, { method: 'POST' }).then(ticked('تم النقل إلى سجل المرضى'));
+export const removeMember = (id, memberId) => api(`/families/${id}/members/${memberId}`, { method: 'DELETE' }).then(ticked('تمت إزالة الفرد'));
 
 export async function uploadFamilyPhoto(id, blob) {
   const form = new FormData();

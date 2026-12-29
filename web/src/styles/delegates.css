@@ -1246,3 +1246,5 @@
   .pd-sub-amount { flex-basis: 100%; }
   .pd-sub-amount::before { content: none; }
 }
+/* How many of the delegate's subscribers are late, on the card's corner. */
+.dcard-late { position: absolute; top: 8px; inset-inline-start: 8px; min-width: 24px; height: 24px; padding-inline: 6px; display: grid; place-items: center; border-radius: 99px; background: #dc2626; color: #fff; font-size: .75rem; pointer-events: none; z-index: 1; }

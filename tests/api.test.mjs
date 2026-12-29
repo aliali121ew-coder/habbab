@@ -62,9 +62,9 @@ describe('session and request guards', () => {
 
   it('keeps the cookie past the browser only when asked to remember', async () => {
     const plain = await client()('/auth/login', { method: 'POST', body: { username: 'admin', password: PASSWORD }, raw: true });
-    assert.doesNotMatch(plain.headers.get('set-cookie'), /Max-Age/i);
+    assert.doesNotMatch(plain.headers.getSetCookie()[0], /Max-Age/i);
     const remembered = await client()('/auth/login', { method: 'POST', body: { username: 'admin', password: PASSWORD, remember: true }, raw: true });
-    assert.match(remembered.headers.get('set-cookie'), /Max-Age=2592000/i);
+    assert.match(remembered.headers.getSetCookie()[0], /Max-Age=2592000/i);
     const session = client(remembered.headers.get('set-cookie').split(';')[0]);
     assert.equal((await session('/auth/me')).status, 200);
   });
@@ -87,26 +87,51 @@ describe('session and request guards', () => {
     assert.equal((await sessions.admin('/users')).status, 200);
   });
 
-  it('locks an account after repeated failures', async () => {
-    const username = `lock${Date.now()}`;
-    await sessions.admin('/users', { method: 'POST', body: { username, full_name: 'اختبار القفل', role: 'health', password: PASSWORD } });
-    for (let i = 0; i < 5; i++) {
-      const attempt = await client('', `10.1.0.${i}`)('/auth/login', { method: 'POST', body: { username, password: 'wrong-password' } });
-      assert.equal(attempt.status, 401);
-    }
-    const locked = await client('', '10.1.1.1')('/auth/login', { method: 'POST', body: { username, password: PASSWORD } });
-    assert.equal(locked.status, 429);
+  it('locks an account for the address of the wrong tries only', async () => {
+    const made = await sessions.admin('/users', { method: 'POST', body: { full_name: 'اختبار القفل', role: 'health' } });
+    const { username, password } = made.data;
+    const from = (ip, pass) => client('', ip)('/auth/login', { method: 'POST', body: { username, password: pass } });
+    for (let i = 0; i < 5; i++) assert.equal((await from('10.1.0.1', 'wrong-password')).status, 401);
+    const locked = await from('10.1.0.1', password);
+    assert.equal(locked.status, 401);
+    assert.match(locked.data.error, /انتظر/);
+    assert.equal((await from('10.1.1.1', password)).status, 200);
+    // an IPv6 caller is known by its network, whatever address it takes inside it
+    for (let i = 0; i < 5; i++) assert.equal((await from(`2001:db8:1:2::${i + 1}`, 'wrong-password')).status, 401);
+    assert.equal((await from('2001:db8:1:2:aaaa::9', password)).status, 401);
+    assert.equal((await from('2001:db8:1:3::1', password)).status, 200);
+  });
+
+  it('stops a blocked account at once', async () => {
+    const { username, password } = (await sessions.admin('/users', { method: 'POST', body: { full_name: 'اختبار الحظر', role: 'health' } })).data;
+    const session = await login(username, password);
+    const changed = await session('/auth/change-password', { method: 'POST', body: { current: password, next: 'New-Pass-4567' }, raw: true });
+    const fresh = client(changed.headers.get('set-cookie').split(';')[0]);
+    assert.equal((await fresh('/prescriptions')).status, 200);
+    const list = (await sessions.admin('/users')).data.items;
+    const id = list.find((u) => u.username === username).id;
+    assert.equal((await sessions.admin(`/users/${id}`, { method: 'PATCH', body: { active: false } })).status, 200);
+    assert.equal((await fresh('/prescriptions', { method: 'POST', body: {} })).status, 401);
+    await new Promise((r) => setTimeout(r, 30_500));
+    assert.equal((await fresh('/prescriptions')).status, 401);
   });
 
   it('forces a temporary password to be changed before any data access', async () => {
-    const username = `temp${Date.now()}`;
-    await sessions.admin('/users', { method: 'POST', body: { username, full_name: 'كلمة مؤقتة', role: 'delegate', password: PASSWORD } });
-    const session = await login(username);
+    const { username, password } = (await sessions.admin('/users', { method: 'POST', body: { full_name: 'كلمة مؤقتة', role: 'delegate' } })).data;
+    const session = await login(username, password);
     assert.equal((await session('/subscribers')).status, 403);
-    const changed = await session('/auth/change-password', { method: 'POST', body: { current: PASSWORD, next: 'New-Pass-4567' }, raw: true });
+    const changed = await session('/auth/change-password', { method: 'POST', body: { current: password, next: 'New-Pass-4567' }, raw: true });
     assert.equal(changed.status, 200);
     const fresh = client(changed.headers.get('set-cookie').split(';')[0]);
     assert.equal((await fresh('/subscribers')).status, 200);
+  });
+
+  it('refuses a summary without its dates, and answers a missing build file with 404', async () => {
+    assert.equal((await sessions.admin('/summary')).status, 422);
+    const missing = await fetch(`${BASE}/assets/removed-by-release.js`);
+    assert.equal(missing.status, 404);
+    assert.doesNotMatch(missing.headers.get('cache-control') ?? '', /immutable/);
+    assert.equal((await fetch(`${BASE}/any-page`, { headers: { accept: 'text/html' }, redirect: 'manual' })).status, 302);
   });
 });
 
@@ -129,15 +154,8 @@ describe('role matrix', () => {
     }
   }
 
-  it('dashboards never leak another role\'s summary', async () => {
-    const delegate = (await sessions.delegate1('/dashboard')).data;
-    const health = (await sessions.health('/dashboard')).data;
-    const accountant = (await sessions.accountant('/dashboard')).data;
-    assert.equal(delegate.kind, 'delegate');
-    assert.equal(health.kind, 'health');
-    assert.equal(health.totals, undefined);
-    assert.equal(accountant.kind, 'accountant');
-    assert.equal(accountant.totals, undefined);
+  it('opens the home summary to nobody without the home page', async () => {
+    for (const role of ['delegate1', 'health', 'accountant']) assert.equal((await sessions[role]('/dashboard')).status, 403, role);
   });
 
   it('accountant lookup returns only id and name', async () => {

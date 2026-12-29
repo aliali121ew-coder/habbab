@@ -4,10 +4,11 @@ import { ArrowRight, ChevronLeft, Settings } from 'lucide-react';
 // The way back to «الإعدادات» on an app page opened from one of its cards (system, activity, reports,
 // ads…). The card leaves its target and title here; the trail shows while the user stays on that page.
 const KEY = 'ahbab:from-settings';
-interface Trail { hash: string; title: string }
+const PARENT = { settings: { hash: '#/soon/settings', label: 'الإعدادات' }, server: { hash: '#/server', label: 'السيرفر' } };
+interface Trail { hash: string; title: string; from?: keyof typeof PARENT }
 
-export function openFromSettings(hash: string, title: string) {
-  sessionStorage.setItem(KEY, JSON.stringify({ hash, title }));
+export function openFromSettings(hash: string, title: string, from: keyof typeof PARENT = 'settings') {
+  sessionStorage.setItem(KEY, JSON.stringify({ hash, title, from }));
   location.hash = hash;
 }
 
@@ -28,11 +29,12 @@ export function SettingsTrail() {
     return () => window.removeEventListener('hashchange', check);
   }, []);
   if (!trail) return null;
-  const back = () => { sessionStorage.removeItem(KEY); location.hash = '#/soon/settings'; };
+  const parent = PARENT[trail.from ?? 'settings'];
+  const back = () => { sessionStorage.removeItem(KEY); location.hash = parent.hash; };
   return (
     <nav className="set-trail" aria-label="المسار">
-      <button type="button" className="set-trail-back" aria-label="رجوع إلى الإعدادات" onClick={back}><ArrowRight size={18} aria-hidden /></button>
-      <button type="button" className="set-trail-root" onClick={back}><Settings size={15} aria-hidden />الإعدادات</button>
+      <button type="button" className="set-trail-back" aria-label={`رجوع إلى ${parent.label}`} onClick={back}><ArrowRight size={18} aria-hidden /></button>
+      <button type="button" className="set-trail-root" onClick={back}><Settings size={15} aria-hidden />{parent.label}</button>
       <ChevronLeft size={14} aria-hidden className="set-trail-sep" />
       <span>{trail.title}</span>
     </nav>

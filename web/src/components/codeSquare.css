@@ -1,0 +1,24 @@
+.code-square { display: inline-grid; flex: none; justify-items: center; overflow: hidden; border: 1.5px solid color-mix(in srgb, var(--bar-active) 45%, transparent); border-radius: 16px; background: #fff; box-shadow: 0 10px 22px -16px color-mix(in srgb, var(--bar-active) 85%, transparent); }
+.code-square > span { display: block; margin: 8px 8px 6px; }
+.code-square > bdi { justify-self: stretch; padding: 2px 0; text-align: center; font-size: 11px; font-weight: 800; letter-spacing: 1.5px; line-height: 1.6; white-space: nowrap; color: #fff; background: var(--bar-active); }
+@media print { .code-square { box-shadow: none; border-color: #000; } .code-square > bdi { color: #000; background: none; } }
+
+/* Family file header: the name, then the family's facts as equal cards. */
+.fp-head { display: grid; gap: 16px; }
+.fp-head-title { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
+.fp-head-tiles { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+@media (min-width: 640px) { .fp-head-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1280px) { .fp-head-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.fp-tile { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 68px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--fp-border); background: color-mix(in srgb, var(--fp-card) 74%, var(--fp-muted)); }
+.fp-tile > div { min-width: 0; display: grid; gap: 2px; }
+.fp-tile > div > span { font-size: 11px; font-weight: 500; color: var(--fp-ink-3); }
+.fp-tile strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 800; color: var(--fp-ink); }
+.fp-tile em { font-style: normal; color: var(--fp-amber); }
+.fp-tile-icon { --tone: var(--fp-primary); flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; color: var(--tone); background: color-mix(in srgb, var(--tone) 12%, transparent); }
+.fp-tile-icon[data-tone="amber"] { --tone: var(--fp-amber); }
+.fp-tile-icon[data-tone="violet"] { --tone: #7c3aed; }
+.fp-tile-icon[data-tone="green"] { --tone: var(--fp-emerald); }
+.fp-tile-icon[data-tone="grey"] { --tone: var(--fp-ink-2); }
+.fp-tile-code { flex: none; display: flex; }
+.fp-tile-code .code-square { width: 48px !important; border-radius: 10px; box-shadow: none; }
+.fp-tile-code .code-square > span { margin: 2.5px; }

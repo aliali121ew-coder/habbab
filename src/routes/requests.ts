@@ -2,6 +2,8 @@ import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../env';
 import { requireRole } from '../lib/auth';
+import { fileType } from './expenses';
+import { putEncrypted, signFileLink } from './prescriptions';
 import { all, auditDetail, auditInsertedStmt, auditStmt, batch, diff, fid, first, stmt } from '../lib/db';
 import { fail, idParam, readJson } from '../lib/http';
 import { notifyStmt } from './notifications';
@@ -11,14 +13,16 @@ import { versioned } from '../lib/versions';
 // طلبات المساعدة. The foundation's own requests only.
 //  * The manager sees and manages them all, assigns each to a delegate, and opens or closes the
 //    window in which families can send requests from the public link (routes/apply.ts).
-//  * A delegate sees only the requests given to them, to reach them on the map; nothing else.
+//  * A delegate sees only the requests given to them, to reach them on the map, and those they
+//    sent themself, whoever they were given to; nothing else.
 // A request can be changed for one hour after it is sent (checked here, not on the screen).
 export const requests = new Hono<AppEnv>();
 requests.use('*', requireRole('admin', 'delegate'));
 requests.use('*', async (c, next) => {
   // A delegate may read their own list and send a request for one of their families (it is theirs).
   const root = /\/requests\/?$/.test(c.req.path);
-  const allowed = root && (c.req.method === 'GET' || c.req.method === 'POST');
+  const picture = c.req.method === 'POST' && /\/requests\/\d+\/files$/.test(c.req.path); // to a request of theirs
+  const allowed = picture || (root && (c.req.method === 'GET' || c.req.method === 'POST'));
   if (c.get('user').role !== 'admin' && !allowed) fail(403, 'ليست لديك صلاحية لهذا الإجراء');
   await next();
 });
@@ -31,9 +35,9 @@ export interface RequestRow {
   id: number; kind: string; title: string; details: string | null; name: string; phone: string;
   province: string; area: string | null; landmark: string | null; members: number; priority: string; lat: number | null; lng: number | null;
   status: string; delegate_id: number | null; source: string; created_at: string;
-  delivered_at: string | null; delivered_note: string | null; family_id: number | null;
+  delivered_at: string | null; delivered_note: string | null; family_id: number | null; created_by: number | null;
 }
-export const REQUEST_COLUMNS = 'id, kind, title, details, name, phone, province, area, landmark, members, priority, lat, lng, status, delegate_id, source, created_at, delivered_at, delivered_note, family_id';
+export const REQUEST_COLUMNS = 'id, kind, title, details, name, phone, province, area, landmark, members, priority, lat, lng, status, delegate_id, source, created_at, delivered_at, delivered_note, family_id, created_by';
 
 export const shapeRequest = (r: RequestRow) => ({
   id: r.id, kind: r.kind, title: r.title, details: r.details ?? '', name: r.name, phone: r.phone,
@@ -50,7 +54,8 @@ async function load(c: Ctx, id: number) {
 
 export const zRequest = z.object({
   kind: z.enum(['general', 'doctor', 'medicine', 'food', 'money', 'home'], { error: 'نوع الطلب غير صحيح' }),
-  title: z.string({ error: 'عنوان الطلب مطلوب' }).trim().min(3, 'عنوان الطلب قصير جداً').max(120),
+  title: z.string({ error: 'عنوان الطلب مطلوب' }).trim().min(3, 'عنوان الطلب قصير جداً').max(120)
+    .refine((t) => t.split(/\s+/).length <= 4, 'عنوان الطلب أربع كلمات كحد أقصى'),
   details: z.string().trim().max(2000).optional(),
   name: z.string({ error: 'الاسم مطلوب' }).trim().min(3, 'الاسم قصير جداً').max(120),
   phone: z.string({ error: 'رقم الهاتف مطلوب' }).trim().regex(/^07\d{9}$/, 'رقم الهاتف يبدأ بـ 07 ومن 11 رقماً'),
@@ -83,11 +88,19 @@ requests.get('/', versioned('requests','users','families'), async (c) => {
   const rows = user.role === 'admin'
     ? await all<RequestRow>(c, `SELECT ${REQUEST_COLUMNS} FROM help_requests WHERE foundation_id = ? AND deleted_at IS NULL ORDER BY id DESC LIMIT 2000`, fid(c))
     : await all<RequestRow>(c, `SELECT ${REQUEST_COLUMNS} FROM help_requests
-        WHERE foundation_id = ? AND delegate_id = ? AND deleted_at IS NULL ORDER BY id DESC LIMIT 2000`, fid(c), user.id);
-  return c.json({ items: rows.map(shapeRequest) });
+        WHERE foundation_id = ? AND (delegate_id = ? OR created_by = ?) AND deleted_at IS NULL ORDER BY id DESC LIMIT 2000`, fid(c), user.id, user.id);
+  // Only the pictures of the requests listed: a delegate's list reads none of the others'.
+  const files = await all<{ id: number; request_id: number; file_key: string }>(c,
+    `SELECT id, request_id, file_key FROM help_request_files
+     WHERE foundation_id = ? AND request_id IN (SELECT value FROM json_each(?)) AND deleted_at IS NULL ORDER BY id`, fid(c), JSON.stringify(rows.map((r) => r.id)));
+  const pictures = new Map<number, { id: number; url: string }[]>();
+  for (const f of files) {
+    pictures.set(f.request_id, [...pictures.get(f.request_id) ?? [], { id: f.id, url: await signFileLink(c, f.file_key) }]);
+  }
+  return c.json({ items: rows.map((r) => ({ ...shapeRequest(r), pictures: pictures.get(r.id) ?? [] })) });
 });
 
-// How many requests still wait for a decision, for the home page's alerts (admin only, by the guard above).
+// How many requests still wait for a decision, for the home page's alerts (who may open the requests page).
 requests.get('/count', versioned('requests','users','families'), async (c) => {
   const row = await first<{ waiting: number }>(c,
     "SELECT COUNT(*) AS waiting FROM help_requests WHERE foundation_id = ? AND deleted_at IS NULL AND status IN ('pending', 'review')", fid(c));
@@ -201,13 +214,18 @@ requests.patch('/:id', async (c) => {
       ...keys.map((k) => next[k]), new Date().toISOString(), id, fid(c)),
     auditStmt(c, 'update', 'help_request', id, auditDetail(`${next.title} — ${next.name}`, changes)),
     ...(nextDelegateId !== null && nextDelegateId !== current.delegate_id
-      ? [notifyStmt(c, nextDelegateId, 'request_assigned', 'طلب جديد مسند إليك', `${next.name} — ${next.title}`, '#/soon/requests')]
+      ? [notifyStmt(c, nextDelegateId, 'request_assigned', 'طلب جديد مسند إليك', `${next.name} — ${next.title}`, `#/soon/requests/${id}`)]
       : []),
   ]);
   return c.json(shapeRequest(updated.results[0] as RequestRow));
 });
 
 const STATUS_LABEL: Record<string, string> = { pending: 'قيد الانتظار', review: 'قيد المراجعة', approved: 'تمت الموافقة', rejected: 'مرفوض', delivered: 'تم التسليم' };
+
+/** Every stage reaches the request's delegate and whoever sent it, except the one who moved it. */
+const stageNotes = (c: Ctx, r: RequestRow, status: string, body = `${r.name} — ${r.title}`) =>
+  [...new Set([r.delegate_id, r.created_by])].filter((id): id is number => id !== null && id !== c.get('user').id)
+    .map((id) => notifyStmt(c, id, `request_${status}`, status === 'delivered' ? 'تم تسليم المساعدة' : STATUS_LABEL[status]!, body, `#/soon/requests/${r.id}`));
 
 requests.patch('/:id/status', async (c) => {
   const id = idParam(c.req.param('id'));
@@ -219,6 +237,7 @@ requests.patch('/:id/status', async (c) => {
       status, new Date().toISOString(), id, fid(c)),
     auditStmt(c, 'status', 'help_request', id,
       auditDetail(`${current.title} — ${current.name}`, { status: [STATUS_LABEL[current.status], STATUS_LABEL[status]] })),
+    ...stageNotes(c, current, status),
   ]);
   return c.json(shapeRequest(updated.results[0] as RequestRow));
 });
@@ -238,7 +257,7 @@ requests.patch('/:id/delegate', async (c) => {
     auditStmt(c, 'assign', 'help_request', id,
       auditDetail(`${current.title} — ${current.name}`, { delegate: [nameOf(current.delegate_id), nameOf(delegateId)] })),
     ...(delegateId !== null
-      ? [notifyStmt(c, delegateId, 'request_assigned', 'طلب جديد مسند إليك', `${current.name} — ${current.title}`, '#/soon/requests')]
+      ? [notifyStmt(c, delegateId, 'request_assigned', 'طلب جديد مسند إليك', `${current.name} — ${current.title}`, `#/soon/requests/${id}`)]
       : []),
   ]);
   return c.json(shapeRequest(updated.results[0] as RequestRow));
@@ -272,15 +291,15 @@ requests.patch('/:id/deliver', async (c) => {
       stmt(c, `INSERT INTO families (foundation_id, file_no, name, head_name, head_norm, phone, category, social_status, region, address,
                  housing, rent, income, delegate_id, ent_salary, ent_aid, ent_medicine, ent_checkups, notes, created_by)
                VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, NULL, 0, NULL, ?, 0, 0, 0, 0, ?, ?) RETURNING id`,
-        fid(c), `tmp-${crypto.randomUUID()}`, `عائلة ${current.name}`, current.name, headNorm, current.phone, category,
+        fid(c), `tmp-${crypto.randomUUID()}`, current.name, current.name, headNorm, current.phone, category,
         current.area || current.province, address || null, current.delegate_id, notes, c.get('user').id),
     ]);
     familyId = (created.results[0] as { id: number }).id;
     await batch(c, [
-      stmt(c, 'UPDATE families SET file_no = ? WHERE id = ? AND foundation_id = ?', `FM-${4000 + familyId}`, familyId, fid(c)),
+      stmt(c, 'UPDATE families SET file_no = (SELECT printf(\'AT-%05d\', n) FROM family_serials WHERE src = \'f\' AND src_id = ?) WHERE id = ? AND foundation_id = ?', familyId, familyId, fid(c)),
       stmt(c, `INSERT INTO family_members (foundation_id, family_id, name, relation, age, gender, status, chronic, phone, notes, sort)
                VALUES (?, ?, ?, 'رب الأسرة', 0, NULL, '', NULL, ?, NULL, 0)`, fid(c), familyId, current.name, current.phone),
-      auditStmt(c, 'create', 'family', familyId, auditDetail(`عائلة ${current.name}`, undefined, 'من طلب مساعدة')),
+      auditStmt(c, 'create', 'family', familyId, auditDetail(current.name, undefined, 'من طلب مساعدة')),
     ]);
   }
   const [updated] = await batch(c, [
@@ -290,11 +309,61 @@ requests.patch('/:id/deliver', async (c) => {
     stmt(c, `INSERT INTO family_visits (foundation_id, family_id, visited_on, delegate_name, note, created_by) VALUES (?, ?, ?, ?, ?, ?)`,
       fid(c), familyId, today, delegate?.full_name ?? null, `تسليم طلب مساعدة (${current.title}): ${note}`.slice(0, 1000), c.get('user').id),
     auditStmt(c, 'deliver', 'help_request', id, auditDetail(`${current.title} — ${current.name}`, undefined, note)),
-    ...(current.delegate_id !== null
-      ? [notifyStmt(c, current.delegate_id, 'request_delivered', 'تم تسليم المساعدة', `${current.name}: ${note}`, '#/soon/requests')]
-      : []),
+    ...stageNotes(c, current, 'delivered', `${current.name}: ${note}`),
   ]);
   return c.json({ ...shapeRequest(updated.results[0] as RequestRow), familyCreated: !existing });
+});
+
+// ── pictures: whoever sees an open request may add one, who manages requests may remove one ──
+const MAX_PICTURES = 2;
+const MAX_PICTURE = 2 * 1024 * 1024;
+
+requests.post('/:id/files', async (c) => {
+  const id = idParam(c.req.param('id'));
+  const current = await load(c, id);
+  const user = c.get('user');
+  if (user.role === 'delegate' && current.delegate_id !== user.id && current.created_by !== user.id) fail(404, 'الطلب غير موجود');
+  if (current.status === 'delivered' || current.status === 'rejected') fail(409, 'الطلب مغلق، لا تُضاف إليه صور');
+  const count = await first<{ n: number }>(c, 'SELECT COUNT(*) AS n FROM help_request_files WHERE request_id = ? AND foundation_id = ? AND deleted_at IS NULL', id, fid(c));
+  if ((count?.n ?? 0) >= MAX_PICTURES) fail(422, 'صورتان كحد أقصى للطلب');
+
+  const form = await c.req.formData().catch(() => fail(400, 'صيغة الطلب غير صحيحة'));
+  const file = form.get('file');
+  if (!file || typeof file === 'string') fail(422, 'لم تُرفق صورة');
+  if (file.size > MAX_PICTURE) fail(413, 'حجم الصورة أكبر من 2 ميغابايت');
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const type = fileType(bytes);
+  if (!type?.startsWith('image/')) fail(422, 'نوع الملف غير مدعوم: صور فقط');
+
+  const key = `req/${crypto.randomUUID()}.bin`;
+  await putEncrypted(c, key, { bytes, contentType: type });
+  try {
+    const [created] = await batch(c, [
+      stmt(c, 'INSERT INTO help_request_files (foundation_id, request_id, file_key, created_by) VALUES (?, ?, ?, ?) RETURNING id', fid(c), id, key, user.id),
+      // Counts as a change of the request, so saved copies of the list are renewed (lib/versions.ts).
+      stmt(c, 'UPDATE help_requests SET updated_at = ? WHERE id = ? AND foundation_id = ?', new Date().toISOString(), id, fid(c)),
+      auditStmt(c, 'attach', 'help_request', id, auditDetail(`${current.title} — ${current.name}`)),
+    ]);
+    return c.json({ id: (created.results[0] as { id: number }).id, url: await signFileLink(c, key) }, 201);
+  } catch (error) {
+    c.executionCtx.waitUntil(c.env.FILES.delete(key));
+    throw error;
+  }
+});
+
+requests.delete('/:id/files/:fileId', async (c) => {
+  const id = idParam(c.req.param('id'));
+  const fileId = idParam(c.req.param('fileId'));
+  const current = await load(c, id);
+  const file = await first(c, 'SELECT id FROM help_request_files WHERE id = ? AND request_id = ? AND foundation_id = ? AND deleted_at IS NULL', fileId, id, fid(c));
+  if (!file) fail(404, 'الصورة غير موجودة');
+  const now = new Date().toISOString();
+  await batch(c, [
+    stmt(c, 'UPDATE help_request_files SET deleted_at = ? WHERE id = ? AND foundation_id = ?', now, fileId, fid(c)),
+    stmt(c, 'UPDATE help_requests SET updated_at = ? WHERE id = ? AND foundation_id = ?', now, id, fid(c)),
+    auditStmt(c, 'detach', 'help_request', id, auditDetail(`${current.title} — ${current.name}`)),
+  ]);
+  return c.json({ ok: true });
 });
 
 requests.delete('/:id', async (c) => {

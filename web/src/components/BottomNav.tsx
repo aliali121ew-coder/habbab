@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactElement } from 'react';
 import { HandHeart, HeartPulse, MapPinned } from 'lucide-react';
 import type { Feature, Me } from '../api';
+import { can } from '../access';
 import { hasFeature } from '../features';
 import type { useRoute } from '../route';
 
@@ -56,7 +57,7 @@ const myMap: Item = { label: 'خريطتي', href: '#/soon/requests', icon: MapI
 const ITEMS: Partial<Record<Me['role'], Item[]>> = {
   // As in the reference: home, worship | «طلب» | families, reports.
   admin: [home, worship, families, reports],
-  delegate: [{ ...home, active: (r) => r === 'home' || typeof r === 'number' || (typeof r === 'string' && r.startsWith('list:')) }, families, patients, myMap],
+  delegate: [{ ...home, active: (r) => r === 'home' || typeof r === 'number' }, families, patients, myMap],
 };
 
 /** Opens the requests page on a new request (RequestsPage picks the flag up). */
@@ -108,7 +109,7 @@ export function BottomNav({ me, route }: { me: Me; route: Route }) {
 
   const items = (ITEMS[me.role] ?? []).filter((i) => hasFeature(me, i.feature));
   if (items.length < 2) return null;
-  const canRequest = hasFeature(me, 'requests');
+  const canRequest = hasFeature(me, 'requests') && can(me, 'requests', 'edit');
   const half = Math.ceil(items.length / 2);
   const link = (i: Item) => {
     const on = i.active(route);

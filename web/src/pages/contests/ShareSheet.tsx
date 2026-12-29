@@ -178,7 +178,8 @@ const Facebook = () => (
 
 // «نشر»: a small sheet with the card as a picture and the ways to send it.
 export function ShareSheet({ card, onClose }: { card: ShareCard; onClose: () => void }) {
-  const { address } = useBranding();
+  const { address: place, share_line } = useBranding();
+  const address = share_line ?? place;
   const draw = useCallback(() => drawCard(card, address), [card, address]);
   return <PictureSheet draw={draw} heading="نشر المسابقة" title={card.title} name={`مسابقة-${card.id}`} text={card.text} link={contestLink(card.id)} onClose={onClose} />;
 }

@@ -4,7 +4,9 @@ import { api, type GridRow } from '../../api';
 import { useBranding } from '../../branding';
 import { MONTH_NAMES, formatNumber } from '../../format';
 import { formatUnpaidSummary } from './SubscriberModal';
-import { buildStatementPdf } from './statementPdf';
+import { ChatProgress } from './directChat';
+import { buildStatementImage } from './statementPdf';
+import './lateSend.css';
 
 // WhatsApp's own mark, drawn inline so it needs no image request.
 export function WhatsAppMark() {
@@ -170,19 +172,35 @@ interface Props {
   delegateName?: string | null;
 }
 
-// The subscriber's latest statement, with the receipt as its message.
+// The subscriber's own chat, with the receipt as its message and the statement's picture to paste.
 export function WhatsAppButton({ row, year, currentMonth, currency, delegateName }: Props) {
   const brand = useBranding();
-  if (!row.phone) {
-    return <span className="no-phone-tag" title="أضف رقم هاتف للمشترك لإرسال رسالة واتساب">لا يوجد رقم هاتف</span>;
-  }
+  const [open, setOpen] = useState(false);
+  const prepared = useRef<{ key: string; image: Promise<File> } | null>(null);
+  const cacheKey = `${row.id}-${year}-${row.paid_mask}-${row.last_paid_date ?? ''}`;
+
+  // The picture takes a few seconds, so it is begun as the pointer arrives.
+  const prepare = (): Promise<Blob> => {
+    if (!row.phone) return Promise.reject(new Error('no phone'));
+    if (prepared.current?.key !== cacheKey) {
+      const image = buildStatementImage({ row, year, currentMonth, currency, delegateName });
+      prepared.current = { key: cacheKey, image };
+      image.catch(() => { if (prepared.current?.image === image) prepared.current = null; });
+    }
+    return prepared.current.image;
+  };
+  const warm = () => { prepare().catch(() => undefined); };
+
+  const title = `محادثة ${row.full_name} على واتساب`;
   return (
-    <SendPdfButton
-      build={() => buildStatementPdf({ row, year, currentMonth, currency, delegateName })}
-      phonePath={`/collections/subscriber/${row.id}/whatsapp`}
-      cacheKey={`${row.id}-${year}-${row.paid_mask}-${row.last_paid_date ?? ''}`}
-      text={receipt(row, year, currentMonth, currency, brand.name)}
-      title={`إرسال كشف ${row.full_name} على واتساب`}
-    />
+    <>
+      <button type="button" className="whatsapp-row-btn" title={title} aria-label={title}
+        onClick={(event) => { event.stopPropagation(); setOpen(true); }} onPointerEnter={warm} onFocus={warm}>
+        <WhatsAppMark />
+        <span className="btn-label">{LABELS.idle}</span>
+      </button>
+      {open && <ChatProgress name={row.full_name} person={{ type: 's', id: row.id, name: row.full_name, delegateId: row.delegate_id }} phonePath={row.phone ? `/collections/subscriber/${row.id}/whatsapp` : null}
+        text={receipt(row, year, currentMonth, currency, brand.name)} picture={prepare} onClose={() => setOpen(false)} />}
+    </>
   );
 }

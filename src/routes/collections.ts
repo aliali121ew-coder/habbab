@@ -1,8 +1,10 @@
+import { claimFm, fmCode } from '../lib/fmCode';
+import { lateCounts } from '../lib/lateCounts';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../env';
 import { requireRole } from '../lib/auth';
-import { invalidateRefData, kvCached, refData } from '../lib/cache';
+import { invalidateRefData, refData } from '../lib/cache';
 import { hashPassword } from '../lib/crypto';
 import { all, auditDetail, auditInsertedStmt, auditStmt, batch, diff, fid, first, nextCursor, PAGE_SIZE, stmt } from '../lib/db';
 import { cursorParam, fail, idParam, parseOrFail, readJson, zAmount, zId, zMonth, zPastDate } from '../lib/http';
@@ -69,9 +71,10 @@ collections.use('*', requireRole('admin', 'delegate'));
 // the patients count, which reads each prescription once.
 // «سجل المندوبين» on the computer home: a log of payments only. One row per delegate per day
 // they collected (newest first), with the day's total and count, the delegate's living and
-// deceased subscribers, and the payment before that day. Admin only; the last twelve months,
-// read through idx_tx_type_month_id; 10 rows a page, `more` says whether another page exists.
-collections.get('/payments-log', requireRole('admin'), async (c) => {
+// deceased subscribers, and the payment before that day. Admin only; 10 rows a page, `more` says
+// whether another page exists. The latest rows are looked for in this month and the one before, then
+// further back (up to twelve months) only when those do not fill the page.
+collections.get('/payments-log', requireRole('admin'), versioned('subscribers', 'users'), async (c) => {
   // With ?from=YYYY-MM-DD&to=YYYY-MM-DD: every payment in those days (up to 200), from the home
   // table's date filter. Without: the latest ten of the past year.
   const isDay = (v: string | undefined): v is string => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -82,9 +85,10 @@ collections.get('/payments-log', requireRole('admin'), async (c) => {
   const size = ranged ? 200 : 10;
   const from = ranged ? (qFrom <= qTo ? qFrom : qTo) : '0000-00-00';
   const to = ranged ? (qFrom <= qTo ? qTo : qFrom) : '9999-12-31';
-  const since = ranged ? from.slice(0, 7) : new Date(Date.now() - 365 * 86_400_000).toISOString().slice(0, 7);
+  const today = new Date();
+  const monthsBack = (n: number) => new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - n, 1)).toISOString().slice(0, 7);
   const until = ranged ? to.slice(0, 7) : '9999-12';
-  const rows = await all<{
+  const read = (since: string) => all<{
     delegate_id: number; tx_date: string; amount: number; count: number; full_name: string; avatar_key: string | null;
     alive: number; deceased: number; previous: string | null;
   }>(
@@ -106,6 +110,11 @@ collections.get('/payments-log', requireRole('admin'), async (c) => {
      LIMIT ? OFFSET ?`,
     fid(c), since, until, from, to, fid(c), size + 1, page * size,
   );
+  let rows = await read(ranged ? from.slice(0, 7) : monthsBack(1));
+  for (const back of ranged ? [] : [3, 12]) {
+    if (rows.length > size) break;
+    rows = await read(monthsBack(back));
+  }
   const items = await Promise.all(rows.slice(0, size).map(async ({ avatar_key, ...row }) => ({ ...row, avatar_url: await avatarUrl(c, avatar_key) })));
   return c.json({ items, more: rows.length > size, page });
 });
@@ -152,30 +161,15 @@ collections.get('/overview', versioned('subscribers','users'), async (c) => {
   );
   if (delegateId !== null && !delegateRow) fail(404, 'المندوب غير موجود');
 
-  // «متأخرون»: living subscribers with no payment in the focus month or the three before it,
-  // counting only those registered before that four-month window began.
-  const lateWindow = [0, 1, 2, 3].map((back) => {
-    const d = new Date(Date.UTC(Number(focus.slice(0, 4)), Number(focus.slice(5, 7)) - 1 - back, 1));
-    return d.toISOString().slice(0, 7);
-  });
-  // The late count walks the whole living register (one subscriber row plus up to four
-  // transaction probes each), so it is shared from KV for 5 minutes; the cheap per-delegate
-  // figures beside it stay live, and photo links are signed per user after the cache.
+  // «متأخرون»: the register's own rule, so the cards agree with the lists they open.
+  // Counted once for everyone and kept (lib/lateCounts.ts); the cheap per-delegate figures beside it
+  // stay live, and photo links are signed per user.
   // `delegates=0`: the caller needs the totals and months only (home, expenses), so skip the
   // per-delegate list — one row and one signed photo link per delegate — and send its count.
   const withList = c.req.query('delegates') !== '0';
   const delegateCount = isDelegate(c) ? 0 : (await refData(c)).delegates.length;
-  const lateByDelegate = isDelegate(c) || !withList ? null : await kvCached(c, `coll:late:v2:${fid(c)}:${focus}`, 300, async () => {
-    const rows = await all<{ delegate_id: number; late: number }>(
-      c,
-      `SELECT s.delegate_id, COUNT(*) AS late FROM subscribers s
-       WHERE s.foundation_id = ? AND s.status = 'alive' AND s.deleted_at IS NULL AND s.delegate_id IS NOT NULL AND s.created_at < ?
-         AND NOT EXISTS (SELECT 1 FROM transactions x WHERE x.subscriber_id = s.id AND x.deleted_at IS NULL AND x.period IN (?, ?, ?, ?))
-       GROUP BY s.delegate_id`,
-      fid(c), `${lateWindow[3]}-01`, ...lateWindow,
-    );
-    return Object.fromEntries(rows.map((row) => [row.delegate_id, row.late])) as Record<string, number>;
-  });
+  const lateByDelegate: Record<number, number> | null = isDelegate(c) || !withList ? null
+    : Object.fromEntries((await lateCounts(c, year, Number(focus.slice(5, 7)) - 1)).map((row) => [row.delegate_id, row.late]));
   const delegates = lateByDelegate === null ? [] : await Promise.all((await all<{
     id: number; full_name: string; avatar_key: string | null; alive: number; paid_count: number; paid_amount: number;
   }>(
@@ -361,7 +355,14 @@ collections.post('/search', async (c) => {
     status: zStatus,
     delegate_id: zId.nullable().optional(),
   }));
-  const rows = await searchRows<GridRow>(c, GRID_COLUMNS, body.q, body.status, scopedDelegate(c, body.delegate_id), [body.year]);
+  const delegate = scopedDelegate(c, body.delegate_id);
+  // A scanned barcode is the subscriber's FM serial.
+  const scanned = /^fm-?(\d{1,12})$/i.exec(body.q);
+  const rows = scanned
+    ? await all<GridRow>(c, `SELECT ${GRID_COLUMNS} FROM subscribers
+        WHERE id = (SELECT src_id FROM fm_serials WHERE src = 's' AND n = ?) AND foundation_id = ? AND deleted_at IS NULL${delegate === null ? '' : ' AND delegate_id = ?'}`,
+        body.year, Number(scanned[1]), fid(c), ...(delegate === null ? [] : [delegate]))
+    : await searchRows<GridRow>(c, GRID_COLUMNS, body.q, body.status, delegate, [body.year]);
   const toItem = gridItem(body.year);
   return c.json({ items: rows.map(toItem), next: null });
 });
@@ -382,11 +383,17 @@ collections.get('/subscriber/:id', async (c) => {
     notes: string | null;
     created_at: string;
     delegate_name: string | null;
+    join_date: string | null;
+    birth_year: number | null;
+    photo_key: string | null;
+    card_key: string | null;
+    fm_n: number | null;
   }>(
     c,
     `SELECT s.id, s.full_name, s.phone, s.status, s.death_date, s.delegate_id,
             s.family_size, s.monthly_fee, s.address, s.notes, s.created_at,
-            u.full_name AS delegate_name
+            u.full_name AS delegate_name, s.birth_year, s.join_date, s.photo_key, s.card_key,
+            (SELECT n FROM fm_serials WHERE src = 's' AND src_id = s.id) AS fm_n
      FROM subscribers s
      LEFT JOIN users u ON u.id = s.delegate_id AND u.foundation_id = s.foundation_id
      WHERE s.id = ? AND s.foundation_id = ? AND s.deleted_at IS NULL`,
@@ -406,8 +413,12 @@ collections.get('/subscriber/:id', async (c) => {
   // The administration, and a delegate for their own subscribers, see and edit the full number;
   // the other roles keep the masked one.
   const role = c.get('user').role;
+  const { photo_key, card_key, fm_n, ...rest } = row;
   return c.json({
-    ...row,
+    ...rest,
+    code: fmCode(fm_n),
+    photo: photo_key ? await signFileLink(c, photo_key) : null,
+    id_card: card_key && (role === 'admin' || role === 'delegate') ? await signFileLink(c, card_key) : null,
     phone: role === 'admin' || role === 'delegate' ? row.phone : maskPhone(row.phone),
     payments,
   });
@@ -449,6 +460,21 @@ collections.post('/delegates/:id/whatsapp', requireRole('admin'), async (c) => {
   const phone = whatsappNumber(row.phone);
   await batch(c, [auditStmt(c, 'reveal_phone', 'user', id, auditDetail(row.full_name, undefined, 'واتساب'))]);
   return c.json({ phone });
+});
+
+// Payments recorded after a given one, for the automatic receipts (web AutomationRunner). Without
+// `after`: only where to start from. Walks back from the newest id, so it reads the new rows alone.
+collections.get('/new-payments', requireRole('admin'), async (c) => {
+  const after = c.req.query('after');
+  const newest = (await first<{ id: number }>(c, 'SELECT id FROM transactions WHERE +foundation_id = ? ORDER BY id DESC LIMIT 1', fid(c)))?.id ?? 0;
+  if (after === undefined) return c.json({ last: newest, items: [] });
+  const from = parseOrFail(z.coerce.number().int().min(0), after);
+  const items = await all<{ id: number; subscriber_id: number; full_name: string; delegate_id: number | null }>(c,
+    `SELECT t.id, t.subscriber_id, s.full_name, s.delegate_id
+     FROM transactions t JOIN subscribers s ON s.id = t.subscriber_id AND s.deleted_at IS NULL
+     WHERE t.id > ? AND +t.foundation_id = ? AND +t.type = 'delegate_receipt' AND t.deleted_at IS NULL
+     ORDER BY t.id LIMIT 200`, from, fid(c));
+  return c.json({ last: items.length === 200 ? items[199].id : newest, items });
 });
 
 collections.post('/pay', async (c) => {
@@ -525,6 +551,7 @@ collections.get('/delegates/:id/profile', requireRole('admin'), async (c) => {
     joined_year: profile.joined_year ?? Number(profile.created_at.slice(0, 4)),
     alive: totals?.subs_alive ?? 0,
     deceased: totals?.subs_deceased ?? 0,
+    code: fmCode((await first<{ n: number }>(c, "SELECT n FROM fm_serials WHERE src = 'd' AND src_id = ?", id))?.n),
     avatar_url: await avatarUrl(c, avatar_key),
   });
 });
@@ -548,6 +575,7 @@ collections.post('/delegates', requireRole('admin'), async (c) => {
     deceased_count: z.coerce.number().int().min(0, 'العدد غير صالح').max(100000).default(0),
     username: z.string().trim().regex(/^[a-zA-Z0-9._-]{3,32}$/, 'اسم المستخدم: 3 أحرف لاتينية أو أرقام على الأقل').or(z.literal('')).optional(),
     password: zPassword.or(z.literal('')).optional(),
+    serial: zId.optional(),
   }));
 
   const username = body.username || `delegate_${Date.now().toString(36)}${randomSecret(4)}`;
@@ -610,6 +638,7 @@ collections.post('/delegates', requireRole('admin'), async (c) => {
     );
   }
   if (followUp.length) await batch(c, followUp);
+  if (body.serial) await claimFm(c, 'd', id, body.serial);
 
   invalidateRefData(c);
   return c.json({ id }, 201);

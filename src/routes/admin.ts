@@ -1,16 +1,29 @@
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
-import type { AppEnv } from '../env';
+import type { AppEnv, Role } from '../env';
+import { cleanAccess } from '../lib/access';
 import { requireRole } from '../lib/auth';
 import { edgeCached, invalidateRefData, refData } from '../lib/cache';
 import { hashPassword } from '../lib/crypto';
+import { claimFm, fmCode, holdFm } from '../lib/fmCode';
 import { all, auditDetail, auditInsertedStmt, auditStmt, batch, diff, fid, first, nextCursor, PAGE_SIZE, stmt } from '../lib/db';
+import { normalisePhone, temporaryPassword } from '../lib/members';
 import { cursorParam, fail, idParam, parseOrFail, readJson, zDate } from '../lib/http';
 import { currentMonth } from '../lib/text';
 import { zPassword } from './auth';
 import { signFileLink } from './prescriptions';
 
 const zRole = z.enum(['admin', 'accountant', 'delegate', 'health']);
+// Both may be left empty: '' clears what was saved.
+const zStaffPhone = z.string().max(32).transform((raw, ctx) => {
+  if (!raw.trim()) return null;
+  const phone = normalisePhone(raw);
+  if (!phone) ctx.addIssue({ code: 'custom', message: 'رقم الهاتف غير صحيح، اكتبه بصيغة 07XXXXXXXXX' });
+  return phone;
+});
+const zStaffEmail = z.string().trim().toLowerCase().max(254).pipe(z.union([z.literal(''), z.email()], { error: 'البريد الإلكتروني غير صحيح' })).transform((v) => v || null);
+// The level of each page; kept only as far as the page and the role allow.
+const zAccess = z.record(z.string().max(20), z.enum(['none', 'view', 'edit'])).refine((v) => Object.keys(v).length <= 30);
 
 interface Totals {
   [key: string]: number;
@@ -154,18 +167,32 @@ users.get('/', async (c) => {
 
 users.post('/', async (c) => {
   const body = await readJson(c, z.object({
-    username: z.string({ error: 'اسم المستخدم مطلوب' }).trim().regex(/^[a-zA-Z0-9._-]{3,32}$/, 'اسم المستخدم: 3 أحرف لاتينية أو أرقام على الأقل'),
     full_name: z.string({ error: 'الاسم مطلوب' }).trim().min(3, 'الاسم قصير جداً').max(120),
     role: zRole,
-    password: zPassword,
+    phone: zStaffPhone.optional(),
+    email: zStaffEmail.optional(),
+    access: zAccess.optional(),
+    can_contests: z.boolean().optional(),
+    can_awards: z.boolean().optional(),
+    can_edit_ads: z.boolean().optional(),
   }));
-  await batch(c, [
-    stmt(c, 'INSERT INTO users (foundation_id, username, full_name, role, password_hash) VALUES (?, ?, ?, ?, ?)',
-      fid(c), body.username, body.full_name, body.role, await hashPassword(body.password)),
+  // The account signs in with its serial, taken here and not from the form, so two windows cannot share one.
+  const serial = await holdFm(c, 'd');
+  let username = fmCode(serial)!;
+  // scope-ok: a username is one person's across every foundation (someone may have typed this one by hand)
+  if (await first(c, 'SELECT id FROM users WHERE username = ?', username)) username += '-1';
+  // Made here and shown to the manager once; the account chooses its own at the first sign-in.
+  const password = temporaryPassword();
+  const [created] = await batch(c, [
+    stmt(c, `INSERT INTO users (foundation_id, username, full_name, role, password_hash, phone, email, access, can_contests, can_awards, can_edit_ads)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+      fid(c), username, body.full_name, body.role, await hashPassword(password), body.phone ?? null, body.email ?? null, body.access && body.role !== 'admin' ? JSON.stringify(cleanAccess(body.role, body.access)) : null,
+      body.can_contests ? 1 : 0, body.can_awards ? 1 : 0, body.can_edit_ads ? 1 : 0),
     auditInsertedStmt(c, 'create', 'user', auditDetail(body.full_name, undefined, body.role)),
   ]);
+  await claimFm(c, 'd', (created.results[0] as { id: number }).id, serial);
   invalidateRefData(c);
-  return c.json({ ok: true }, 201);
+  return c.json({ username, password }, 201);
 });
 
 users.patch('/:id', async (c) => {
@@ -178,11 +205,16 @@ users.patch('/:id', async (c) => {
     can_contests: z.boolean().optional(),
     can_awards: z.boolean().optional(),
     can_edit_ads: z.boolean().optional(),
+    phone: zStaffPhone.optional(),
+    email: zStaffEmail.optional(),
+    access: zAccess.optional(),
   }));
   if (id === c.get('user').id && (body.active === false || (body.role && body.role !== 'admin'))) {
     fail(422, 'لا يمكنك تعطيل حسابك أو تغيير دورك');
   }
 
+  const before = await first<{ role: Role }>(c, 'SELECT role FROM users WHERE id = ? AND foundation_id = ?', id, fid(c));
+  let access: string | null | undefined;
   const set: string[] = [];
   const params: unknown[] = [];
   if (body.full_name !== undefined) { set.push('full_name = ?'); params.push(body.full_name); }
@@ -191,18 +223,28 @@ users.patch('/:id', async (c) => {
   if (body.can_contests !== undefined) { set.push('can_contests = ?'); params.push(body.can_contests ? 1 : 0); }
   if (body.can_awards !== undefined) { set.push('can_awards = ?'); params.push(body.can_awards ? 1 : 0); }
   if (body.can_edit_ads !== undefined) { set.push('can_edit_ads = ?'); params.push(body.can_edit_ads ? 1 : 0); }
+  for (const key of ['phone', 'email'] as const) {
+    if (body[key] !== undefined) { set.push(`${key} = ?`); params.push(body[key]); }
+  }
   if (body.password !== undefined) {
     set.push('password_hash = ?', 'must_change_password = 1');
     params.push(await hashPassword(body.password));
   }
+  // A changed role starts from its own defaults unless the pages are sent with it.
+  const nextRole = body.role ?? before?.role;
+  if (nextRole && (body.access !== undefined || (body.role !== undefined && body.role !== before?.role))) {
+    access = body.access && nextRole !== 'admin' ? JSON.stringify(cleanAccess(nextRole, body.access)) : null;
+    set.push('access = ?');
+    params.push(access);
+  }
   if (!set.length) fail(422, 'لا توجد تعديلات');
   // Any security-relevant change ends the user's existing sessions at next refresh.
   set.push('token_version = token_version + 1', 'failed_logins = 0', 'locked_until = NULL');
-  const current = await first<{ full_name: string; role: string; active: number; is_system: number; can_contests: number; can_awards: number; can_edit_ads: number }>(c,
-    'SELECT full_name, role, active, is_system, can_contests, can_awards, can_edit_ads FROM users WHERE id = ? AND foundation_id = ?', id, fid(c));
+  const current = await first<{ full_name: string; role: string; active: number; is_system: number; can_contests: number; can_awards: number; can_edit_ads: number; phone: string | null; email: string | null; access: string | null }>(c,
+    'SELECT full_name, role, active, is_system, can_contests, can_awards, can_edit_ads, phone, email, access FROM users WHERE id = ? AND foundation_id = ?', id, fid(c));
   if (!current || (current.is_system === 1 && !c.get('user').system)) fail(404, 'المستخدم غير موجود');
-  const { password, active, can_contests: cc, can_awards: ca, can_edit_ads: ce, ...rest } = body;
-  const changes = diff(current, { ...rest, ...(active === undefined ? {} : { active: active ? 1 : 0 }), ...(cc === undefined ? {} : { can_contests: cc ? 1 : 0 }), ...(ca === undefined ? {} : { can_awards: ca ? 1 : 0 }), ...(ce === undefined ? {} : { can_edit_ads: ce ? 1 : 0 }), ...(password ? { password: 'x' } : {}) }, ['password']);
+  const { password, active, can_contests: cc, can_awards: ca, can_edit_ads: ce, access: _pages, ...rest } = body;
+  const changes = diff(current, { ...rest, ...(active === undefined ? {} : { active: active ? 1 : 0 }), ...(cc === undefined ? {} : { can_contests: cc ? 1 : 0 }), ...(ca === undefined ? {} : { can_awards: ca ? 1 : 0 }), ...(ce === undefined ? {} : { can_edit_ads: ce ? 1 : 0 }), ...(access === undefined ? {} : { access }), ...(password ? { password: 'x' } : {}) }, ['password', 'phone', 'email', 'access']);
 
   await batch(c, [
     stmt(c, `UPDATE users SET ${set.join(', ')} WHERE id = ? AND foundation_id = ?`, ...params, id, fid(c)),
@@ -223,10 +265,10 @@ const MONEY = "('pay', 'undo_payment', 'close_month', 'reopen_month', 'aid', 'up
 const AUDIT_CATEGORIES: Record<string, string> = {
   login: `a.action IN ${ACCESS}`,
   accounts: `a.action NOT IN ${ACCESS} AND a.action NOT IN ${FILES} AND a.action <> 'denied'
-    AND (a.entity = 'user' OR a.action IN ('create_foundation', 'update_foundation'))`,
+    AND (a.entity IN ('user', 'member') OR a.action IN ('create_foundation', 'update_foundation'))`,
   money: `a.action <> 'denied' AND (a.action IN ${MONEY} OR (a.entity IN ('transaction', 'expense') AND a.action NOT IN ${FILES}))`,
   data: `a.action <> 'denied' AND a.action NOT IN ${ACCESS} AND a.action NOT IN ${FILES} AND a.action NOT IN ${MONEY}
-    AND a.entity NOT IN ('user', 'transaction', 'expense')`,
+    AND a.entity NOT IN ('user', 'member', 'transaction', 'expense')`,
   files: `a.action IN ${FILES}`,
   denied: "a.action = 'denied'",
 };
@@ -277,6 +319,15 @@ audit.get('/', async (c) => {
   if (userId !== null) { where.push('a.user_id = ?'); params.push(userId); }
   if (since) { where.push('a.created_at >= ?'); params.push(since); }
   if (q) { where.push('(a.detail LIKE ? OR u.full_name LIKE ?)'); params.push(`%${q}%`, `%${q}%`); }
+
+  // The log is no way round to the requests: without their page none of them, a delegate only their own.
+  const { id: viewer, access } = c.get('user');
+  if (!access.requests) where.push("a.entity <> 'help_request'");
+  else {
+    where.push(`(a.entity <> 'help_request' OR NOT EXISTS (SELECT 1 FROM users v WHERE v.id = ? AND v.role = 'delegate')
+      OR EXISTS (SELECT 1 FROM help_requests r WHERE r.id = a.entity_id AND r.foundation_id = a.foundation_id AND ? IN (r.delegate_id, r.created_by)))`);
+    params.push(viewer, viewer);
+  }
 
   const rows = await all<AuditRow>(
     c,

@@ -126,7 +126,7 @@ export function DonationsDesktop({ items, previousDecemberCash, year, onYear, cu
             }}
           />
           <a className="dd-ghost" href="#/donors"><Users size={16} aria-hidden /> سجل المتبرعين</a>
-          <button type="button" className="dd-primary" onClick={onAdd}><Plus size={16} aria-hidden /> تبرع جديد</button>
+          <button data-edit type="button" className="dd-primary" onClick={onAdd}><Plus size={16} aria-hidden /> تبرع جديد</button>
         </div>
       </header>
 
@@ -167,7 +167,7 @@ export function DonationsDesktop({ items, previousDecemberCash, year, onYear, cu
         <section className="dd-card dd-wallet" aria-labelledby="dd-wallet-title">
           <header className="dd-section-head">
             <div><h2 id="dd-wallet-title">تفاصيل التبرع</h2><small>{periodLabel} · <bdi>{formatNumber(data.inPeriod.length)}</bdi> تبرع</small></div>
-            <button type="button" className="dd-outline" onClick={onAdd}><Plus size={15} aria-hidden /> إضافة</button>
+            <button data-edit type="button" className="dd-outline" onClick={onAdd}><Plus size={15} aria-hidden /> إضافة</button>
           </header>
           {data.purposes.length === 0 ? <p className="dd-empty">لا تبرعات في {periodLabel}.</p> : (
             // Every purpose stays: two columns, and the panel scrolls down when there are more than four.

@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
-import { Check, FileText, MapPin, Minus, Pencil, Phone, Plus, UserCheck, Users, X } from 'lucide-react';
+import { Cake, Check, FileText, MapPin, Pencil, Phone, UserCheck, X } from 'lucide-react';
 import { api, type DelegateSummary, type GridRow, type Me, type SubscriberDetail } from '../../api';
-import { formatNumber } from '../../format';
+import { AgeInputs, ageOf, bornYear } from './AgeField';
+import './AddSubscriberDialog.css';
 
 interface Props {
   me: Me;
@@ -15,7 +16,7 @@ interface Props {
 
 interface Draft {
   delegate_id: string;
-  family_size: number;
+  born: string;
   phone: string;
   address: string;
 }
@@ -29,14 +30,14 @@ export function SubscriberInfo({ me, row, detail, loading, delegateName, delegat
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  const family = detail?.family_size ?? row.family_size ?? 1;
+  const age = ageOf(detail?.birth_year);
   const phone = detail ? detail.phone : row.phone;
 
   const start = () => {
     setError('');
     setDraft({
       delegate_id: String(detail?.delegate_id ?? row.delegate_id ?? ''),
-      family_size: family,
+      born: detail?.birth_year ? String(detail.birth_year) : '',
       phone: phone ?? '',
       address: detail?.address ?? '',
     });
@@ -47,14 +48,14 @@ export function SubscriberInfo({ me, row, detail, loading, delegateName, delegat
     if (!draft || busy) return;
     const next = {
       delegate_id: draft.delegate_id ? Number(draft.delegate_id) : null,
-      family_size: draft.family_size,
+      birth_year: bornYear(draft.born),
       phone: draft.phone.replace(/\s+/g, '') || null,
       address: draft.address.trim() || null,
     };
     // Only what changed is sent, so a delegate never sends the delegate field.
     const body: Record<string, unknown> = {};
     if (canMove && next.delegate_id !== (detail?.delegate_id ?? row.delegate_id)) body.delegate_id = next.delegate_id;
-    if (next.family_size !== family) body.family_size = next.family_size;
+    if (next.birth_year !== (detail?.birth_year ?? null)) body.birth_year = next.birth_year;
     if (next.phone !== (phone ?? null)) body.phone = next.phone;
     if (next.address !== (detail?.address ?? null)) body.address = next.address;
     if (!Object.keys(body).length) { setDraft(null); return; }
@@ -95,8 +96,8 @@ export function SubscriberInfo({ me, row, detail, loading, delegateName, delegat
             <dd>{delegateName}</dd>
           </div>
           <div>
-            <dt><Users size={15} aria-hidden /> أفراد الأسرة</dt>
-            <dd><bdi>{formatNumber(family)}</bdi></dd>
+            <dt><Cake size={15} aria-hidden /> العمر</dt>
+            <dd>{age === null ? 'غير مسجل' : <><bdi>{age}</bdi> سنة · مواليد <bdi>{detail?.birth_year}</bdi></>}</dd>
           </div>
           <div>
             <dt><Phone size={15} aria-hidden /> رقم الهاتف</dt>
@@ -135,22 +136,9 @@ export function SubscriberInfo({ me, row, detail, loading, delegateName, delegat
           </dd>
         </div>
         <div>
-          <dt><Users size={15} aria-hidden /> أفراد الأسرة</dt>
+          <dt><Cake size={15} aria-hidden /> العمر أو المواليد</dt>
           <dd>
-            <div className="add-stepper">
-              <button type="button" aria-label="إنقاص" disabled={draft.family_size <= 1} onClick={() => set('family_size', Math.max(1, draft.family_size - 1))}><Minus size={15} aria-hidden /></button>
-              <input
-                type="number"
-                inputMode="numeric"
-                dir="ltr"
-                min={1}
-                max={50}
-                value={draft.family_size}
-                onChange={(event) => set('family_size', Math.min(50, Math.max(1, Number(event.target.value) || 1)))}
-                aria-label="عدد أفراد الأسرة"
-              />
-              <button type="button" aria-label="زيادة" disabled={draft.family_size >= 50} onClick={() => set('family_size', Math.min(50, draft.family_size + 1))}><Plus size={15} aria-hidden /></button>
-            </div>
+            <AgeInputs born={draft.born} onChange={(born) => set('born', born)} />
           </dd>
         </div>
         <div>

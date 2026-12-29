@@ -76,42 +76,29 @@ export function FiltersToolbar({
   return (
     <>
     {/* Phone: search + filter button, swipeable priority chips, everything else in a bottom sheet */}
-    <section aria-label="أدوات البحث والفلترة" className="md:hidden">
-      <div className="flex items-center gap-2">
-        <div className="relative min-w-0 flex-1">
-          <Search className="pointer-events-none absolute start-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400" aria-hidden />
-          <input
-            type="search"
-            value={filters.query}
-            onChange={(e) => onChange({ query: e.target.value })}
-            placeholder="ابحث باسم العائلة أو رقم الملف"
-            aria-label="بحث في سجل العوائل"
-            className="h-12 w-full rounded-2xl border border-slate-200/80 bg-white ps-11 pe-3 text-[15px] text-slate-900 shadow-[0_1px_2px_rgba(16,24,40,.04)] placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-3 focus:ring-blue-500/15"
-          />
-        </div>
-        <button
-          type="button"
-          onClick={() => setSheetOpen(true)}
-          aria-label="خيارات التصفية والترتيب"
-          className="relative inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-slate-200/80 bg-white text-slate-700 shadow-[0_1px_2px_rgba(16,24,40,.04)]"
-        >
-          <SlidersHorizontal className="h-5 w-5" aria-hidden />
-          {sheetActive > 0 && (
-            <span className="absolute -top-1 -end-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-600 px-1 text-[11px] font-bold text-white">{sheetActive}</span>
-          )}
+    <section aria-label="أدوات البحث والفلترة" className="fam-mbar md:hidden">
+      <div className="fam-mbar-search">
+        <Search className="h-[18px] w-[18px] shrink-0" aria-hidden />
+        <input
+          type="search"
+          value={filters.query}
+          onChange={(e) => onChange({ query: e.target.value })}
+          placeholder="اسم العائلة أو رقم الملف"
+          aria-label="بحث في سجل العوائل"
+        />
+        <button type="button" onClick={() => setSheetOpen(true)} aria-label="خيارات التصفية والترتيب">
+          <SlidersHorizontal className="h-[18px] w-[18px]" aria-hidden />
+          {sheetActive > 0 && <b>{sheetActive}</b>}
         </button>
       </div>
 
-      <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" role="group" aria-label="تصفية حسب الأولوية">
-        {SEGMENT_ITEMS.map((item) => {
-          const active = filters.category === item.key;
-          return (
-            <button key={item.key} type="button" aria-pressed={active} onClick={() => onChange({ category: item.key })} className={chipClass(active)}>
-              {item.label}
-              <span className={`rounded-full px-1.5 text-xs tabular-nums ${active ? 'bg-white/25' : 'bg-slate-100 text-slate-500'}`}>{categoryCounts[item.key] ?? 0}</span>
-            </button>
-          );
-        })}
+      <div className="fam-mbar-levels" role="group" aria-label="تصفية حسب الأولوية">
+        {SEGMENT_ITEMS.map((item) => (
+          <button key={item.key} type="button" data-level={item.key} aria-pressed={filters.category === item.key} onClick={() => onChange({ category: item.key })}>
+            <strong>{categoryCounts[item.key] ?? 0}</strong>
+            <span>{item.label}</span>
+          </button>
+        ))}
       </div>
     </section>
 

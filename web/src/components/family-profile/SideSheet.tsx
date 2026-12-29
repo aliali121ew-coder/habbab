@@ -12,7 +12,7 @@ interface Props {
 }
 
 /** A file panel that slides in from the page edge; Escape or the backdrop closes it. */
-export function SideSheet({ title, subtitle, badge, onClose, children, bare = false }: Props & { bare?: boolean }) {
+export function SideSheet({ title, subtitle, badge, onClose, children, bare = false, tinted = false }: Props & { bare?: boolean; /** A header in the app's colour. */ tinted?: boolean }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -22,7 +22,7 @@ export function SideSheet({ title, subtitle, badge, onClose, children, bare = fa
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
     panelRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeRef.current(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) closeRef.current(); };
     document.addEventListener('keydown', onKey);
     const overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -62,7 +62,7 @@ export function SideSheet({ title, subtitle, badge, onClose, children, bare = fa
             <X className="h-4 w-4" aria-hidden />
           </button>
         ) : (
-        <header className="flex items-start justify-between gap-3 border-b px-6 py-5" style={{ borderColor: 'var(--fp-border)' }}>
+        <header className={`flex items-start justify-between gap-3 border-b px-6 py-5${tinted ? ' fp-sheet-tinted' : ''}`} style={{ borderColor: 'var(--fp-border)' }}>
           <div className="min-w-0">
             {badge}
             <h2 className="mt-1 text-lg font-bold" style={{ color: 'var(--fp-ink)' }}>{title}</h2>

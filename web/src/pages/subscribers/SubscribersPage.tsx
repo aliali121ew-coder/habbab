@@ -1,13 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
-import {
-  Printer, UserPlus, Users,
-} from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Pencil, Printer, UserPlus, Users } from 'lucide-react';
 import { api, type Me, type Overview } from '../../api';
 import { Breadcrumbs } from '../../components/Breadcrumbs';
 import { StateMessage } from '../../components/StateMessage';
-import { listFilterFromHash, registerHref, subscriberListHref } from '../../route';
+import { listFilterFromHash, registerHref } from '../../route';
 import { useIsPhone } from '../../useIsPhone';
-import { ListCards } from './ListCards';
 import type { PayFilter } from './Register';
 import { DatePicker } from '../../components/DatePicker';
 import { today } from '../../format';
@@ -16,13 +13,14 @@ import { DelegatePanel } from './DelegatePanel';
 import { Register } from './Register';
 import { RegisterPrintModal } from './RegisterPrintModal';
 import { StatCards } from './StatCards';
+import './registerPhone.css';
 
-export function SubscribersPage({ me, delegateId, fullList = false }: { me: Me; delegateId: number | null; fullList?: boolean }) {
+export function SubscribersPage({ me, delegateId }: { me: Me; delegateId: number | null }) {
   const isPhone = useIsPhone();
-  // Phone, one delegate's page: delegate card first, then a short list. Desktop is unchanged.
-  const phonePreview = isPhone && !fullList && delegateId !== null;
-  // The full list opens on the filter in its address (a card tapped on the delegate's page).
-  const [payFilter, setPayFilter] = useState<PayFilter>(() => (fullList ? listFilterFromHash() : 'all'));
+  // Phone, one delegate's page: the delegate card first, then the register under it.
+  const cardFirst = isPhone && delegateId !== null;
+  // A notification or a card opens the register on the filter in its address.
+  const [payFilter, setPayFilter] = useState<PayFilter>(listFilterFromHash);
   const now = new Date();
   const thisYear = now.getUTCFullYear();
   const thisMonth = now.getUTCMonth();
@@ -35,6 +33,16 @@ export function SubscribersPage({ me, delegateId, fullList = false }: { me: Me; 
   const [printing, setPrinting] = useState(false);
   const [listVersion, setListVersion] = useState(0);
   const [status, setStatus] = useState<'alive' | 'deceased'>('alive');
+  // «تعديل»: the manager edits, deletes and moves a delegate's subscribers, one by one or many at once.
+  const [editing, setEditing] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const away = (event: PointerEvent) => { if (!menuRef.current?.contains(event.target as Node)) setMenuOpen(false); };
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  }, [menuOpen]);
 
   const loadOverview = useCallback(async () => {
     setError('');
@@ -49,6 +57,19 @@ export function SubscribersPage({ me, delegateId, fullList = false }: { me: Me; 
 
   useEffect(() => { void loadOverview(); }, [loadOverview]);
 
+  useEffect(() => {
+    const open = () => {
+      if (!location.hash.includes('/list')) return;
+      setPayFilter(listFilterFromHash());
+      setStatus('alive');
+      // Once the register is on screen.
+      window.setTimeout(() => document.querySelector('.register')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 400);
+    };
+    open();
+    window.addEventListener('hashchange', open);
+    return () => window.removeEventListener('hashchange', open);
+  }, []);
+
   const selectDelegate = (id: number | null) => { location.hash = registerHref(id); };
 
   // Payments are monthly: the picked day only chooses its month. When the month changes elsewhere
@@ -61,92 +82,83 @@ export function SubscribersPage({ me, delegateId, fullList = false }: { me: Me; 
     setSelectedMonth(Number(day.slice(5, 7)) - 1);
   };
 
-  return (
+  const title = (
     <>
-      <div className="page-head reg-head">
-        <span className="page-icon" aria-hidden><Users size={24} /></span>
-        <div>
-          {/* The path ends with this page. A delegate has only this page, so sees no path. */}
-          {fullList && delegateId !== null
-            ? <Breadcrumbs items={[...(me.role !== 'delegate' ? [{ label: 'المندوبون', href: '#/delegates' }] : []), { label: overview?.delegate?.full_name ?? 'السجل', href: registerHref(delegateId) }, { label: 'سجل المشتركين' }]} />
-            : me.role !== 'delegate' && <Breadcrumbs items={[{ label: 'المندوبون', href: '#/delegates' }, { label: overview?.delegate?.full_name ?? 'كل المشتركين' }]} />}
-          <h1>
-            {fullList
-              ? 'سجل المشتركين'
-              : overview?.delegate ? `سجل ${overview.delegate.full_name}` : 'سجل كل المشتركين'}
-          </h1>
-        </div>
-        <div className={phonePreview ? 'page-actions page-actions-two' : 'page-actions'}>
-          {/* Phone, delegate's page: the date and print move off (printing lives on the reports
-              page); "عرض المشتركين" takes their place beside "إضافة". */}
-          {phonePreview && delegateId !== null ? (
-            <a className="btn" href={subscriberListHref(delegateId)}>
-              <Users size={18} aria-hidden />
-              <span>عرض المشتركين</span>
-            </a>
-          ) : (
-            <>
-              <DatePicker mode="single" label="شهر التسديد" value={{ from: shownDay, to: shownDay }} onChange={({ from }) => pickDay(from)} />
-              <button type="button" className="btn" aria-label="طباعة السجل" onClick={() => setPrinting(true)}>
-                <Printer size={18} aria-hidden />
-                <span className="btn-label">طباعة السجل</span>
-                <span className="btn-short" aria-hidden>طباعة</span>
-              </button>
-            </>
-          )}
-          <button type="button" className="btn primary" aria-label="إضافة مشترك" onClick={() => setAdding(true)}>
-            <UserPlus size={18} aria-hidden />
-            <span className="btn-label">إضافة مشترك</span>
-            <span className="btn-short" aria-hidden>إضافة</span>
+      {/* The path ends with this page. A delegate has only this page, so sees no path. */}
+      {me.role !== 'delegate' && <Breadcrumbs items={[{ label: 'المندوبون', href: '#/delegates' }, { label: overview?.delegate?.full_name ?? 'كل المشتركين' }]} />}
+      <h1>{overview?.delegate ? `سجل ${overview.delegate.full_name}` : 'سجل كل المشتركين'}</h1>
+    </>
+  );
+  const actions = (
+    <>
+      {/* Date, print and edit behind one button. The list stays mounted while hidden, so the
+          calendar it opens is not closed with it. */}
+      <div className="reg-menu" ref={menuRef}>
+        <button data-edit type="button" className={editing ? 'btn primary reg-edit on' : 'btn primary'} aria-haspopup="true" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}>
+          <Pencil size={18} aria-hidden />
+          <span>إجراء</span>
+        </button>
+        <div className="reg-menu-list" hidden={!menuOpen}>
+          <DatePicker mode="single" label="شهر التسديد" value={{ from: shownDay, to: shownDay }} onChange={({ from }) => pickDay(from)} />
+          <button type="button" className="btn" onClick={() => { setMenuOpen(false); setPrinting(true); }}>
+            <Printer size={18} aria-hidden />
+            <span>طباعة السجل</span>
           </button>
+          {me.role === 'admin' && delegateId !== null && (
+            <button type="button" className="btn" aria-pressed={editing} onClick={() => { setMenuOpen(false); setEditing((on) => !on); }}>
+              <Pencil size={18} aria-hidden />
+              <span>{editing ? 'إنهاء التعديل' : 'تعديل'}</span>
+            </button>
+          )}
         </div>
       </div>
+      <button type="button" className="btn primary" aria-label="إضافة مشترك" onClick={() => setAdding(true)}>
+        <UserPlus size={18} aria-hidden />
+        <span className="btn-label">إضافة مشترك</span>
+        <span className="btn-short" aria-hidden>إضافة</span>
+      </button>
+    </>
+  );
+  // Phone, one delegate: the title and the buttons are part of the delegate's card.
+  const inCard = cardFirst && !!overview?.delegate;
+
+  return (
+    <>
+      {!inCard && (
+        <div className="page-head reg-head">
+          <span className="page-icon" aria-hidden><Users size={24} /></span>
+          <div>{title}</div>
+          <div className="page-actions">{actions}</div>
+        </div>
+      )}
 
       {error && !overview
         ? <StateMessage kind="error" title="تعذّر تحميل الإحصائيات" hint={error} onRetry={loadOverview} />
-        : fullList && delegateId !== null
-          // Phone: the delegate's page already shows these cards, so the list starts straight away.
-          ? !isPhone && (
-            <ListCards
-              overview={overview}
-              delegateId={delegateId}
-              year={year}
-              // The same month the register's filters count to (Register: effectiveMonth).
-              month={year === thisYear ? thisMonth : year > thisYear ? -1 : selectedMonth}
-              filter={payFilter}
-              onPick={(picked) => {
-                setPayFilter(picked);
-                // Paid, unpaid and late are about the living; "all" keeps the list shown.
-                if (picked !== 'all') setStatus('alive');
-              }}
-            />
-          )
-          // The phone leaves the four summary cards out: the delegate card takes their place.
-          : !phonePreview && (
-            <StatCards
-              overview={overview}
-              currency={me.currency}
-              selectedMonth={selectedMonth}
-              onSelectMonth={setSelectedMonth}
-            />
-          )}
+        // The phone leaves the four summary cards out: the delegate card takes their place.
+        : !cardFirst && (
+          <StatCards
+            overview={overview}
+            currency={me.currency}
+            selectedMonth={selectedMonth}
+            onSelectMonth={setSelectedMonth}
+          />
+        )}
 
-      <div className={phonePreview ? 'workspace workspace-phone' : 'workspace'}>
-        {phonePreview && (
+      <div className={cardFirst ? 'workspace workspace-phone' : 'workspace'}>
+        {cardFirst && (
           <DelegatePanel
             me={me}
             overview={overview}
             selectedMonth={selectedMonth}
             onSelectMonth={setSelectedMonth}
             onPhotoChanged={loadOverview}
+            title={inCard ? title : undefined}
+            actions={inCard ? actions : undefined}
           />
         )}
-        {/* Phone: the delegate's page holds no subscriber cards; they live on their own page,
-            reached from the cards above or this button. */}
-        {/* Phone: no subscriber cards here; the delegate card's button leads to their own page. */}
-        {phonePreview && delegateId !== null ? null : (
         <Register
           key={`${year}-${delegateId}-${listVersion}`}
+          editMode={editing}
           me={me}
           year={year}
           selectedMonth={selectedMonth}
@@ -157,10 +169,10 @@ export function SubscribersPage({ me, delegateId, fullList = false }: { me: Me; 
           onPaymentChanged={loadOverview}
           status={status}
           onStatusChange={setStatus}
-          {...(fullList ? { filter: payFilter, onFilterChange: setPayFilter } : {})}
+          filter={payFilter}
+          onFilterChange={setPayFilter}
         />
-        )}
-        {!phonePreview && !fullList && (
+        {!cardFirst && (
           <DelegatePanel
             me={me}
             overview={overview}

@@ -137,7 +137,7 @@ export function PhoneDelegateCard({ person, currency, menu }: { person: Delegate
 
 export function PhoneAddButton({ onClick }: { onClick: () => void }) {
   return (
-    <button type="button" className="pd-fab" onClick={onClick}>
+    <button data-edit type="button" className="pd-fab" onClick={onClick}>
       <UserPlus size={20} aria-hidden /> إضافة مندوب
     </button>
   );

@@ -9,6 +9,8 @@ export interface WorshipAudioOfflineState {
   done: boolean;
 }
 
+const PAUSE_MS = 2000;
+
 type Listener = (state: WorshipAudioOfflineState) => void;
 
 const listeners = new Set<Listener>();
@@ -62,7 +64,7 @@ export function isStandaloneApp(): boolean {
 
 /**
  * Downloads all missing worship audio files into Cache Storage (`ahbab-worship-audio-v1`)
- * with low concurrency so playback works completely offline.
+ * one by one so playback works completely offline.
  */
 export async function downloadAllWorshipAudio(force = false): Promise<void> {
   if (running || typeof caches === 'undefined' || !navigator.onLine) return;
@@ -97,35 +99,30 @@ export async function downloadAllWorshipAudio(force = false): Promise<void> {
 
     if (missing.length === 0) return;
 
-    let cursor = 0;
-    const worker = async () => {
-      while (cursor < missing.length) {
-        if (!navigator.onLine) break;
-        const idx = cursor;
-        cursor += 1;
-        const url = missing[idx];
-        try {
-          // Low priority: the page the person opens always goes before background audio.
-          const res = await fetch(url, { credentials: 'same-origin', priority: 'low' } as RequestInit);
-          if (res.ok && res.status === 200) {
-            await cache.put(url, res);
-            cachedCount += 1;
-            currentState = {
-              total: urls.length,
-              cached: cachedCount,
-              running: true,
-              done: cachedCount >= urls.length,
-            };
-            notify();
-          }
-        } catch {
-          // Skip transient errors; remaining tracks will retry on next open.
+    // One file at a time with a pause after each, counted with the background downloads (x-sync) and
+    // never with what the person opens. A refusal for too many requests ends the run; the files still
+    // missing come on the next one.
+    for (const url of missing) {
+      if (!navigator.onLine) break;
+      try {
+        const res = await fetch(url, { credentials: 'same-origin', priority: 'low', headers: { 'x-sync': '1' } } as RequestInit);
+        if (res.status === 429 || res.status === 401) break;
+        if (res.ok && res.status === 200) {
+          await cache.put(url, res);
+          cachedCount += 1;
+          currentState = {
+            total: urls.length,
+            cached: cachedCount,
+            running: true,
+            done: cachedCount >= urls.length,
+          };
+          notify();
         }
+      } catch {
+        // Skip transient errors; remaining tracks will retry on next open.
       }
-    };
-
-    const concurrency = Math.min(2, missing.length);
-    await Promise.all(Array.from({ length: concurrency }, () => worker()));
+      await new Promise((r) => window.setTimeout(r, PAUSE_MS));
+    }
 
     currentState = {
       total: urls.length,
@@ -144,12 +141,13 @@ export async function downloadAllWorshipAudio(force = false): Promise<void> {
 }
 
 /**
- * Whether the whole audio set (over 1 GB of recitations) may download by itself: only on Wi-Fi or a
- * wired line, or on a computer whose browser does not say (no touch screen). A phone on mobile data,
+ * Whether the whole audio set (over 1 GB of recitations) may download by itself: only in the installed
+ * app (never in a browser tab), and there only on Wi-Fi or a wired line, or on a computer whose browser does not say (no touch screen). A phone on mobile data,
  * or one that does not tell (iPhone), never downloads it unasked: a recitation still plays at once
  * from the network when the person presses play.
  */
 function mayDownloadByItself(): boolean {
+  if (!isStandaloneApp()) return false;
   const conn = (navigator as { connection?: { type?: string; saveData?: boolean; effectiveType?: string } }).connection;
   if (conn?.saveData || /2g/.test(conn?.effectiveType ?? '')) return false;
   if (conn?.type) return conn.type === 'wifi' || conn.type === 'ethernet';
@@ -167,5 +165,5 @@ export function scheduleAutoDownloadWorshipAudio(): void {
   const start = () => { if (!currentState.done && mayDownloadByItself()) void downloadAllWorshipAudio(false); };
   window.addEventListener('online', () => window.setTimeout(start, 3000));
   (navigator as { connection?: EventTarget }).connection?.addEventListener?.('change', start);
-  window.setTimeout(start, isStandaloneApp() ? 2000 : 6000);
+  window.setTimeout(start, 30_000);
 }

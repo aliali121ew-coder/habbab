@@ -8,6 +8,9 @@ export interface CaseOfficer {
   zone: string;
   phone: string;
   initials: string;
+  /** How many families this delegate follows, and the last share any of them took. */
+  families?: number;
+  lastShare?: { date: string; type: string; family: string } | null;
 }
 
 export interface FamilyMember {
@@ -21,6 +24,9 @@ export interface FamilyMember {
   gender?: 'ذكر' | 'أنثى';
   phone?: string;
   notes?: string;
+  photo?: string;
+  /** The member's serial under the family's: AT-1008-2. */
+  code?: string;
   orphanLabel?: 'يتيم' | 'يتيمة';
   patientId?: number;
 }
@@ -49,15 +55,22 @@ export interface FamilyPaymentRecord {
   title: string;
   note: string;
   status: PaymentStatus;
+  /** Who the aid was for, who took it, who recorded it and when. */
+  person?: string;
+  recipient?: string;
+  employee?: string;
+  at?: string;
 }
 
 export interface FamilyVisitRecord {
   id: string;
+  /** The visit's id on the server. */
+  recordId?: number;
   date: string;
   officerName: string;
   summary: string;
-  rating: 'مستقرة' | 'تحتاج متابعة' | 'حرجة';
-  photosCount?: number;
+  rating: '' | 'مستقرة' | 'تحتاج متابعة' | 'حرجة';
+  photo?: string | null;
 }
 
 export interface MonthlySpendPoint {

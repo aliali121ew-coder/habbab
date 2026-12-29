@@ -1,3 +1,4 @@
+import type { Access } from './lib/access';
 import type { Feature } from './lib/features';
 
 export type Role = 'admin' | 'accountant' | 'delegate' | 'health';
@@ -41,8 +42,12 @@ export interface SessionUser {
   /** The foundation being worked in. Every query scopes by this; it never comes from the request.
    *  For a system admin it is the foundation they entered; for everyone else, their own. */
   foundation: number;
-  /** Features that foundation has switched on. */
+  /** Features that foundation has switched on and this account reaches. */
   features: Feature[];
+  /** Every feature of the foundation, whatever this account may open. */
+  place: Feature[];
+  /** What the account may do on each page (lib/access.ts). */
+  access: Access;
   /** مدير النظام: manages foundations and may enter any of them. */
   system: boolean;
   /** Token version, session start, and remember flag from the verified session token. */

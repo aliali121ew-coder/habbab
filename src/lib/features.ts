@@ -28,7 +28,7 @@ export function parseFeatures(stored: string | null): Feature[] {
   }
 }
 
-// Refuses a route whose feature the foundation does not have. The list comes from the session,
+// Refuses a route whose feature the foundation does not have (what the account may open is access.ts). The list comes from the session,
 // so a change by the system admin reaches the server within one token refresh (15 minutes);
 // the menu, read from /auth/me, changes at once.
 export function requireFeature(feature: Feature, ...openPaths: string[]): MiddlewareHandler<AppEnv> {
@@ -36,7 +36,7 @@ export function requireFeature(feature: Feature, ...openPaths: string[]): Middle
     // Paths other pages read too (e.g. the overview totals on home); they only ever return
     // this foundation's own rows, which are empty when it does not use the feature.
     const open = openPaths.some((path) => c.req.path.endsWith(path));
-    if (!open && !c.get('user').features.includes(feature)) fail(403, 'هذه الخدمة غير مفعّلة لمؤسستك');
+    if (!open && !c.get('user').place.includes(feature)) fail(403, 'هذه الخدمة غير مفعّلة لمؤسستك');
     await next();
   };
 }
@@ -46,7 +46,7 @@ export function requireFeature(feature: Feature, ...openPaths: string[]): Middle
 export function requireAnyFeature(features: Feature[], ...openPaths: string[]): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     const open = openPaths.some((path) => c.req.path.endsWith(path));
-    const has = c.get('user').features;
+    const has = c.get('user').place;
     if (!open && !features.some((feature) => has.includes(feature))) fail(403, 'هذه الخدمة غير مفعّلة لمؤسستك');
     await next();
   };

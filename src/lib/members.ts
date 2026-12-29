@@ -63,6 +63,24 @@ export const zSignup = z.strictObject({
   website: z.string().max(200).optional(),
 }, { error: (issue) => (issue.code === 'unrecognized_keys' ? 'بيانات غير متوقعة في الطلب' : undefined) });
 
+/** A password a manager hands over once, easy to read aloud: Kmtr-4829-xhfa. It meets the rules above. */
+export function temporaryPassword(): string {
+  const pick = (set: string, count: number) => {
+    let out = '';
+    while (out.length < count) {
+      const [n] = crypto.getRandomValues(new Uint8Array(1));
+      // the bytes past the last whole round are thrown away, so every letter is as likely
+      if (n < 256 - (256 % set.length)) out += set[n % set.length];
+    }
+    return out;
+  };
+  const small = 'abcdefghjkmnpqrstuvwxyz';
+  for (;;) {
+    const password = `${pick('ABCDEFGHJKMNPQRSTUVWXYZ', 1)}${pick(small, 3)}-${pick('23456789', 4)}-${pick(small, 4)}`;
+    if (!passwordProblem(password, null)) return password;
+  }
+}
+
 /** A uniformly random six-digit code. */
 export function sixDigitCode(): string {
   const box = new Uint32Array(1);

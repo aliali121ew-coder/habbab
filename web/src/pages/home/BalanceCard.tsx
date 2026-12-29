@@ -63,7 +63,7 @@ export function BalanceCard({ unit }: { unit: string }) {
       <span className="hd-net-top">
         <span className="hd-net-label">الرصيد الحالي</span>
         {data?.set && !editing && (
-          <button type="button" className="hd-net-edit" onClick={open} aria-label="تعديل الرصيد" title="تعديل الرصيد"><Pencil size={14} aria-hidden /></button>
+          <button data-edit type="button" className="hd-net-edit" onClick={open} aria-label="تعديل الرصيد" title="تعديل الرصيد"><Pencil size={14} aria-hidden /></button>
         )}
       </span>
 

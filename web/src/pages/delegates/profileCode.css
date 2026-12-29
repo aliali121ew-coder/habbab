@@ -1,0 +1,27 @@
+/* The delegate's profile fits one screen: a shorter band, small figures, and the details two by two. */
+.profile-code button { padding: 0; border: 0; background: none; cursor: pointer; }
+.profile-code p { margin: 0; font-size: 11.5px; font-weight: 800; }
+
+:root:root .profile-drawer .profile-hero.has-photo { height: clamp(150px, 24dvh, 220px); }
+:root:root .profile-drawer .profile-strip { padding: 6px 12px 8px; }
+:root:root .profile-drawer .profile-tiles div { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 5px 4px; }
+:root:root .profile-drawer .profile-tiles dd { margin: 0; font-size: 1rem; font-weight: 700; }
+:root:root .profile-drawer .profile-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; padding: 9px 12px; scrollbar-width: none; }
+:root:root .profile-drawer .profile-fields::-webkit-scrollbar { display: none; }
+:root:root .profile-drawer .profile-field { align-content: center; gap: 0; min-width: 0; padding: 6px 10px; border-radius: 12px; }
+:root:root .profile-drawer .profile-field.skeleton { height: 54px; }
+:root:root .profile-drawer .profile-field-label { font-size: .72rem; }
+:root:root .profile-drawer .profile-field input { min-height: 30px; height: 30px; font-size: .95rem; }
+/* Name, address and date of birth take a whole row; the barcode sits beside the joining year. */
+:root:root .profile-drawer .profile-fields > :is(.form-error, :has(.birth-date-grid)),
+:root:root .profile-drawer .profile-fields > .profile-field:has(input[maxlength="120"]) { grid-column: 1 / -1; }
+:root:root .profile-drawer .profile-field.profile-code { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 10px; order: 1; }
+:root:root .profile-drawer .birth-date-grid { gap: 6px; }
+:root:root .profile-drawer .birth-date-grid select { min-height: 32px; height: 32px; padding-block: 0; }
+:root:root .profile-drawer .birth-date-sub { display: none; }
+:root:root .profile-drawer .profile-actions { padding: 8px 12px calc(8px + var(--safe-bottom)); }
+@media (max-height: 640px) { :root:root .profile-drawer .profile-hero.has-photo { height: 130px; } }
+:root:root .profile-drawer .profile-figure b { font-size: 1.1rem; font-weight: 700; }
+/* The four figures pair up, and the joining year shares the last row with the barcode. */
+:root:root .profile-drawer .profile-fields > .profile-field:has(input[maxlength="4"]) { order: 1; }
+:root:root .profile-drawer .profile-fields > .profile-field.profile-code { order: 2; }

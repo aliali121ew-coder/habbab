@@ -98,6 +98,7 @@ announcements.get('/lookup', requireRole('admin', 'delegate', 'health'), async (
          CASE WHEN ?5 = 1 THEN (SELECT json_group_array(json_object('title', title, 'status', status, 'date', substr(created_at, 1, 10), 'delivered', delivered_at IS NOT NULL)) FROM
             (SELECT title, status, created_at, delivered_at FROM help_requests
              WHERE foundation_id = f.foundation_id AND deleted_at IS NULL AND (family_id = f.id OR (family_id IS NULL AND phone = f.phone AND length(f.phone) >= 7))
+               AND (status = 'delivered' OR ?4 IS NULL OR delegate_id = ?4 OR created_by = ?4)
              ORDER BY id DESC LIMIT 5)) END AS requests,
          (SELECT json_group_array(DISTINCT announcement_id) FROM announcement_counted WHERE person = 'f' || f.id AND foundation_id = f.foundation_id) AS received
        FROM families f LEFT JOIN users u ON u.id = f.delegate_id AND u.foundation_id = f.foundation_id

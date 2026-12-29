@@ -187,7 +187,7 @@ async function subscriber(id: number, params: URLSearchParams): Promise<Subscrib
   }
   return {
     id, full_name, phone, status: alive ? 'alive' : 'deceased', death_date: null, delegate_id, delegate_name: null,
-    family_size, monthly_fee, address: null, notes: null, created_at: '', payments,
+    family_size, monthly_fee, address: null, notes: null, created_at: '', payments, code: null, join_date: null, birth_year: null, photo: null, id_card: null,
   };
 }
 

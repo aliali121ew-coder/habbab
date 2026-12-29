@@ -4,9 +4,12 @@ import {
   ArrowRight, CalendarDays, ChevronLeft, ChevronRight, HandCoins, HandHeart, Pencil, Pill, Plus, Printer, Search, Stethoscope,
   Trash2, UserRound, type LucideIcon,
 } from 'lucide-react';
+import { can } from '../../access';
 import type { Me } from '../../api';
+import { askFamilyFile, getDispense } from '../../dispense';
+import { hasFeature } from '../../features';
 import { formatNumber } from '../../format';
-import { patientIdFromHash } from '../../route';
+import { familyHref, patientIdFromHash } from '../../route';
 import { SortTh, compare, nextSort, type SortState } from '../../components/SortTh';
 import { printWhenReady } from '../../components/printWhenReady';
 import { AidReceipt } from './AidReceipt';
@@ -37,8 +40,40 @@ const AID_LABELS: Record<AidKey, string> = {
   kind: 'نوع المساعدة', amount: 'المبلغ', doctor: 'الطبيب', date: 'تاريخ المساعدة', delegate: 'المندوب',
 };
 
+/**
+ * #/patients/:id. For whoever has the families page, a patient's details are their family's file: they are
+ * taken there (the manager adds the family first when there is none). Others, and anyone handing
+ * out from an announcement, keep the patient's own page.
+ */
 export function PatientDetailPage({ me }: { me: Me }) {
   const id = patientIdFromHash();
+  const goes = can(me, 'families') && hasFeature(me, 'families') && !getDispense();
+  const [stay, setStay] = useState(!goes);
+  useEffect(() => {
+    if (!goes) return undefined;
+    let live = true;
+    getPatient(id).then(({ patient }) => {
+      if (!live) return;
+      // A delegate can open only their own families.
+      if (patient.family && (me.role === 'admin' || patient.delegate?.via === 'family')) {
+        location.replace(familyHref(patient.family.id));
+      } else if (!patient.family && me.role === 'admin') {
+        askFamilyFile({
+          name: patient.name, phone: patient.phone, address: patient.address, chronic: patient.condition,
+          birth: patient.age > 0 ? new Date().getFullYear() - patient.age : null,
+        } as { name: string; phone: string }, patient.id);
+        location.replace('#/families');
+      } else setStay(true);
+    }).catch(() => { if (live) setStay(true); });
+    return () => { live = false; };
+  }, [id, goes, me.role]);
+  return stay
+    ? <PatientRecord me={me} id={id} />
+    : <div className="pt"><section className="pt-panel ptd-missing"><p>جارٍ فتح ملف العائلة…</p></section></div>;
+}
+
+/** The patient, their totals and every aid. */
+function PatientRecord({ me, id }: { me: Me; id: number }) {
   const [patient, setPatient] = useState<Patient | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'missing'>('loading');
   const [editing, setEditing] = useState<{ id: number; aid: AidInput } | 'new' | null>(null);
@@ -154,7 +189,7 @@ export function PatientDetailPage({ me }: { me: Me }) {
               : <small className="ptd-via">موظفو المؤسسة فقط</small>}</dd></div>
           </dl>
         </div>
-        <button type="button" className="pt-add ptd-add" onClick={() => setEditing('new')}>
+        <button data-edit type="button" className="pt-add ptd-add" onClick={() => setEditing('new')}>
           <Plus size={17} aria-hidden /> تسجيل مساعدة
         </button>
         <a className="ptd-file" href="#/patients" aria-label="رجوع إلى سجل المرضى">

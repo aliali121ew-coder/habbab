@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api } from './api';
 import { scheduleAutoDownloadMap } from './maps/offline';
+import type { Work, WorkId } from './pages/about/defaults';
+import type { NetworkId } from './social';
 
 /** The signed-in foundation's letterhead: printed sheets, the menu logo and messages use it. */
 export interface Branding {
@@ -17,6 +19,18 @@ export interface Branding {
   stamp: string | null;
   signature: string | null;
   signature2: string | null;
+  /** Its social accounts' addresses (absent in a copy kept from before they existed). */
+  social?: Partial<Record<NetworkId, string>>;
+  /** The picture of «من نحن»; none: that page's first one. */
+  emblem?: string | null;
+  /** The sign-in page's own (foundation 1 only); none: the ones that come with the app. */
+  login?: string | null;
+  login_name?: string | null;
+  login_address?: string | null;
+  /** Written under shared pictures; none: the address. */
+  share_line?: string | null;
+  /** What the manager wrote for «من نحن»; a part left out keeps its first wording. */
+  about?: { vision?: string; address?: string; phones?: string[]; map?: string; works?: Partial<Record<WorkId, Work>> };
   /** Re-reads the letterhead after the settings page changes it. */
   reload: () => Promise<void>;
 }

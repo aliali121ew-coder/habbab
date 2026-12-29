@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
-  Archive, Building2, Check, ChevronLeft, ChevronUp, HeartHandshake, Info, KeyRound, MapPinned, HeartPulse, LayoutDashboard, LogOut, Megaphone, Menu, Moon, Palette as PaletteIcon, Receipt, Search, Sun, User, Users, UsersRound, X, type LucideIcon,
+  Archive, Bot, Building2, Check, ChevronLeft, ChevronUp, HeartHandshake, Info, KeyRound, MapPinned, HeartPulse, LayoutDashboard, LogOut, Megaphone, Menu, Moon, Palette as PaletteIcon, Receipt, Search, Sun, User, UserRoundSearch, Users, UsersRound, X, type LucideIcon,
 } from 'lucide-react';
 import { api, type Feature, type Me, type Role } from '../api';
 import { hasFeature, SOON_FEATURE } from '../features';
@@ -12,6 +12,7 @@ import { initialOf, numDate, weekdayOf } from '../format';
 import { useRoute } from '../route';
 import { SOON_PAGES } from '../soonPages';
 import { Breadcrumbs, type Crumb } from './Breadcrumbs';
+import { can, type Page } from '../access';
 import { useTheme, type Palette } from '../theme';
 import { queuedPayments } from '../paymentQueue';
 import { clearLocalRecords } from '../localRecords';
@@ -24,7 +25,11 @@ interface NavItem {
   label: string;
   icon: LucideIcon;
   href: string;
-  roles: Role[];
+  /** The page's permission (access.ts); without one, only the manager sees it, or everyone when `open`. */
+  page?: Page;
+  open?: true;
+  /** Only for a delegate, or only for the others. */
+  who?: 'delegate' | 'others' | 'staff';
   group: 'ads' | 'main' | 'records' | 'admin' | 'about';
   /** Shown only when the foundation has this feature switched on. */
   feature?: Feature;
@@ -32,26 +37,31 @@ interface NavItem {
 
 const NAV: NavItem[] = [
   // Its own section at the top: the foundation's work and promotional announcements.
-  { id: 'ads', label: 'الإعلانات', icon: Megaphone, href: '#/ads', roles: ['admin', 'accountant', 'delegate', 'health'], group: 'ads' },
-  { id: 'home', label: 'الرئيسية', icon: LayoutDashboard, href: '#/', roles: ['admin'], group: 'main' },
-  { id: 'delegates', label: 'المندوبون', icon: UsersRound, href: '#/delegates', roles: ['admin'], group: 'main', feature: 'subscribers' },
+  { id: 'ads', label: 'الإعلانات', icon: Megaphone, href: '#/ads', page: 'ads', group: 'ads' },
+  { id: 'home', label: 'الرئيسية', icon: LayoutDashboard, href: '#/', page: 'home', who: 'others', group: 'main' },
+  { id: 'delegates', label: 'المندوبون', icon: UsersRound, href: '#/delegates', page: 'subscribers', who: 'others', group: 'main', feature: 'subscribers' },
   // A delegate's own register; the manager reaches each delegate's register from the delegates page.
-  { id: 'subscribers', label: 'سجل المشتركين', icon: Users, href: '#/', roles: ['delegate'], group: 'main', feature: 'subscribers' },
+  { id: 'subscribers', label: 'سجل المشتركين', icon: Users, href: '#/', page: 'subscribers', who: 'delegate', group: 'main', feature: 'subscribers' },
+  // Every foundation and role: search the shared register before registering or giving.
+  { id: 'beneficiaries', label: 'البحث عن المستفيدين', icon: UserRoundSearch, href: '#/beneficiaries', page: 'beneficiaries', group: 'main' },
   // The manager: every family; a delegate: their own families only (the server sends only those).
-  { id: 'families', label: 'العوائل المتعففة', icon: HeartHandshake, href: '#/families', roles: ['admin', 'delegate'], group: 'main', feature: 'families' },
-  { id: 'expenses', label: 'الحركات المالية', icon: Receipt, href: '#/expenses', roles: ['admin', 'accountant'], group: 'records', feature: 'expenses' },
-  { id: 'boxes', label: 'صناديق الصدقات', icon: Archive, href: '#/boxes', roles: ['admin', 'accountant'], group: 'records', feature: 'expenses' },
+  { id: 'families', label: 'العوائل المتعففة', icon: HeartHandshake, href: '#/families', page: 'families', group: 'main', feature: 'families' },
+  { id: 'expenses', label: 'الحركات المالية', icon: Receipt, href: '#/expenses', page: 'expenses', group: 'records', feature: 'expenses' },
+  { id: 'boxes', label: 'صناديق الصدقات', icon: Archive, href: '#/boxes', page: 'boxes', group: 'records', feature: 'expenses' },
   // A delegate sees the patients they follow (through their families, or given to them).
-  { id: 'patients', label: 'المرضى', icon: HeartPulse, href: '#/patients', roles: ['admin', 'health', 'delegate'], group: 'records', feature: 'patients' },
+  { id: 'patients', label: 'المرضى', icon: HeartPulse, href: '#/patients', page: 'patients', group: 'records', feature: 'patients' },
   // A delegate's requests on the map, with the road route to each.
-  { id: 'soon:requests', label: 'خريطة طلباتي', icon: MapPinned, href: '#/soon/requests', roles: ['delegate'], group: 'main', feature: 'requests' },
+  { id: 'soon:requests', label: 'خريطة طلباتي', icon: MapPinned, href: '#/soon/requests', page: 'requests', who: 'delegate', group: 'main', feature: 'requests' },
+  { id: 'automation', label: 'مركز الأتمتة', icon: Bot, href: '#/automation', group: 'admin' },
+  // The manager opens it from the settings.
+  { id: 'identity', label: 'هوية المؤسسة', icon: Building2, href: '#/identity', page: 'identity', who: 'staff', group: 'admin' },
   // The foundation itself, for everyone who signs in; the last item of the menu.
-  { id: 'about', label: 'من نحن', icon: Info, href: '#/about', roles: ['admin', 'accountant', 'delegate', 'health'], group: 'about' },
+  { id: 'about', label: 'من نحن', icon: Info, href: '#/about', open: true, group: 'about' },
 ];
 
 // Sections still to be programmed sit in the same menu and open a «قيد التطوير» page.
 NAV.push(...SOON_PAGES.map((p) => ({
-  id: `soon:${p.slug}`, label: p.label, icon: p.icon, href: `#/soon/${p.slug}`, roles: ['admin'] as Role[], group: p.group, feature: SOON_FEATURE[p.slug],
+  id: `soon:${p.slug}`, label: p.label, icon: p.icon, href: `#/soon/${p.slug}`, page: p.slug === 'settings' ? undefined : p.slug as Page, who: p.slug === 'requests' ? 'others' as const : undefined, group: p.group, feature: SOON_FEATURE[p.slug],
 })));
 
 const GROUPS: { id: NavItem['group']; label: string }[] = [
@@ -115,6 +125,13 @@ function ThemeMenu({ palette, onPick }: { palette: Palette; onPick: (palette: Pa
   );
 }
 
+// The patients register sits under the families page for those who can open it.
+const familiesHavePatients = (me: Me) => can(me, 'families') && hasFeature(me, 'families');
+
+const inMenu = (item: NavItem, me: Me) => hasFeature(me, item.feature)
+  && (item.open || (item.page ? can(me, item.page) : me.role === 'admin'))
+  && (!item.who || (item.who === 'staff' ? me.role !== 'admin' : (me.role === 'delegate') === (item.who === 'delegate')));
+
 // Phone top bar: a greeting for the time of day and today's date, filling the space between
 // the menu button and the account card.
 // Path for the pages that don't draw their own (the registers and expenses pages do).
@@ -123,9 +140,11 @@ function crumbsFor(route: ReturnType<typeof useRoute>): Crumb[] | null {
   if (route === 'delegates') return [{ label: 'المندوبون' }];
   if (route === 'families') return [{ label: 'العوائل المتعففة' }];
   if (route === 'family-detail') return [{ label: 'العوائل المتعففة', href: '#/families' }, { label: 'ملف العائلة' }];
-  if (route === 'patients') return [{ label: 'المرضى' }];
+  if (route === 'beneficiaries') return [{ label: 'البحث عن المستفيدين' }];
+  if (route === 'patients') return [{ label: 'العوائل المتعففة', href: '#/families' }, { label: 'المرضى' }];
   if (route === 'patient-detail') return [{ label: 'المرضى', href: '#/patients' }, { label: 'ملف المريض' }];
   if (route === 'system') return [{ label: 'إدارة النظام' }];
+  if (route === 'automation') return null; // draws its own
   if (typeof route === 'string' && route.startsWith('soon:')) {
     const page = SOON_PAGES.find((p) => p.slug === route.slice(5));
     return [{ label: page?.label ?? 'قسم جديد' }];
@@ -144,13 +163,14 @@ export async function enterFoundation(foundationId: number) {
 
 // Whether a menu item is the page being shown (shared by the side menu and the desktop tabs).
 function navActive(item: NavItem, route: ReturnType<typeof useRoute>, me: Me): boolean {
-  if (route === 'about' || item.id === 'about') return route === item.id;
+  if (route === 'about' || item.id === 'about' || route === 'beneficiaries' || item.id === 'beneficiaries') return route === item.id;
   const onFamilies = route === 'families' || route === 'family-detail';
   const onExpenses = route === 'expenses' || route === 'expenses-ledger';
   const onBoxes = route === 'boxes' || route === 'box-detail';
   const onPatients = route === 'patients' || route === 'patient-detail';
+  if (onPatients && familiesHavePatients(me)) return item.id === 'families';
   const isActive = item.id.startsWith('soon:')
-    ? route === item.id || (item.id === 'soon:donations' && typeof route === 'string' && (route === 'donors' || route.startsWith('donor:')))
+    ? route === item.id || (item.id === 'soon:donations' && typeof route === 'string' && (route === 'donors' || route.startsWith('donor:'))) || (item.id === 'soon:settings' && (route === 'identity' || route === 'users'))
     : item.id === 'ads'
     ? route === 'ads'
     : item.id === 'home'
@@ -160,12 +180,12 @@ function navActive(item: NavItem, route: ReturnType<typeof useRoute>, me: Me): b
     : item.id === 'boxes'
     ? onBoxes
     : item.id === 'expenses'
-      ? onExpenses || (me.role === 'accountant' && !onFamilies && !onBoxes)
+      ? onExpenses 
       : item.id === 'patients'
-        ? onPatients || (me.role === 'health' && !onFamilies)
+        ? onPatients 
         : item.id === 'subscribers'
           ? me.role === 'delegate' && !onFamilies
-          : route === 'delegates' || typeof route === 'number' || (typeof route === 'string' && route.startsWith('list:'));
+          : route === 'delegates' || typeof route === 'number';
   return isActive;
 }
 
@@ -249,6 +269,8 @@ export function Shell({ me, onSignedOut, children }: Props) {
   const { theme, toggle, palette, setPalette } = useTheme();
   const route = useRoute();
   const brand = useBranding();
+  // The menu has its own cut of the first logo; an uploaded one takes its place.
+  const menuLogo = brand.logo?.startsWith('/api/') ? brand.logo : drawerLogoUrl;
 
   // Scrubbed directly by finger/scroll delta (matches BottomNav): fades 100% -> 0% on scroll down,
   // and gradually reveals 10% -> 100% on scroll up in lockstep with hand motion.
@@ -328,7 +350,7 @@ export function Shell({ me, onSignedOut, children }: Props) {
           <div className="drawer-crest" aria-hidden>
             <img className="drawer-crest-frame" src={drawerFrameUrl} alt="" />
             <span className="drawer-mark">
-              <img src={drawerLogoUrl} alt="" />
+              <img src={menuLogo} alt="" />
             </span>
           </div>
           <strong className="drawer-title">{shortBrandName(brand.name)}</strong>
@@ -337,7 +359,7 @@ export function Shell({ me, onSignedOut, children }: Props) {
           <div className="rail-crest" aria-hidden>
             <img className="rail-crest-frame" src={drawerFrameUrl} alt="" />
             <span className="rail-crest-mark">
-              <img src={drawerLogoUrl} alt="" />
+              <img src={menuLogo} alt="" />
             </span>
           </div>
           <span className="rail-name">
@@ -360,7 +382,9 @@ export function Shell({ me, onSignedOut, children }: Props) {
         </div>
         <nav className="rail-nav" aria-label="القائمة الرئيسية">
           {GROUPS.map((group) => {
-            const items = NAV.filter((item) => item.group === group.id && item.roles.includes(me.role) && hasFeature(me, item.feature));
+            const items = NAV.filter((item) => item.group === group.id && inMenu(item, me)
+              // Opened from the families page by whoever has that page.
+              && !(item.id === 'patients' && familiesHavePatients(me)));
             if (items.length === 0) return null;
             return (
               <div key={group.id} className="rail-group">
@@ -465,7 +489,7 @@ export function Shell({ me, onSignedOut, children }: Props) {
               <span className="topbar-avatar-in">{initialOf(me.full_name)}</span>
               <i className="topbar-avatar-dot" aria-hidden />
             </button>
-            {hasFeature(me, 'requests') && (me.role === 'admin' || me.role === 'delegate') && <NotificationBell />}
+            {((hasFeature(me, 'requests') && can(me, 'requests')) || (me.role === 'admin' && hasFeature(me, 'families') && hasFeature(me, 'patients'))) && <NotificationBell />}
             <ThemeMenu palette={palette} onPick={setPalette} />
             <button
               type="button"
@@ -485,7 +509,7 @@ export function Shell({ me, onSignedOut, children }: Props) {
               <button type="button" onClick={() => void enterFoundation(me.home_foundation_id)}>العودة إلى مؤسستي</button>
             </div>
           )}
-          {me.role === 'admin' && (crumbsFor(route)?.length ?? 0) > 1 && <div className="shell-crumbs" data-route={route}><Breadcrumbs items={crumbsFor(route)!} /></div>}
+          {me.role !== 'delegate' && (crumbsFor(route)?.length ?? 0) > 1 && <div className="shell-crumbs" data-route={route}><Breadcrumbs items={crumbsFor(route)!} /></div>}
           {children}
         </main>
         <BottomNav me={me} route={route} />
@@ -499,7 +523,7 @@ export function Shell({ me, onSignedOut, children }: Props) {
 const DESK_TABS = ['home', 'subscribers', 'families', 'delegates'];
 const DESK_LABEL: Record<string, string> = { home: 'الرئيسية', families: 'العوائل', delegates: 'المندوبين' };
 const deskItems = (me: Me) => DESK_TABS
-  .map((id) => NAV.find((item) => item.id === id && item.roles.includes(me.role) && hasFeature(me, item.feature)))
+  .map((id) => NAV.find((item) => item.id === id && inMenu(item, me)))
   .filter((item): item is NavItem => !!item)
   .slice(0, 6);
 
@@ -529,7 +553,7 @@ function DeskSearch({ me }: { me: Me }) {
   }, []);
   const needle = q.trim();
   const found = needle
-    ? NAV.filter((item) => item.roles.includes(me.role) && hasFeature(me, item.feature) && item.label.includes(needle)).slice(0, 6)
+    ? NAV.filter((item) => inMenu(item, me) && item.label.includes(needle)).slice(0, 6)
     : [];
   const go = (href: string) => { location.hash = href.slice(1); setQ(''); setOpen(false); };
   const submit = (event: FormEvent) => { event.preventDefault(); if (found[0]) go(found[0].href); };

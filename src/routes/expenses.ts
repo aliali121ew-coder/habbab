@@ -55,7 +55,7 @@ async function beneficiary(c: Parameters<typeof first>[0], id: number | null | u
   return { id, name: person.full_name };
 }
 
-function fileType(bytes: Uint8Array): string | null {
+export function fileType(bytes: Uint8Array): string | null {
   const ascii = (from: number, to: number) => String.fromCharCode(...bytes.subarray(from, to));
   if (ascii(0, 5) === '%PDF-') return 'application/pdf';
   if (ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP') return 'image/webp';

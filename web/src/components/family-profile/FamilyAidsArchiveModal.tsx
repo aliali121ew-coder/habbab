@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, HandHeart, X } from 'lucide-react';
-import { formatIQDParts } from '../../mock/family';
+import { createPortal } from 'react-dom';
+import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import type { FamilyPaymentRecord, FamilyVisitRecord } from '../../types/family';
-import { DeletePayment } from './DeletePayment';
 
 interface Props {
   familyName: string;
@@ -11,17 +10,7 @@ interface Props {
   onClose: () => void;
 }
 
-const ARABIC_MONTHS = [
-  'كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران',
-  'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول',
-];
 const WEEKDAYS = ['أحد', 'إثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
-
-const STATUS_META: Record<FamilyPaymentRecord['status'], { label: string; bg: string; color: string }> = {
-  paid: { label: 'مكتمل', bg: 'var(--fp-emerald-soft)', color: 'var(--fp-emerald)' },
-  pending: { label: 'قيد التسليم', bg: 'var(--fp-amber-soft)', color: 'var(--fp-amber)' },
-  overdue: { label: 'متأخر', bg: 'var(--fp-rose-soft)', color: 'var(--fp-rose)' },
-};
 
 function parseYMD(dateStr: string): { year: number; month: number; day: number } | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr);
@@ -43,7 +32,6 @@ export function FamilyAidsArchiveModal({ familyName, payments, visits, onClose }
 
   const [viewYear, setViewYear] = useState(initialDate.year);
   const [viewMonth, setViewMonth] = useState(initialDate.month);
-  const [selectedDay, setSelectedDay] = useState<string | null>(null);
 
   const dayStatusMap = useMemo(() => {
     const map: Record<string, { paid: number; overdue: number; pending: number; visit: number }> = {};
@@ -75,11 +63,6 @@ export function FamilyAidsArchiveModal({ familyName, payments, visits, onClose }
     return cells;
   }, [viewYear, viewMonth]);
 
-  const visiblePayments = useMemo(() => {
-    if (!selectedDay) return payments;
-    return payments.filter((p) => p.date.slice(0, 10) === selectedDay);
-  }, [payments, selectedDay]);
-
   const goPrevMonth = () => {
     if (viewMonth === 0) {
       setViewYear((y) => y - 1);
@@ -98,7 +81,9 @@ export function FamilyAidsArchiveModal({ familyName, payments, visits, onClose }
     }
   };
 
-  return (
+  // On the page itself: inside the tabs card the window is cut off at the card's edges.
+  return createPortal(
+    <div className="fp-root" style={{ background: 'transparent' }}>
     <div
       role="dialog"
       aria-modal="true"
@@ -110,7 +95,7 @@ export function FamilyAidsArchiveModal({ familyName, payments, visits, onClose }
       }}
     >
       <div
-        className="flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-3xl border shadow-2xl sm:rounded-3xl"
+        className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border shadow-2xl sm:rounded-3xl"
         style={{
           backgroundColor: 'var(--fp-card)',
           borderColor: 'var(--fp-border)',
@@ -147,7 +132,7 @@ export function FamilyAidsArchiveModal({ familyName, payments, visits, onClose }
           </button>
         </div>
 
-        {/* Scrollable Content: Calendar + Compact Aid Cards */}
+        {/* Scrollable Content: the calendar */}
         <div className="flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">
           {/* Interactive Status Calendar Card */}
           <div
@@ -169,7 +154,7 @@ export function FamilyAidsArchiveModal({ familyName, payments, visits, onClose }
                   <ChevronRight className="h-4 w-4" aria-hidden />
                 </button>
                 <strong className="min-w-[130px] text-center text-xs font-extrabold sm:text-sm" style={{ color: 'var(--fp-ink)' }}>
-                  {ARABIC_MONTHS[viewMonth]} {viewYear}
+                  <bdi dir="ltr">{viewYear}-{viewMonth + 1}</bdi>
                 </strong>
                 <button
                   type="button"
@@ -213,7 +198,7 @@ export function FamilyAidsArchiveModal({ familyName, payments, visits, onClose }
                   return <div key={cell.key} className="h-9" />;
                 }
                 const info = dayStatusMap[cell.key];
-                const isSelected = selectedDay === cell.key;
+
                 let bg = 'var(--fp-card)';
                 let color = 'var(--fp-ink-2)';
                 let border = 'var(--fp-border)';
@@ -234,105 +219,30 @@ export function FamilyAidsArchiveModal({ familyName, payments, visits, onClose }
                   }
                 }
 
-                if (isSelected) {
-                  bg = 'var(--bar-active)';
-                  color = '#ffffff';
-                  border = 'var(--bar-active)';
-                }
-
                 return (
-                  <button
+                  <div
                     key={cell.key}
-                    type="button"
-                    onClick={() => setSelectedDay((prev) => (prev === cell.key ? null : cell.key))}
-                    className="relative flex h-9 flex-col items-center justify-center rounded-xl border text-xs font-extrabold tabular-nums transition"
+                    className="relative flex h-9 flex-col items-center justify-center rounded-xl border text-xs font-extrabold tabular-nums"
                     style={{ backgroundColor: bg, color, borderColor: border }}
                   >
                     <span>{cell.day}</span>
-                    {info && !isSelected && (
+                    {info && (
                       <span className="mt-0.5 flex gap-0.5">
                         {info.paid > 0 && <span className="h-1 w-1 rounded-full bg-emerald-500" />}
                         {info.visit > 0 && <span className="h-1 w-1 rounded-full bg-amber-500" />}
                         {info.overdue > 0 && <span className="h-1 w-1 rounded-full bg-rose-500" />}
                       </span>
                     )}
-                  </button>
+                  </div>
                 );
               })}
             </div>
 
-            {selectedDay && (
-              <div className="mt-3 flex items-center justify-between gap-2 text-xs">
-                <span style={{ color: 'var(--fp-ink-2)' }}>
-                  عرض المساعدات بتاريخ <b dir="ltr">{selectedDay}</b> ({visiblePayments.length})
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setSelectedDay(null)}
-                  className="font-bold hover:underline"
-                  style={{ color: 'var(--bar-active)' }}
-                >
-                  عرض جميع التواريخ
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* All Aid Cards (Compact style) */}
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            {visiblePayments.map((payment) => {
-              const status = STATUS_META[payment.status] ?? STATUS_META.paid;
-              const amountParts = formatIQDParts(payment.amount);
-              return (
-                <article
-                  key={payment.id}
-                  className="flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5"
-                  style={{
-                    backgroundColor: 'color-mix(in srgb, var(--fp-card) 80%, var(--fp-muted))',
-                    borderColor: 'var(--fp-border)',
-                  }}
-                >
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <span
-                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
-                      style={{ backgroundColor: status.bg, color: status.color }}
-                    >
-                      <HandHeart className="h-4 w-4" aria-hidden />
-                    </span>
-                    <div className="min-w-0">
-                      <strong className="block truncate text-xs font-extrabold sm:text-[13px]" style={{ color: 'var(--fp-ink)' }}>
-                        {payment.title || payment.typeLabel}
-                      </strong>
-                      <span className="mt-0.5 block truncate text-[11px]" style={{ color: 'var(--fp-ink-3)' }}>
-                        <bdi dir="ltr">{payment.date}</bdi> • {payment.officer}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="shrink-0 text-end tabular-nums">
-                    <strong className="block whitespace-nowrap text-xs font-extrabold sm:text-[13px]" style={{ color: 'var(--fp-emerald)' }}>
-                      {amountParts.value} {amountParts.currency}
-                    </strong>
-                    <span
-                      className="mt-0.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold"
-                      style={{ backgroundColor: status.bg, color: status.color }}
-                    >
-                      {status.label}
-                    </span>
-                  </div>
-                  <DeletePayment payment={payment} />
-                </article>
-              );
-            })}
-
-            {visiblePayments.length === 0 && (
-              <p className="col-span-full py-6 text-center text-xs" style={{ color: 'var(--fp-ink-3)' }}>
-                لا توجد مساعدات مسجلة في هذا التاريخ.
-              </p>
-            )}
           </div>
         </div>
       </div>
     </div>
+    </div>,
+    document.body,
   );
 }

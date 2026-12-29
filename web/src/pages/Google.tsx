@@ -39,9 +39,31 @@ const MESSAGES: Record<string, string> = {
   cancel: 'أُلغي الدخول بحساب Google',
   expired: 'انتهت مهلة الدخول بحساب Google، حاول مرة أخرى',
   failed: 'تعذّر الدخول بحساب Google، حاول مرة أخرى',
-  blocked: 'هذا الحساب موقوف، راجع إدارة المؤسسة',
+  blocked: 'هذا الحساب محظور، راجع إدارة المؤسسة',
 };
 export const googleMessage = (why: string) => MESSAGES[why] ?? MESSAGES.failed;
+
+// A blocked account cannot open the app, so its owner may delete it here, right after Google said whose it is.
+export function GoogleDelete({ onDeleted }: { onDeleted: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [gone, setGone] = useState(false);
+  const [confirm, setConfirm] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  if (gone) return <p className="login-switch" role="status">تم حذف حسابك نهائياً.</p>;
+  if (!open) return <p className="login-switch">تريد حذف حسابك وبياناته؟ <button type="button" onClick={() => setOpen(true)}>حذف الحساب</button></p>;
+  return (
+    <div className="g-delete">
+      <label className="field"><input aria-label="اكتب كلمة «حذف» لحذف حسابك نهائياً" placeholder="اكتب كلمة «حذف» للتأكيد" value={confirm} onChange={(e) => setConfirm(e.target.value.slice(0, 10))} autoComplete="off" /></label>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <button type="button" className="btn danger block" disabled={busy || confirm.trim() !== 'حذف'} onClick={async () => {
+        setBusy(true);
+        setError('');
+        try { await api('/auth/google/delete', { method: 'POST', body: { confirm: 'حذف' } }); setGone(true); onDeleted(); } catch (failure) { setError((failure as Error).message); setBusy(false); }
+      }}>حذف حسابي نهائياً</button>
+    </div>
+  );
+}
 
 // First time with Google: Google confirmed the e-mail; the three-part name, phone and agreement are still ours to ask.
 export function GoogleComplete({ onBack, onDone }: { onBack: () => void; onDone: () => void }) {

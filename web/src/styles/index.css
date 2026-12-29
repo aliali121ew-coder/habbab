@@ -31,7 +31,6 @@
 @import './strip.css' layer(base);
 @import './delegate-panel.css' layer(base);
 @import './system-visit.css' layer(base);
-@import './settings.css' layer(base);
 @import './requests.css' layer(base);
 @import './requests-map.css' layer(base);
 @import './requests-cards.css' layer(base);
@@ -40,8 +39,10 @@
 @import './requests-desktop.css' layer(base);
 @import './phone-bars.css' layer(base);
 @import './requests-wizard.css' layer(base);
+@import './request-detail.css' layer(base);
 @import './families-add.css' layer(base);
 
+@import './view-only.css' layer(base);
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
 

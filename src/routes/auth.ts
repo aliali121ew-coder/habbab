@@ -3,19 +3,20 @@ import { z } from 'zod';
 import type { AppEnv, Role } from '../env';
 import { endSession, readMemberSession, readSessionClaims, requireAuth, startMemberSession, startSession } from '../lib/auth';
 import { normaliseFullName, normalisePhone, passwordProblem, sixDigitCode, zSignup } from '../lib/members';
+import { deleteMember, refuseBlockedPhone } from '../lib/blocked';
 import { sendSignupCode } from '../lib/mail';
 import { hashPassword, hmac, hmacVerify, verifyPassword } from '../lib/crypto';
 import { auditStmt, batch, first, stmt } from '../lib/db';
+import { accessOf, accountFeatures } from '../lib/access';
+import { callerAddress, clearFailures, countFailure, isLocked, LOCK_MINUTES, MAX_FAILURES, rememberDevice } from '../lib/loginGuard';
 import { parseFeatures } from '../lib/features';
 import { fail, readJson } from '../lib/http';
 
-// Ten wrong tries lock an account for 15 minutes. The answer is the same as for a wrong password, so a
-// lock tells a stranger nothing about whether the account exists.
-// Five wrong passwords in a row lock the account for five minutes. Until then the person is told only
-// that the name or password is wrong; from the fifth, that they must wait.
-const MAX_FAILURES = 5;
-const LOCK_MINUTES = 5;
+// Five wrong passwords in a row lock the account for five minutes, for the address they came from
+// (lib/loginGuard.ts). Until then the person is told only that the name or password is wrong; from the
+// fifth, that they must wait.
 const LOCKED = `تكررت المحاولات الخاطئة ${MAX_FAILURES} مرات، انتظر ${LOCK_MINUTES} دقائق ثم حاول مرة أخرى`;
+const BLOCKED = 'هذا الحساب محظور، راجع إدارة المؤسسة';
 // Verified when the username is unknown, so response time does not reveal which usernames exist.
 // One line per refused sign-in or sign-up, for Workers Logs: the kind and the country only. No name,
 // phone, e-mail, password or code is ever written, so the log holds nothing worth stealing.
@@ -40,6 +41,9 @@ interface UserRow {
   token_version: number;
   active: number;
   must_change_password: number;
+  access: string | null;
+  can_contests: number;
+  can_awards: number;
   failed_logins: number;
   locked_until: number | null;
 }
@@ -56,7 +60,7 @@ auth.post('/login', async (c) => {
   // Counted per account on each address, so a whole office or a mobile network that shares one address
   // (common with Iraqi carriers) can sign in together; a looser count per address still slows anyone
   // trying many accounts, and the account lock below stops guessing one password.
-  const ip = c.req.header('cf-connecting-ip') ?? 'local';
+  const ip = callerAddress(c);
   const [perAccount, perAddress] = await Promise.all([
     c.env.LOGIN_LIMITER?.limit({ key: `${ip}|${username.toLowerCase()}` }),
     c.env.LOGIN_IP_LIMITER?.limit({ key: ip }),
@@ -73,41 +77,42 @@ auth.post('/login', async (c) => {
   const user = await first<UserRow>(
     c,
     `SELECT u.id, u.full_name, u.role, u.foundation_id, f.status AS foundation_status, f.features AS foundation_features,
-       u.is_system, u.password_hash, u.token_version, u.active, u.must_change_password, u.failed_logins, u.locked_until
+       u.is_system, u.password_hash, u.token_version, u.active, u.must_change_password, u.access, u.can_contests, u.can_awards, u.failed_logins, u.locked_until
      FROM users u JOIN foundations f ON f.id = u.foundation_id WHERE u.username = ?`,
     username,
   );
   const ok = await verifyPassword(password, user?.password_hash ?? DUMMY_HASH);
   const invalid = 'اسم المستخدم أو كلمة المرور غير صحيحة';
-  if (!user || !user.active) {
-    authEvent(c, user ? 'staff_inactive' : 'staff_unknown');
+  if (!user) {
+    authEvent(c, 'staff_unknown');
     fail(401, invalid);
   }
-  if (user.locked_until && user.locked_until > Date.now()) {
+  if (await isLocked(c, 'user', user)) {
     authEvent(c, 'staff_locked');
     fail(401, LOCKED);
   }
 
   if (!ok) {
-    const lockUntil = Date.now() + LOCK_MINUTES * 60_000;
-    await batch(c, [
-      // scope-ok: the row just found by its unique username
-      stmt(c, `UPDATE users
-               SET failed_logins = CASE WHEN failed_logins + 1 >= ? THEN 0 ELSE failed_logins + 1 END,
-                   locked_until = CASE WHEN failed_logins + 1 >= ? THEN ? ELSE locked_until END
-               WHERE id = ?`, MAX_FAILURES, MAX_FAILURES, lockUntil, user.id),
+    const locked = await countFailure(c, 'user', user, [
       stmt(c, "INSERT INTO audit_log (foundation_id, user_id, action, entity, entity_id) VALUES (?, ?, 'login_failed', 'user', ?)", user.foundation_id, user.id, user.id),
     ]);
-    fail(401, user.failed_logins + 1 >= MAX_FAILURES ? LOCKED : invalid);
+    fail(401, locked ? LOCKED : invalid);
+  }
+  // said only to someone who gave the right password
+  if (!user.active) {
+    authEvent(c, 'staff_inactive');
+    fail(403, BLOCKED);
   }
   if (user.foundation_status !== 'active' && !user.is_system) fail(403, 'حساب المؤسسة موقوف، راجع مدير النظام');
 
   await batch(c, [
     // scope-ok: the row just found by its unique username
     stmt(c, 'UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = ?', user.id),
+    await clearFailures(c, 'user', user),
     stmt(c, "INSERT INTO audit_log (foundation_id, user_id, action, entity, entity_id) VALUES (?, ?, 'login', 'user', ?)", user.foundation_id, user.id, user.id),
   ]);
-  await startSession(c, { ...user, features: parseFeatures(user.foundation_features) }, { remember });
+  await startSession(c, { ...user, features: accountFeatures(user.foundation_features, user), place: parseFeatures(user.foundation_features), access: accessOf(user) }, { remember });
+  await rememberDevice(c, 'user', user.id);
   return c.json({ id: user.id, full_name: user.full_name, role: user.role, must_change_password: user.must_change_password === 1 });
 });
 
@@ -122,32 +127,30 @@ async function memberLogin(c: Context<AppEnv>, phone: string, password: string, 
   );
   const ok = await verifyPassword(password, member?.password_hash ?? DUMMY_HASH);
   const invalid = 'رقم الهاتف أو كلمة المرور غير صحيحة';
-  if (!member || !member.active) {
-    authEvent(c, member ? 'member_inactive' : 'member_unknown');
+  if (!member) {
+    authEvent(c, 'member_unknown');
     fail(401, invalid);
   }
-  if (member.locked_until && member.locked_until > Date.now()) {
+  if (await isLocked(c, 'member', member)) {
     authEvent(c, 'member_locked');
     fail(401, LOCKED);
   }
   if (!ok) {
-    const lockUntil = Date.now() + LOCK_MINUTES * 60_000;
-    await batch(c, [
-      // scope-ok: the member row just found by its unique phone
-      stmt(c, `UPDATE members
-               SET failed_logins = CASE WHEN failed_logins + 1 >= ? THEN 0 ELSE failed_logins + 1 END,
-                   locked_until = CASE WHEN failed_logins + 1 >= ? THEN ? ELSE locked_until END
-               WHERE id = ?`, MAX_FAILURES, MAX_FAILURES, lockUntil, member.id),
-    ]);
+    const locked = await countFailure(c, 'member', member);
     authEvent(c, 'member_wrong_password');
-    fail(401, member.failed_logins + 1 >= MAX_FAILURES ? LOCKED : invalid);
+    fail(401, locked ? LOCKED : invalid);
+  }
+  if (!member.active) {
+    authEvent(c, 'member_inactive');
+    fail(403, BLOCKED);
   }
   if (!member.email_verified) authEvent(c, 'member_unverified');
   if (!member.email_verified) fail(403, 'لم يكتمل إنشاء هذا الحساب، أنشئه من جديد ليصلك رمز التأكيد');
   if (member.foundation_status !== 'active') fail(403, 'حساب المؤسسة موقوف، راجع مدير النظام');
   // scope-ok: the member row just found by its unique phone
-  await batch(c, [stmt(c, 'UPDATE members SET failed_logins = 0, locked_until = NULL WHERE id = ?', member.id)]);
+  await batch(c, [stmt(c, 'UPDATE members SET failed_logins = 0, locked_until = NULL WHERE id = ?', member.id), await clearFailures(c, 'member', member)]);
   await startMemberSession(c, member, { remember });
+  await rememberDevice(c, 'member', member.id);
   return c.json({ id: member.id, full_name: member.full_name, kind: 'member' as const, must_change_password: false });
 }
 
@@ -211,6 +214,7 @@ auth.post('/signup', async (c) => {
   const problem = passwordProblem(body.password, phone);
   if (problem) fail(422, problem);
   if (body.password !== body.confirm) fail(422, 'تأكيد كلمة المرور غير مطابق');
+  await refuseBlockedPhone(c, phone);
 
   // hashed before anything is looked up, so the answer takes about the same time either way
   const hash = await hashPassword(body.password);
@@ -324,13 +328,13 @@ auth.post('/dev-login', async (c) => {
   const user = await first<UserRow>(
     c,
     `SELECT u.id, u.full_name, u.role, u.foundation_id, f.status AS foundation_status, f.features AS foundation_features,
-       u.is_system, u.password_hash, u.token_version, u.active, u.must_change_password, u.failed_logins, u.locked_until
+       u.is_system, u.password_hash, u.token_version, u.active, u.must_change_password, u.access, u.can_contests, u.can_awards, u.failed_logins, u.locked_until
      FROM users u JOIN foundations f ON f.id = u.foundation_id
      WHERE u.role = 'admin' AND u.active = 1 AND (f.status = 'active' OR u.is_system = 1)
      ORDER BY u.username = 'admin' DESC, u.id LIMIT 1`,
   );
   if (!user) fail(404, 'لا يوجد مدير فعّال في القاعدة المحلية');
-  await startSession(c, { ...user, features: parseFeatures(user.foundation_features) }, { remember: true });
+  await startSession(c, { ...user, features: parseFeatures(user.foundation_features), access: undefined }, { remember: true });
   return c.json({ id: user.id, full_name: user.full_name, role: user.role, must_change_password: false });
 });
 
@@ -393,11 +397,7 @@ auth.post('/delete-account', async (c) => {
     memberId = row.id;
   }
 
-  await batch(c, [
-    // scope-ok: the member's own account, confirmed above by its session or password
-    stmt(c, 'DELETE FROM member_codes WHERE member_id = ?', memberId),
-    stmt(c, 'DELETE FROM members WHERE id = ?', memberId),
-  ]);
+  await deleteMember(c, memberId);
   authEvent(c, 'member_deleted');
   if (session) endSession(c);
   return c.json({ ok: true });
@@ -414,7 +414,7 @@ auth.get('/me', async (c, next) => {
     endSession(c);
     fail(401, 'انتهت الجلسة، يرجى تسجيل الدخول');
   }
-  return c.json({ kind: 'member', id: member.id, full_name: member.full_name, phone: member.phone, foundation_id: member.foundation_id, must_change_password: false });
+  return c.json({ kind: 'member', id: member.id, full_name: member.full_name, phone: member.phone, foundation_id: member.foundation_id, must_change_password: member.must_change_password });
 });
 
 auth.get('/me', requireAuth, async (c) => {
@@ -422,8 +422,8 @@ auth.get('/me', requireAuth, async (c) => {
   const limit = await c.env.API_LIMITER?.limit({ key: String(session.id) });
   if (limit && !limit.success) fail(429, 'طلبات كثيرة، انتظر قليلاً');
   const [row, place] = await Promise.all([
-    first<{ id: number; full_name: string; role: Role; must_change_password: number; foundation_id: number; can_contests: number; can_awards: number; can_edit_ads: number }>(
-      c, 'SELECT id, full_name, role, must_change_password, foundation_id, can_contests, can_awards, can_edit_ads FROM users WHERE id = ?', session.id,
+    first<{ id: number; full_name: string; role: Role; must_change_password: number; foundation_id: number; can_contests: number; can_awards: number; can_edit_ads: number; access: string | null }>(
+      c, 'SELECT id, full_name, role, must_change_password, foundation_id, can_contests, can_awards, can_edit_ads, access FROM users WHERE id = ?', session.id,
     ),
     first<{ name: string; status: string; features: string | null }>(
       c, 'SELECT name, status, features FROM foundations WHERE id = ?', session.foundation,
@@ -440,13 +440,40 @@ auth.get('/me', requireAuth, async (c) => {
     foundation_name: place.name,
     foundation_status: place.status,
     home_foundation_id: row.foundation_id,
-    features: parseFeatures(place.features),
+    features: accountFeatures(place.features, row),
+    access: accessOf(row),
     is_system: session.system,
     // what the account may do beyond its role; a manager has both
     can_contests: row.role === 'admin' || row.can_contests === 1,
     can_awards: row.role === 'admin' || row.can_awards === 1,
     can_edit_ads: row.role === 'admin' || row.can_edit_ads === 1,
   });
+});
+
+// A member changes theirs here (asked for after a manager gave them a new one); staff go on to the next.
+auth.post('/change-password', async (c, next) => {
+  const claims = await readSessionClaims(c);
+  if (claims?.k !== 'm') return next();
+  const member = await readMemberSession(c);
+  if (!member) {
+    endSession(c);
+    fail(401, 'انتهت الجلسة، يرجى تسجيل الدخول');
+  }
+  const limit = await c.env.LOGIN_LIMITER?.limit({ key: `pwm:${member.id}` });
+  if (limit && !limit.success) fail(429, 'محاولات كثيرة، حاول بعد دقيقة');
+  const body = await readJson(c, z.object({ current: z.string().max(128), next: z.string().max(200) }));
+  const row = await first<{ password_hash: string }>(c, 'SELECT password_hash FROM members WHERE id = ?', member.id);
+  if (!row || !(await verifyPassword(body.current, row.password_hash))) fail(422, 'كلمة المرور الحالية غير صحيحة');
+  if (body.current === body.next) fail(422, 'اختر كلمة مرور مختلفة عن الحالية');
+  const weak = passwordProblem(body.next, member.phone);
+  if (weak) fail(422, weak);
+  await batch(c, [
+    // scope-ok: the signed-in member's own row
+    stmt(c, 'UPDATE members SET password_hash = ?, must_change_password = 0, token_version = token_version + 1 WHERE id = ? AND token_version = ?',
+      await hashPassword(body.next), member.id, member.token_version),
+  ]);
+  await startMemberSession(c, { ...member, token_version: member.token_version + 1 }, { start: member.start, remember: member.remember });
+  return c.json({ ok: true });
 });
 
 auth.post('/change-password', requireAuth, async (c) => {
@@ -480,7 +507,7 @@ auth.post('/change-password', requireAuth, async (c) => {
   ]);
   await startSession(
     c,
-    { ...user, foundation_id: session.foundation, features: session.features, token_version: user.token_version + 1, must_change_password: 0 },
+    { ...user, foundation_id: session.foundation, features: session.features, place: session.place, access: session.access, token_version: user.token_version + 1, must_change_password: 0 },
     { start: session.sessionStart, remember: session.remember },
   );
   return c.json({ ok: true });

@@ -1,3 +1,4 @@
+import { CATEGORY_BY_ID, type ExpenseCategory } from '../pages/expenses/categories';
 import type {
   AidCategory,
   AidSource,
@@ -138,7 +139,7 @@ export function toFamilyDetail(raw: any): FamilyDetail {
   const thisMonth = new Date().toISOString().slice(0, 7);
   const registeredAt = String(raw.createdAt ?? '').slice(0, 10) || new Date().toISOString().slice(0, 10);
 
-  const members: FamilyMember[] = (raw.members ?? []).map((m: { id: number; name: string; relation: string; age: number; status: string; chronic?: string; gender?: 'ذكر' | 'أنثى'; phone?: string; notes?: string }) => ({
+  const members: FamilyMember[] = (raw.members ?? []).map((m: { id: number; name: string; relation: string; age: number; status: string; chronic?: string; gender?: 'ذكر' | 'أنثى'; phone?: string; notes?: string; photo?: string; code?: string; patientId?: number }) => ({
     id: `mem-${raw.id}-${m.id}`,
     name: m.name,
     initials: toInitials(m.name),
@@ -149,8 +150,10 @@ export function toFamilyDetail(raw: any): FamilyDetail {
     gender: m.gender,
     phone: m.phone,
     notes: m.notes,
+    photo: m.photo,
+    code: m.code,
     orphanLabel: m.relation.includes('يتيمة') ? 'يتيمة' : m.relation.includes('يتيم') ? 'يتيم' : undefined,
-    patientId: raw.patients?.find((p: { id?: number; name: string }) => p.name === m.name)?.id,
+    patientId: m.patientId,
   }));
 
   // The patients register moves to the server in phase 4; until then a family lists none.
@@ -166,7 +169,7 @@ export function toFamilyDetail(raw: any): FamilyDetail {
     diagnosis: p.diagnosis,
   }));
 
-  const payments: FamilyPaymentRecord[] = (raw.payments ?? []).map((p: { id?: number; date: string; amount: number; type: string; receivedBy: string; by: string }, idx: number) => {
+  const payments: FamilyPaymentRecord[] = (raw.payments ?? []).map((p: { id?: number; date: string; amount: number; type: string; receivedBy: string; by: string; note?: string; at?: string; employee?: string }, idx: number) => {
     const mapped = TYPE_MAP[p.type] ?? { type: 'aid', label: p.type };
     return {
       id: `pay-${raw.id}-${idx}`,
@@ -177,10 +180,21 @@ export function toFamilyDetail(raw: any): FamilyDetail {
       date: p.date,
       officer: p.by,
       title: `صرف ${mapped.label}`,
-      note: `المستلم: ${p.receivedBy}`,
+      note: p.note ?? '',
+      person: raw.headName,
+      recipient: p.receivedBy,
+      employee: p.employee,
+      at: p.at,
       status: 'paid',
     };
   });
+
+  // Aid recorded elsewhere (patients, help requests, the shared register, the money ledger).
+  payments.push(...(raw.otherAids ?? []).map((a: { key: string; date: string; amount: number; title: string; category: string; by: string; note: string; person: string; at?: string; employee?: string }) => {
+    const label = a.category ? CATEGORY_BY_ID.get(a.category as ExpenseCategory)?.label ?? 'مساعدة' : a.title || 'مساعدة';
+    return { id: `other-${a.key}`, type: 'aid' as const, typeLabel: label, amount: a.amount, date: a.date, officer: a.by, title: `صرف ${label}`, note: a.note, person: a.person, employee: a.employee, at: a.at, status: 'paid' as const };
+  }));
+  payments.sort((a, b) => b.date.localeCompare(a.date));
 
   if (raw.arrears > 0) {
     payments.push({
@@ -196,13 +210,14 @@ export function toFamilyDetail(raw: any): FamilyDetail {
     });
   }
 
-  const visits = (raw.visits ?? []).map((v: { date: string; delegateName: string; note: string }, idx: number) => ({
+  const visits = (raw.visits ?? []).map((v: { id?: number; date: string; delegateName: string; note: string; rating?: string; photo?: string | null }, idx: number) => ({
     id: `vis-${raw.id}-${idx}`,
+    recordId: v.id,
     date: v.date,
     officerName: v.delegateName,
     summary: v.note,
-    rating: (raw.category === 'critical' ? 'تحتاج متابعة' : 'مستقرة') as 'مستقرة' | 'تحتاج متابعة' | 'حرجة',
-    photosCount: 0,
+    rating: (v.rating ?? '') as '' | 'مستقرة' | 'تحتاج متابعة' | 'حرجة',
+    photo: v.photo ?? null,
   }));
 
   // The last six months as recorded: what was due and what the foundation actually paid.
@@ -280,6 +295,8 @@ export function toFamilyDetail(raw: any): FamilyDetail {
     name: raw.delegate?.name ?? 'بدون مندوب',
     zone: raw.delegate?.region ? `مندوب ${raw.delegate.region}` : 'لم يُسند بعد',
     phone: raw.delegate?.phone ?? '',
+    families: raw.delegateStats?.families,
+    lastShare: raw.delegateStats?.last ?? null,
     initials: toInitials(raw.delegate?.name ?? '؟'),
   };
 

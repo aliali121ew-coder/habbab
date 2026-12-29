@@ -42,7 +42,9 @@ const DB_TABLES: TableMeta[] = [
   { name: 'patient_aids', label: 'مساعدات المرضى', group: 'health' },
   { name: 'prescriptions', label: 'الوصفات الطبية', group: 'health' },
   { name: 'help_requests', label: 'طلبات المساعدة', group: 'core' },
+  { name: 'help_request_files', label: 'صور طلبات المساعدة', group: 'core' },
   { name: 'notifications', label: 'الإشعارات', group: 'core' },
+  { name: 'login_tries', label: 'محاولات الدخول الخاطئة', group: 'core' },
   { name: 'audit_log', label: 'سجل العمليات', group: 'stats' },
   { name: 'stats_totals', label: 'إجماليات الإحصاء', group: 'stats' },
   { name: 'stats_daily', label: 'إحصاء يومي', group: 'stats' },
@@ -69,15 +71,15 @@ async function listAllR2(bucket: R2Bucket, prefix?: string, maxObjects = 1500): 
 
 async function collectReferencedR2Keys(c: Parameters<typeof all>[0]): Promise<Set<string>> {
   const keys = new Set<string>();
-  const [exp, rx, rxArch, brand, avatars, fam, pat] = await Promise.all([
+  const [exp, rx, rxArch, brand, avatars, fam, pat, members, visitPhotos, subFiles, held] = await Promise.all([
     // scope-ok: system admin cross-foundation R2 reference scan
     all<{ k: string }>(c, 'SELECT file_key AS k FROM expense_files WHERE file_key IS NOT NULL'),
     // scope-ok: system admin cross-foundation R2 reference scan
     all<{ a: string | null; b: string | null }>(c, 'SELECT image_key AS a, thumb_key AS b FROM prescriptions WHERE image_key IS NOT NULL OR thumb_key IS NOT NULL'),
     // scope-ok: system admin cross-foundation R2 reference scan
     all<{ a: string | null; b: string | null }>(c, 'SELECT image_key AS a, thumb_key AS b FROM prescriptions_archive WHERE image_key IS NOT NULL OR thumb_key IS NOT NULL'),
-    all<{ a: string | null; b: string | null; c: string | null; d: string | null }>(
-      c, 'SELECT logo_key AS a, stamp_key AS b, signature_key AS c, signature2_key AS d FROM foundations',
+    all<{ a: string | null; b: string | null; c: string | null; d: string | null; e: string | null; f: string | null }>(
+      c, 'SELECT logo_key AS a, stamp_key AS b, signature_key AS c, signature2_key AS d, emblem_key AS e, login_logo_key AS f FROM foundations',
     ),
     // scope-ok: system admin cross-foundation R2 reference scan
     all<{ k: string }>(c, 'SELECT avatar_key AS k FROM users WHERE avatar_key IS NOT NULL'),
@@ -85,14 +87,26 @@ async function collectReferencedR2Keys(c: Parameters<typeof all>[0]): Promise<Se
     all<{ k: string }>(c, 'SELECT photo_key AS k FROM families WHERE photo_key IS NOT NULL'),
     // scope-ok: system admin cross-foundation R2 reference scan
     all<{ k: string }>(c, 'SELECT photo_key AS k FROM patients WHERE photo_key IS NOT NULL'),
+    // scope-ok: system admin cross-foundation R2 reference scan
+    all<{ k: string }>(c, 'SELECT photo_key AS k FROM family_members WHERE photo_key IS NOT NULL'),
+    // scope-ok: system admin cross-foundation R2 reference scan
+    all<{ k: string }>(c, 'SELECT photo_key AS k FROM family_visits WHERE photo_key IS NOT NULL'),
+    // scope-ok: the orphan scan covers every foundation's files
+    all<{ k: string }>(c, 'SELECT photo_key AS k FROM subscribers WHERE photo_key IS NOT NULL UNION ALL SELECT card_key FROM subscribers WHERE card_key IS NOT NULL'),
+    // scope-ok: system admin cross-foundation R2 reference scan
+    all<{ k: string }>(c, 'SELECT file_key AS k FROM beneficiary_files UNION ALL SELECT file_key FROM help_request_files'),
   ]);
   for (const r of exp) keys.add(r.k);
   for (const r of rx) { if (r.a) keys.add(r.a); if (r.b) keys.add(r.b); }
   for (const r of rxArch) { if (r.a) keys.add(r.a); if (r.b) keys.add(r.b); }
-  for (const r of brand) { if (r.a) keys.add(r.a); if (r.b) keys.add(r.b); if (r.c) keys.add(r.c); if (r.d) keys.add(r.d); }
+  for (const r of brand) { if (r.a) keys.add(r.a); if (r.b) keys.add(r.b); if (r.c) keys.add(r.c); if (r.d) keys.add(r.d); if (r.e) keys.add(r.e); if (r.f) keys.add(r.f); }
   for (const r of avatars) keys.add(r.k);
   for (const r of fam) keys.add(r.k);
   for (const r of pat) keys.add(r.k);
+  for (const r of members) keys.add(r.k);
+  for (const r of visitPhotos) keys.add(r.k);
+  for (const r of subFiles) keys.add(r.k);
+  for (const r of held) keys.add(r.k);
   return keys;
 }
 
@@ -334,8 +348,8 @@ system.get('/files', async (c) => {
     all<{ id: number; file_key: string; name: string; type: string; size: number; created_at: string; deleted_at: string; foundation_id: number }>(
       c, 'SELECT id, file_key, name, type, size, created_at, deleted_at, foundation_id FROM expense_files WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC LIMIT 200',
     ),
-    all<{ id: number; name: string; logo_key: string | null; stamp_key: string | null; signature_key: string | null; signature2_key: string | null }>(
-      c, 'SELECT id, name, logo_key, stamp_key, signature_key, signature2_key FROM foundations',
+    all<{ id: number; name: string; logo_key: string | null; stamp_key: string | null; signature_key: string | null; signature2_key: string | null; emblem_key: string | null; login_logo_key: string | null }>(
+      c, 'SELECT id, name, logo_key, stamp_key, signature_key, signature2_key, emblem_key, login_logo_key FROM foundations',
     ),
   ]);
 
@@ -346,6 +360,8 @@ system.get('/files', async (c) => {
     if (f.logo_key) brandMeta.set(f.logo_key, `شعار — ${f.name}`);
     if (f.stamp_key) brandMeta.set(f.stamp_key, `ختم — ${f.name}`);
     if (f.signature_key) brandMeta.set(f.signature_key, `توقيع المحاسب — ${f.name}`);
+    if (f.login_logo_key) brandMeta.set(f.login_logo_key, `شعار صفحة الدخول — ${f.name}`);
+    if (f.emblem_key) brandMeta.set(f.emblem_key, `شعار «من نحن» — ${f.name}`);
     if (f.signature2_key) brandMeta.set(f.signature2_key, `توقيع المدير — ${f.name}`);
   }
 

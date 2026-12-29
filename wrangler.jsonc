@@ -8,7 +8,7 @@
   "assets": {
     "directory": "dist",
     "binding": "ASSETS",
-    "not_found_handling": "single-page-application",
+    "not_found_handling": "none",
     "run_worker_first": ["/api/*"]
   },
   "d1_databases": [
@@ -30,7 +30,7 @@
     { "name": "SIGNUP_LIMITER", "namespace_id": "1004", "simple": { "limit": 5, "period": 60 } },
     { "name": "SYNC_LIMITER", "namespace_id": "1006", "simple": { "limit": 600, "period": 60 } }
   ],
-  "triggers": { "crons": ["0 1 * * *"] },
+  "triggers": { "crons": ["0 1 * * *", "*/10 * * * *"] },
   "vars": { "ENVIRONMENT": "production", "CURRENCY": "د.ع", "MAIL_FROM": "عطاء الحسين <no-reply@ataa-alhussain.com>" },
   "observability": { "enabled": true, "head_sampling_rate": 1 },
   // The staging copy (npx wrangler deploy --env staging): the same code on its own database, files and
@@ -51,7 +51,7 @@
         { "name": "SIGNUP_LIMITER", "namespace_id": "2004", "simple": { "limit": 5, "period": 60 } },
         { "name": "SYNC_LIMITER", "namespace_id": "2006", "simple": { "limit": 600, "period": 60 } }
       ],
-      "triggers": { "crons": ["0 1 * * *"] },
+      "triggers": { "crons": ["0 1 * * *", "*/10 * * * *"] },
       "vars": { "ENVIRONMENT": "staging", "CURRENCY": "د.ع", "MAIL_FROM": "عطاء الحسين <no-reply@ataa-alhussain.com>" },
       "observability": { "enabled": true, "head_sampling_rate": 1 }
     }

@@ -14,7 +14,7 @@ export const aid = new Hono<AppEnv>();
 aid.use('*', requireRole('admin'));
 
 // The money ledger headings that are aid to a person (not the foundation's own costs or salaries).
-const AID_CATEGORIES = [
+export const AID_CATEGORIES = [
   'cash_gift', 'medicine', 'patient_aid', 'building_aid', 'operation_aid', 'marriage_aid', 'food',
   'general_aid', 'cattle', 'appliances', 'prayer_fasting', 'religious_events', 'appliance_repair', 'other_aid',
 ];

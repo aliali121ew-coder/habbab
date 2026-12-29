@@ -1,10 +1,11 @@
 import { SOCIAL } from '../social';
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type SyntheticEvent } from 'react';
 import { ArrowLeft, Eye, EyeOff, Info, LockKeyhole, LockKeyholeOpen, Moon, Palette, Sun, UserRound } from 'lucide-react';
 import { api } from '../api';
 import { markSignedOut } from './DevAutoLogin';
-import { GoogleButton, GoogleComplete, googleMessage } from './Google';
+import { GoogleButton, GoogleComplete, GoogleDelete, googleMessage } from './Google';
 import { SignupForm } from './Signup';
+import { LOGIN_LOGO, useLoginPage } from './loginLook';
 
 const REMEMBER_KEY = 'remember-me';
 
@@ -40,6 +41,10 @@ function readLook(): LoginLook {
 }
 
 export function Login({ onDone }: { onDone: () => void }) {
+  const page = useLoginPage();
+  const lines = page.name.split('\n');
+  const alt = `شعار ${lines.join(' ')}`;
+  const missing = (event: SyntheticEvent<HTMLImageElement>) => { if (!event.currentTarget.src.endsWith(LOGIN_LOGO)) event.currentTarget.src = LOGIN_LOGO; };
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(rememberedChoice);
@@ -137,7 +142,7 @@ export function Login({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <main className="login" data-look={look.theme} data-night={look.dark || undefined} data-typing={typing || undefined} data-ready={ready || undefined}>
+    <main className="login" data-look={look.theme} data-night={look.dark || undefined} data-typing={typing || undefined} data-ready={ready || undefined} data-wait={!page.known || undefined}>
       <div className="login-box">
       <div ref={tools} className={`login-ptools${picking ? ' open' : ''}`} role="group" aria-label="مظهر الصفحة">
         <button type="button" className="lp-night" aria-label={look.dark ? 'الوضع النهاري' : 'الوضع الليلي'} aria-pressed={look.dark} onClick={() => changeLook({ dark: !look.dark })}>
@@ -155,7 +160,7 @@ export function Login({ onDone }: { onDone: () => void }) {
       {/* Phone only: a green head with the foundation's pattern, the welcome and the emblem, ending in a
           gold-edged wave over the cream page. */}
       <header className="login-phead">
-        <img className="login-phead-logo" src="/logo.webp" width={900} height={900} alt="شعار مؤسسة أحباب الحسين الثقافية الخيرية" decoding="async" />
+        <img className="login-phead-logo" src={page.logo} onError={missing} width={900} height={900} alt={alt} decoding="async" />
         <div className="login-phead-text">
           <p className="login-phead-t">{signup || googleNew ? 'أهلاً بك' : 'مرحباً بعودتك'}</p>
           <p className="login-phead-s">{signup || googleNew ? 'إنشاء حساب جديد' : 'تسجيل الدخول للنظام'}</p>
@@ -176,9 +181,9 @@ export function Login({ onDone }: { onDone: () => void }) {
           the emblem and the words sit on it as real elements. */}
       <aside className="login-brand">
         <span className={`login-medal${emblem ? ' ready' : ''}`}>
-          <img ref={(el) => { if (el?.complete && el.naturalWidth) setEmblem(true); }} onLoad={() => setEmblem(true)} src="/logo.webp" width={900} height={900} alt="شعار مؤسسة أحباب الحسين الثقافية الخيرية" decoding="async" fetchPriority="high" />
+          <img ref={(el) => { if (el?.complete && el.naturalWidth) setEmblem(true); }} onLoad={() => setEmblem(true)} src={page.logo} onError={missing} width={900} height={900} alt={alt} decoding="async" fetchPriority="high" />
         </span>
-        <h2 className="login-brand-name">مؤسسة أحباب الحسين<br />الثقافية الخيرية</h2>
+        <h2 className={`login-brand-name${lines.some((l) => l.length > 20) ? ' long' : ''}`}>{lines[0]}{lines[1] && <><br />{lines[1]}</>}</h2>
         <svg className="login-flourish" viewBox="0 0 320 24" aria-hidden="true">
           <g fill="none" stroke="#d4af5c" strokeWidth="1.4" strokeLinecap="round">
             <path d="M4 12H112M208 12H316" strokeOpacity=".7" />
@@ -191,7 +196,7 @@ export function Login({ onDone }: { onDone: () => void }) {
         <p className="login-brand-sub">برنامج إدارة المشتركين ومساعدة العوائل المتعففة</p>
         <p className="login-brand-place">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z" /><circle cx="12" cy="10" r="2.5" /></svg>
-          بابل - قضاء الهاشمية - حي الزهراء
+          {page.address}
         </p>
       </aside>
       {googleNew ? <GoogleComplete onBack={() => setGoogleNew(false)} onDone={onDone} /> : signup ? <SignupForm onBack={() => setSignup(false)} onDone={onDone} /> : (
@@ -228,6 +233,7 @@ export function Login({ onDone }: { onDone: () => void }) {
           <button type="button" className="login-pforgot" onClick={() => setHelp((v) => !v)} aria-expanded={help}>هل نسيت كلمة المرور؟</button>
         </div>
         {error && <p className="form-error" role="alert">{error}</p>}
+        {googleStep === 'blocked' && <GoogleDelete onDeleted={() => setError('')} />}
         <button type="submit" className="btn primary block" disabled={busy}>
           {busy ? <span className="login-spin" aria-hidden /> : null}
           <span>{busy ? 'جارٍ الدخول…' : <><span className="login-t-phone">تسجيل الدخول</span><span className="login-t-desk">دخول</span></>}</span>

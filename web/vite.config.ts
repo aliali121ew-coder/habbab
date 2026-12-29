@@ -1,4 +1,5 @@
-import { existsSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -27,6 +28,13 @@ function pruneStaleAssets(): Plugin {
         .filter((file) => /\.(js|css|woff2|jpe?g|png|webp|svg)$/.test(file) && !/assets\/(OfflineMap|mapPlaces)-/.test(file))
         .map((file) => `/${file.replace(/^\/+/, '')}`);
       writeFileSync(resolve(outDir, 'precache.json'), JSON.stringify(precache));
+      // The service worker carries the build's mark, so each release is a new worker: the phone then
+      // fetches the new files and drops the old ones.
+      const mark = createHash('sha256').update(Object.keys(bundle).sort().join('\n')).digest('hex').slice(0, 12);
+      const worker = resolve(outDir, 'sw.js');
+      const source = readFileSync(resolve(import.meta.dirname, 'public/sw.js'), 'utf8');
+      if (!source.includes('__BUILD__')) throw new Error('public/sw.js has no __BUILD__ mark');
+      writeFileSync(worker, source.replace('__BUILD__', mark));
     },
   };
 }

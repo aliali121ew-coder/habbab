@@ -1,10 +1,10 @@
 import { AdPick } from '../ads/AdPick';
 import { getDispense } from '../../dispense';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { CheckCircle2, ClipboardList, HandCoins, HeartHandshake, Pill, Search, Stethoscope, User, UserCheck, UserPlus, X, type LucideIcon } from 'lucide-react';
+import { CheckCircle2, ClipboardList, HandCoins, Pill, Search, Stethoscope, User, UserCheck, X, type LucideIcon } from 'lucide-react';
 import { formatNumber } from '../../format';
-import type { AidInput, PatientInput } from '../../data/patients';
-import { FollowFields, usePatientLinks } from './PatientFollow';
+import type { AidInput } from '../../data/patients';
+import { usePatientLinks } from './PatientFollow';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const digits = (text: string) => Number(text.replace(/[^\d]/g, '').replace(/^0+(?=\d)/, '')) || 0;
@@ -101,74 +101,6 @@ function DelegateList({ value, onPick }: { value: string; onPick: (name: string)
         {links && q && shown.length === 0 && <p className="pdl-dl-empty">لا يوجد مندوب بهذا الاسم</p>}
       </div>
     </div>
-  );
-}
-
-/** A new patient. The four-part name is what other foundations' files are matched on. */
-export function AddPatientDialog({ start, onClose, onSave }: { start?: { name: string; phone: string } | null; onClose: () => void; onSave: (patient: PatientInput) => Promise<void> }) {
-  const [form, setForm] = useState({ name: start?.name ?? '', gender: '' as '' | 'male' | 'female', age: '', condition: '', phone: start?.phone ?? '', address: '', notes: '' });
-  const [follow, setFollow] = useState<{ familyId: number | null; delegateId: number | null }>({ familyId: null, delegateId: null });
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const set = (key: keyof typeof form) => (event: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: event.target.value }));
-  const submit = async () => {
-    if (form.name.trim().split(/\s+/).length < 3) { setError('اكتب اسم المريض الرباعي (ثلاثة أسماء على الأقل).'); return; }
-    setBusy(true);
-    setError('');
-    try {
-      await onSave({
-        name: form.name.trim(),
-        gender: form.gender || undefined,
-        age: form.age ? digits(form.age) : undefined,
-        condition: form.condition.trim() || undefined,
-        phone: form.phone.trim() || undefined,
-        address: form.address.trim() || undefined,
-        notes: form.notes.trim() || undefined,
-        familyId: follow.familyId,
-        delegateId: follow.delegateId,
-      });
-    } catch (failure) {
-      setError((failure as Error).message);
-      setBusy(false);
-    }
-  };
-  return (
-    <Sheet title="إضافة مريض" sub="" icon={<UserPlus size={22} />} onClose={onClose} onSubmit={submit} busy={busy} error={error}
-      submit="حفظ المريض" variant="cards">
-      <Card icon={User} tone="blue" title="بيانات المريض">
-        <Field label="اسم المريض الرباعي *" wide>
-          <input value={form.name} onChange={set('name')} required minLength={3} maxLength={120} autoComplete="off" />
-        </Field>
-        <Field label="الجنس">
-          <div className="pdl-seg" role="group" aria-label="الجنس">
-            {([['male', 'ذكر'], ['female', 'أنثى']] as const).map(([value, label]) => (
-              <button key={value} type="button" className={form.gender === value ? 'is-on' : undefined} aria-pressed={form.gender === value}
-                onClick={() => setForm((f) => ({ ...f, gender: f.gender === value ? '' : value }))}>{label}</button>
-            ))}
-          </div>
-        </Field>
-        <Field label="العمر">
-          <input value={form.age} onChange={set('age')} inputMode="numeric" maxLength={3} />
-        </Field>
-      </Card>
-      <Card icon={Stethoscope} tone="rose" title="الحالة والتواصل">
-        <Field label="الحالة المرضية" wide>
-          <input value={form.condition} onChange={set('condition')} maxLength={120} />
-        </Field>
-        <Field label="رقم الهاتف" wide>
-          <input value={form.phone} onChange={set('phone')} inputMode="tel" dir="ltr" maxLength={20} />
-        </Field>
-        <Field label="العنوان" wide>
-          <input value={form.address} onChange={set('address')} maxLength={200} />
-        </Field>
-      </Card>
-      <Card icon={HeartHandshake} tone="green" title="المتابعة">
-        <div className="wide"><FollowFields familyId={follow.familyId} delegateId={follow.delegateId} onChange={setFollow} /></div>
-        <Field label="ملاحظات" wide>
-          <textarea value={form.notes} onChange={set('notes')} maxLength={1000} rows={3} />
-        </Field>
-      </Card>
-    </Sheet>
   );
 }
 

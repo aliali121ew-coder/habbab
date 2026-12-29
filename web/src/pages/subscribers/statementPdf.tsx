@@ -12,13 +12,12 @@ interface Options {
   delegateName?: string | null;
 }
 
-// The latest statement as an A4 PDF file: the same sheet the print dialog shows, drawn off
-// screen, captured by the browser itself (so Arabic letters stay joined), then placed on a page.
-export async function buildStatementPdf({ row, year, currentMonth, currency, delegateName }: Options): Promise<File> {
-  const [detail, { toCanvas }, { jsPDF }] = await Promise.all([
+// The latest statement drawn on a canvas: the same sheet the print dialog shows, drawn off screen
+// and captured by the browser itself (so Arabic letters stay joined).
+async function drawStatement({ row, year, currentMonth, currency, delegateName }: Options): Promise<HTMLCanvasElement> {
+  const [detail, { toCanvas }] = await Promise.all([
     api<SubscriberDetail>(`/collections/subscriber/${row.id}?year=${year}`),
     import('html-to-image'),
-    import('jspdf'),
   ]);
 
   const host = document.createElement('div');
@@ -39,13 +38,24 @@ export async function buildStatementPdf({ row, year, currentMonth, currency, del
 
     const sheet = host.querySelector<HTMLElement>('.official-sheet');
     if (!sheet) throw new Error('تعذّر تجهيز الكشف');
-    const canvas = await toCanvas(sheet, { pixelRatio: 2, backgroundColor: '#ffffff' });
-    const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
-    pdf.addImage(canvas.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, 210, 297);
-    const blob = pdf.output('blob');
-    return new File([blob], `كشف-${row.full_name}-${year}.pdf`, { type: 'application/pdf' });
+    return await toCanvas(sheet, { pixelRatio: 2, backgroundColor: '#ffffff' });
   } finally {
     root.unmount();
     host.remove();
   }
+}
+
+// The statement as an A4 PDF file.
+export async function buildStatementPdf(options: Options): Promise<File> {
+  const [canvas, { jsPDF }] = await Promise.all([drawStatement(options), import('jspdf')]);
+  const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
+  pdf.addImage(canvas.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, 210, 297);
+  return new File([pdf.output('blob')], `كشف-${options.row.full_name}-${options.year}.pdf`, { type: 'application/pdf' });
+}
+
+// The same statement as a picture (PNG, the one kind every clipboard takes).
+export async function buildStatementImage(options: Options): Promise<File> {
+  const canvas = await drawStatement(options);
+  const blob = await new Promise<Blob>((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(new Error('تعذّر إنشاء الصورة'))), 'image/png'));
+  return new File([blob], `كشف-${options.row.full_name}-${options.year}.png`, { type: 'image/png' });
 }

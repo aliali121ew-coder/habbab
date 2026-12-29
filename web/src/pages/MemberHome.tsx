@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { LogOut, Trash2 } from 'lucide-react';
 import { api, ApiError } from '../api';
 
-export interface MemberMe { kind: 'member'; id: number; full_name: string; phone: string; foundation_id: number }
+export interface MemberMe { kind: 'member'; id: number; full_name: string; phone: string; foundation_id: number; must_change_password?: boolean }
 
 // What an ordinary person sees after making an account. The pages they may open are chosen later;
 // until then this welcomes them and lets them sign out or delete the account (Google Play requires it).

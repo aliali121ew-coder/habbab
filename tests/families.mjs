@@ -72,7 +72,7 @@ check('create family', created.status === 201, `status ${created.status} ${JSON.
 const id1 = created.json?.id;
 
 const detail = await admin('GET', `/families/${id1}`);
-check('file number given', /^FM-\d+$/.test(detail.json?.fileNo ?? ''), detail.json?.fileNo);
+check('file number given', /^AT-\d{5}$/.test(detail.json?.fileNo ?? ''), detail.json?.fileNo);
 check('members saved', detail.json?.members.length === 2, `${detail.json?.members.length}`);
 check('arrears = entitlements', detail.json?.arrears === 400000 && detail.json?.paidThisMonth === 0, `${detail.json?.arrears}`);
 

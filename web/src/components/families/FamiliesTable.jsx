@@ -1,8 +1,5 @@
-import { useMemo, useState } from 'react';
-import {
-  ArrowDown, ArrowLeft, ArrowUp, ChevronLeft, ChevronRight,
-  FileSpreadsheet, HandCoins, Pencil, Printer, X,
-} from 'lucide-react';
+import { useMemo } from 'react';
+import { ArrowDown, ArrowLeft, ArrowUp, ChevronLeft, ChevronRight } from 'lucide-react';
 import {
   CATEGORY_CONFIG,
   familyInitial,
@@ -18,11 +15,6 @@ function getLastAid(family) {
   const payments = family?.payments ?? [];
   const nonSalary = payments.find((p) => p.type !== 'راتب شهري');
   return nonSalary ?? null;
-}
-
-function getLastSalaryDate(family) {
-  const payments = family?.payments ?? [];
-  return payments.find((p) => p.type === 'راتب شهري')?.date ?? null;
 }
 
 function SortHeader({ label, colKey, sortCol, sortDir, onSort }) {
@@ -59,22 +51,13 @@ export function FamiliesTable({
   onPage,
   sort = 'payment:desc',
   onSort,
-  loadAll,
   selectedId,
   onSelect,
   onOpenFullFile,
-  onPay,
-  onEditAid,
-  onBulkPay,
-  onBulkPrint,
   loading = false,
 }) {
   // The server sorts and pages the register: this table shows the page it sent.
   const [sortCol, sortDir] = sort.split(':');
-  // Ticked families are kept with their details, so a tick on another page is not lost.
-  const [checked, setChecked] = useState(() => new Map());
-  const checkedIds = checked;
-
   const handleSort = (col) => {
     if (sortCol === col) onSort(`${col}:${sortDir === 'asc' ? 'desc' : 'asc'}`);
     else onSort(`${col}:${col === 'name' || col === 'delegate' || col === 'status' ? 'asc' : 'desc'}`);
@@ -90,56 +73,6 @@ export function FamiliesTable({
     const end = Math.min(totalPages, start + windowSize - 1);
     return Array.from({ length: end - start + 1 }, (_, i) => start + i);
   }, [safePage, totalPages]);
-
-  const allOnPageChecked = pageRows.length > 0 && pageRows.every((r) => checkedIds.has(r.id));
-
-  const toggleAllOnPage = () => {
-    const next = new Map(checked);
-    if (allOnPageChecked) {
-      pageRows.forEach((r) => next.delete(r.id));
-    } else {
-      pageRows.forEach((r) => next.set(r.id, r));
-    }
-    setChecked(next);
-  };
-
-  const toggleOne = (id) => {
-    const next = new Map(checked);
-    if (next.has(id)) next.delete(id);
-    else next.set(id, families.find((f) => f.id === id));
-    setChecked(next);
-  };
-
-  const selectedList = useMemo(() => [...checked.values()].filter(Boolean), [checked]);
-
-  const exportCsv = async () => {
-    const target = selectedList.length > 0 ? selectedList : await loadAll();
-    const headers = ['رقم الملف', 'العائلة', 'التصنيف', 'المندوب', 'المنطقة', 'الراتب', 'آخر مساعدة', 'تاريخ المساعدة', 'إجمالي المستحق'];
-    const rows = target.map((f) => {
-      const lastAid = getLastAid(f);
-      return [
-        f.fileNo,
-        f.name,
-        CATEGORY_CONFIG[f.category]?.label ?? f.category,
-        f.delegate?.name ?? '',
-        f.region,
-        f.entitlements?.salary ?? 0,
-        lastAid ? `${lastAid.amount} (${lastAid.type})` : 'لا توجد',
-        lastAid?.date ?? '',
-        totalEntitlement(f),
-      ];
-    });
-    const csvContent = '\uFEFF' + [headers, ...rows]
-      .map((line) => line.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
-      .join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `families-registry-${new Date().toISOString().slice(0, 10)}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
-  };
 
   if (loading) {
     return (
@@ -160,21 +93,13 @@ export function FamiliesTable({
         <table className="w-full min-w-[760px] border-collapse text-start">
           <thead>
             <tr className="border-y border-slate-200/70 bg-slate-50/80">
-              <th scope="col" className="w-12 px-4 py-3 text-center">
-                <input
-                  type="checkbox"
-                  checked={allOnPageChecked}
-                  onChange={toggleAllOnPage}
-                  aria-label="تحديد كل الصفوف في هذه الصفحة"
-                />
-              </th>
               <SortHeader label="العائلة" colKey="name" sortCol={sortCol} sortDir={sortDir} onSort={handleSort} />
               <SortHeader label="الحالة" colKey="status" sortCol={sortCol} sortDir={sortDir} onSort={handleSort} />
               <SortHeader label="نوع المساعدة" colKey="aid" sortCol={sortCol} sortDir={sortDir} onSort={handleSort} />
               <SortHeader label="الدفع" colKey="payment" sortCol={sortCol} sortDir={sortDir} onSort={handleSort} />
               <SortHeader label="المندوب" colKey="delegate" sortCol={sortCol} sortDir={sortDir} onSort={handleSort} />
-              <th scope="col" className="px-4 py-3 text-center text-[11px] font-semibold tracking-wide text-slate-400">
-                الإجراءات
+              <th scope="col" className="w-20 px-4 py-3 text-center text-[11px] font-semibold tracking-wide text-slate-400">
+                الدخول
               </th>
             </tr>
           </thead>
@@ -185,7 +110,6 @@ export function FamiliesTable({
               const salary = family.entitlements?.salary ?? 0;
               const lastAid = getLastAid(family);
               const isSelected = family.id === selectedId;
-              const isChecked = checkedIds.has(family.id);
 
               return (
                 <tr
@@ -195,19 +119,6 @@ export function FamiliesTable({
                     isSelected ? 'bg-blue-50/40' : 'hover:bg-slate-50/70'
                   }`}
                 >
-                  {/* Checkbox */}
-                  <td
-                    className="px-4 py-3.5 text-center"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={isChecked}
-                      onChange={() => toggleOne(family.id)}
-                      aria-label={`تحديد ${family.name}`}
-                    />
-                  </td>
-
                   {/* 1. العائلة */}
                   <td className="px-4 py-3.5">
                     <div className="flex items-center gap-3">
@@ -263,49 +174,17 @@ export function FamiliesTable({
                     </div>
                   </td>
 
-                  {/* 6. الإجراءات */}
-                  <td
-                    className="px-4 py-3.5 text-center whitespace-nowrap"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <div className="inline-flex items-center justify-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => onEditAid?.(family)}
-                        title="تعديل المساعدة"
-                        aria-label={`تعديل مساعدة ${family.name}`}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-slate-400 transition hover:bg-blue-50 hover:text-blue-600"
-                      >
-                        <Pencil className="h-4 w-4" aria-hidden />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onPay(family)}
-                        title="صرف دفعة"
-                        aria-label={`صرف دفعة لـ ${family.name}`}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-slate-400 transition hover:bg-emerald-50 hover:text-emerald-600"
-                      >
-                        <HandCoins className="h-4 w-4" aria-hidden />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onBulkPrint([family])}
-                        title="طباعة كشف"
-                        aria-label={`طباعة كشف ${family.name}`}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
-                      >
-                        <Printer className="h-4 w-4" aria-hidden />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onOpenFullFile(family)}
-                        title="فتح الملف الكامل"
-                        aria-label={`فتح الملف الكامل لـ ${family.name}`}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-slate-400 transition hover:bg-blue-50 hover:text-blue-600"
-                      >
-                        <ArrowLeft className="h-4 w-4" aria-hidden />
-                      </button>
-                    </div>
+                  {/* 6. الدخول إلى ملف العائلة */}
+                  <td className="px-4 py-3.5 text-center" onClick={(e) => e.stopPropagation()}>
+                    <button
+                      type="button"
+                      onClick={() => onOpenFullFile(family)}
+                      title="فتح ملف العائلة"
+                      aria-label={`فتح ملف ${family.name}`}
+                      className="fam-enter inline-flex h-10 w-10 items-center justify-center rounded-full transition hover:scale-110 hover:-translate-x-1"
+                    >
+                      <ArrowLeft className="h-5 w-5" strokeWidth={2.6} aria-hidden />
+                    </button>
                   </td>
                 </tr>
               );
@@ -358,64 +237,6 @@ export function FamiliesTable({
         </nav>
       )}
 
-      {/* Floating Bulk Action Bar */}
-      {selectedList.length > 0 && (
-        <div
-          role="region"
-          aria-label="إجراءات جماعية"
-          className="sticky bottom-4 z-30 mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-200 bg-slate-900 px-4 py-3 text-white shadow-2xl"
-        >
-          <div className="flex items-center gap-2 text-xs">
-            <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-blue-600 px-2 font-bold tabular-nums">
-              {selectedList.length}
-            </span>
-            <span className="font-semibold">عوائل محددة</span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {onBulkPay && (
-            <button
-              type="button"
-              onClick={() => {
-                onBulkPay(selectedList);
-                setChecked(new Map());
-              }}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-l from-blue-600 to-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:brightness-110"
-            >
-              <HandCoins className="h-3.5 w-3.5" aria-hidden />
-              <span>صرف جماعي</span>
-            </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => onBulkPrint(selectedList)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20"
-            >
-              <Printer className="h-3.5 w-3.5" aria-hidden />
-              <span>طباعة كشوفات</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={exportCsv}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500"
-            >
-              <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden />
-              <span>تصدير Excel</span>
-            </button>
-
-            <button
-              type="button"
-              aria-label="إلغاء التحديد"
-              onClick={() => setChecked(new Map())}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-white"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

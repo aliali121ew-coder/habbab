@@ -1,5 +1,5 @@
 import { pageScale } from '../pageScale';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { createPortal } from 'react-dom';
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { MONTH_NAMES, today } from '../format';
@@ -16,6 +16,12 @@ interface Props {
   marked?: ReadonlySet<string>;
   // The «آخر 7 / 30 / 90 يوماً» shortcuts above the calendar (range mode only).
   presets?: boolean;
+  /** Opens the calendar in place, under the field (a popup would hide behind a modal window). */
+  inline?: boolean;
+  /** What the field reads instead of «التاريخ». */
+  text?: string;
+  /** Days after this one cannot be picked. */
+  max?: string;
 }
 
 // The week as the foundation's calendars print it: Saturday first.
@@ -57,7 +63,7 @@ export function periodLabel(range: DateRange): string {
 
 // A date field that opens a month calendar. In range mode the first tap starts the period and the
 // second ends it (either order); the shortcuts and «هذا الشهر» apply at once.
-export function DatePicker({ mode, value, onChange, label, marked, presets = false }: Props) {
+export function DatePicker({ mode, value, onChange, label, marked, presets = false, inline = false, text, max }: Props) {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState(() => monthOf(value.to));
   const [start, setStart] = useState<string | null>(null);
@@ -68,7 +74,7 @@ export function DatePicker({ mode, value, onChange, label, marked, presets = fal
   const now = today();
 
   useLayoutEffect(() => {
-    if (!open) return undefined;
+    if (!open || inline) return undefined;
     const place = () => {
       const rect = rootRef.current?.getBoundingClientRect();
       if (!rect) return;
@@ -86,7 +92,10 @@ export function DatePicker({ mode, value, onChange, label, marked, presets = fal
       window.removeEventListener('resize', place);
       window.removeEventListener('scroll', place, true);
     };
-  }, [open]);
+  }, [open, inline]);
+
+  // In place, the calendar may open below the fold of its window.
+  useEffect(() => { if (open && inline) popRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [open, inline]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -137,6 +146,8 @@ export function DatePicker({ mode, value, onChange, label, marked, presets = fal
     : value;
   const viewPrefix = `${view.year}-${String(view.month + 1).padStart(2, '0')}`;
 
+  const portal = (content: ReactElement) => (inline ? content : createPortal(content, document.body));
+
   return (
     <div className="datepicker" ref={rootRef}>
       {/* The field reads «التاريخ»; the chosen period shows in the page's headings and on hover. */}
@@ -150,16 +161,16 @@ export function DatePicker({ mode, value, onChange, label, marked, presets = fal
         onClick={toggle}
       >
         <CalendarDays size={18} strokeWidth={1.9} aria-hidden className="dp-icon" />
-        <span>التاريخ</span>
+        <span>{text ?? 'التاريخ'}</span>
       </button>
 
-      {open && createPortal(
+      {open && portal(
         <div
           ref={popRef}
-          className="dp-pop"
+          className={inline ? 'dp-pop dp-inline' : 'dp-pop'}
           role="dialog"
           aria-label={label}
-          style={pos ? { top: `${pos.top}px`, left: `${pos.left}px` } : undefined}
+          style={pos && !inline ? { top: `${pos.top}px`, left: `${pos.left}px` } : undefined}
         >
           {presets && mode === 'range' && (
             <div className="dp-presets">
@@ -196,6 +207,7 @@ export function DatePicker({ mode, value, onChange, label, marked, presets = fal
                   aria-selected={edge}
                   aria-label={slashDate(day)}
                   className={classes.join(' ')}
+                  disabled={max !== undefined && day > max}
                   onClick={() => pick(day)}
                   onPointerEnter={() => setHover(day)}
                 >
@@ -217,7 +229,6 @@ export function DatePicker({ mode, value, onChange, label, marked, presets = fal
             </button>
           </footer>
         </div>,
-        document.body,
       )}
     </div>
   );

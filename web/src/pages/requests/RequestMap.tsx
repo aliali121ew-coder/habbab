@@ -1226,7 +1226,7 @@ function OnlineRequestsMap({ items, onOpen, focus, role, onSaved }: { items: Map
               {selectedPlace.phone && <a className="rq-ghost" href={`tel:${selectedPlace.phone}`} aria-label="اتصال"><Phone size={18} /></a>}
               <a className="rq-ghost" href={`https://waze.com/ul?ll=${selectedPlace.lat},${selectedPlace.lng}&navigate=yes`} target="_blank" rel="noopener noreferrer">Waze</a>
               {isAdmin && selectedPlace.status === 'pending' && (
-                <button type="button" className="rq-primary rq-go" onClick={() => handleApprovePlace(selectedPlace)} disabled={busy}>
+                <button data-edit type="button" className="rq-primary rq-go" onClick={() => handleApprovePlace(selectedPlace)} disabled={busy}>
                   <Check size={17} /> اعتماد
                 </button>
               )}

@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
-import { ArrowLeft, HandHeart, MoonStar, Phone, Pill, UsersRound } from 'lucide-react';
+import { ArrowLeft, FileText, HandHeart, MoonStar, Phone, Pill, UsersRound } from 'lucide-react';
 import type { Me, Overview } from '../../api';
 import { MONTH_NAMES, formatNumber, formatPercent, initialOf } from '../../format';
 import { DelegateProfileDrawer } from '../delegates/DelegateProfileDrawer';
@@ -172,9 +172,12 @@ interface Props {
   selectedMonth: number;
   onSelectMonth: (month: number) => void;
   onPhotoChanged: () => void;
+  /** Phone: the page's path and title go into the delegate's own card, with the page's buttons under them. */
+  title?: ReactNode;
+  actions?: ReactNode;
 }
 
-export function DelegatePanel({ me, overview, selectedMonth, onSelectMonth, onPhotoChanged }: Props) {
+export function DelegatePanel({ me, overview, selectedMonth, onSelectMonth, onPhotoChanged, title, actions }: Props) {
   const [profile, setProfile] = useState(false);
   const isPhone = useIsPhone();
   // A photo that fails to load falls back to the initial instead of its alt text.
@@ -192,12 +195,13 @@ export function DelegatePanel({ me, overview, selectedMonth, onSelectMonth, onPh
       <section className="panel dpn dpn-who">
       {/* 1 · The delegate as a photo card: a large rounded picture, then the name and count
              with the profile button beside them. The photo is changed from the profile only. */}
-      <div className="dpn-card">
+      <div className={title ? 'dpn-card dph-card' : 'dpn-card'}>
         <div className="dpn-card-photo">
           {delegate?.avatar_url && !brokenPhoto
             ? <img src={delegate.avatar_url} alt={`صورة ${delegate.full_name}`} onError={() => setBrokenPhoto(true)} />
             : delegate ? <span aria-hidden>{initialOf(delegate.full_name)}</span> : <UsersRound size={40} aria-hidden />}
         </div>
+        {title && <div className="dph-title">{title}</div>}
         <div className="dpn-card-row">
           {/* WhatsApp and call on the start side; profile button on the far side. Without a
               phone number the two icons stay visible but inactive. */}
@@ -209,24 +213,25 @@ export function DelegatePanel({ me, overview, selectedMonth, onSelectMonth, onPh
               <span className="dpn-card-contact">
                 {digits ? (
                   <>
-                    <a className="dpn-card-icon wa" href={`https://wa.me/${intl}`} target="_blank" rel="noreferrer" aria-label={`واتساب ${delegate.full_name}`} title="واتساب"><WhatsAppMark /></a>
-                    <a className="dpn-card-icon call" href={`tel:${digits}`} aria-label={`اتصال بـ ${delegate.full_name}`} title="اتصال"><Phone size={16} aria-hidden /></a>
+                    <a className="dpn-card-icon wa" href={`https://wa.me/${intl}`} target="_blank" rel="noreferrer" aria-label={`واتساب ${delegate.full_name}`} title="واتساب"><WhatsAppMark />{title && <span>واتساب</span>}</a>
+                    <a className="dpn-card-icon call" href={`tel:${digits}`} aria-label={`اتصال بـ ${delegate.full_name}`} title="اتصال"><Phone size={16} aria-hidden />{title && <span>اتصال</span>}</a>
                   </>
                 ) : (
                   <>
-                    <span className="dpn-card-icon wa off" title="لا يوجد رقم هاتف للمندوب" aria-label="واتساب غير متاح: لا يوجد رقم"><WhatsAppMark /></span>
-                    <span className="dpn-card-icon call off" title="لا يوجد رقم هاتف للمندوب" aria-label="الاتصال غير متاح: لا يوجد رقم"><Phone size={16} aria-hidden /></span>
+                    <span className="dpn-card-icon wa off" title="لا يوجد رقم هاتف للمندوب" aria-label="واتساب غير متاح: لا يوجد رقم"><WhatsAppMark />{title && <span>واتساب</span>}</span>
+                    <span className="dpn-card-icon call off" title="لا يوجد رقم هاتف للمندوب" aria-label="الاتصال غير متاح: لا يوجد رقم"><Phone size={16} aria-hidden />{title && <span>اتصال</span>}</span>
                   </>
                 )}
               </span>
             );
           })()}
           {delegate && me.role === 'admin' && (
-            <button type="button" className="dpn-card-btn" onClick={() => setProfile(true)}>
-              <ArrowLeft size={15} aria-hidden /> الملف الشخصي
+            <button type="button" className="dpn-card-btn" aria-label="الملف الشخصي" onClick={() => setProfile(true)}>
+              {title ? <><FileText size={18} aria-hidden /><span>الملف</span></> : <><ArrowLeft size={15} aria-hidden /> الملف الشخصي</>}
             </button>
           )}
         </div>
+        {actions && <div className="dph-acts">{actions}</div>}
       </div>
 
       {/* 2 · Phone: the full list's coloured cards plus patients and families, two by two. A
@@ -246,11 +251,12 @@ export function DelegatePanel({ me, overview, selectedMonth, onSelectMonth, onPh
             filter={null}
             onPick={(picked) => { location.hash = subscriberListHref(delegate.id, picked); }}
           >
-            <Card tone="patients" icon={<Pill size={18} />} label="المرضى" value={overview.patients} note="مسجّلون" />
-            <Card tone="families" icon={<HandHeart size={18} />} label="العوائل المتعففة" value={null} note="تُضاف لاحقاً" />
+            {me.role !== 'admin' && <Card tone="patients" icon={<Pill size={18} />} label="المرضى" value={overview.patients} note="مسجّلون" />}
+            {me.role !== 'admin' && <Card tone="families" icon={<HandHeart size={18} />} label="العوائل المتعففة" value={null} note="تُضاف لاحقاً" />}
           </ListCards>
         </div>
-      ) : (
+      ) : !(delegate && me.role === 'admin') && (
+      // The manager reads these in the delegate's profile; a delegate has no profile to open.
       <dl className="dpn-facts">
         <Figure icon={<UsersRound size={17} />} label="المشتركون الأحياء" value={formatNumber(overview.alive)} />
         <Figure icon={<MoonStar size={17} />} label="المشتركون الأموات" value={formatNumber(overview.deceased)} />

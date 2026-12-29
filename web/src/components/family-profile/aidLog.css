@@ -1,0 +1,38 @@
+/* The filters above the cards are for the phone; the table carries them in its titles. */
+.aid-log-filters { display: none; margin-bottom: 10px; }
+.aid-log-table { overflow-x: auto; border: 1px solid var(--fp-border); border-radius: 16px; background: var(--fp-card); }
+.aid-log table { width: 100%; border-collapse: collapse; font-size: 12.5px; text-align: start; }
+.aid-log thead th { padding: 11px 12px; white-space: nowrap; text-align: start; font-size: 11.5px; font-weight: 800; color: var(--fp-ink-3); background: color-mix(in srgb, var(--bar-active) 8%, var(--fp-card)); }
+.aid-log-th { max-width: 100%; padding: 2px 6px; border: 0; border-radius: 8px; background-color: transparent; color: inherit; font: inherit; cursor: pointer; }
+.aid-log-th:hover, .aid-log-th.on { color: var(--bar-active); background-color: color-mix(in srgb, var(--bar-active) 12%, transparent); }
+.aid-log-th option { color: var(--fp-ink); background: var(--fp-card); }
+.aid-log thead th:has(> .aid-log-th) { padding-inline: 6px; }
+.aid-log tbody :is(th, td) { padding: 10px 12px; text-align: start; vertical-align: middle; border-top: 1px solid var(--fp-border); color: var(--fp-ink-2); font-weight: 600; }
+.aid-log tbody th { color: var(--fp-ink); font-weight: 800; }
+.aid-log tbody tr:hover { background: color-mix(in srgb, var(--bar-active) 4%, transparent); }
+.aid-log em { display: inline-block; font-style: normal; font-size: 11.5px; font-weight: 800; padding: 3px 10px; border-radius: 99px; white-space: nowrap; color: var(--bar-active); background: color-mix(in srgb, var(--bar-active) 12%, transparent); }
+.aid-log .sum, .aid-log .top b { white-space: nowrap; font-weight: 800; color: var(--fp-emerald); font-variant-numeric: tabular-nums; }
+.aid-log .nowrap { white-space: nowrap; }
+.aid-log .note { min-width: 120px; max-width: 220px; overflow-wrap: anywhere; }
+.aid-log .late em, .aid-log .late .sum, .aid-log .late .top b { color: #e11d48; }
+.aid-log-acts { display: flex; justify-content: flex-end; gap: 6px; }
+.aid-log-acts:empty { display: none; }
+.aid-log-cards { display: none; margin: 0; padding: 0; list-style: none; }
+.aid-log-cards li { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--fp-border); border-radius: 18px; background: var(--fp-card); }
+.aid-log-cards .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.aid-log-cards .top > div { display: grid; justify-items: start; gap: 6px; min-width: 0; }
+.aid-log-cards strong { font-size: 13.5px; font-weight: 800; color: var(--fp-ink); overflow-wrap: anywhere; }
+.aid-log-cards .top b { font-size: 14px; }
+.aid-log-cards dl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; padding-top: 10px; border-top: 1px dashed var(--fp-border); }
+.aid-log-cards dl > div { min-width: 0; }
+.aid-log-cards .wide { grid-column: 1 / -1; }
+.aid-log-cards dt { font-size: 10.5px; color: var(--fp-ink-3); }
+.aid-log-cards dd { margin: 0; font-size: 12px; font-weight: 800; color: var(--fp-ink); overflow-wrap: anywhere; }
+.aid-log-more { display: block; margin: 10px auto 0; }
+@media (max-width: 767px) {
+  .aid-log-table { display: none; }
+  .aid-log-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .aid-log-filters label { display: grid; gap: 4px; font-size: 11.5px; font-weight: 800; color: var(--fp-ink-3); }
+  .aid-log-filters select { width: 100%; min-width: 0; height: 42px; padding: 0 12px; border: 1px solid var(--fp-border); border-radius: 12px; background: var(--fp-card); color: var(--fp-ink); font: inherit; font-size: 12px; font-weight: 700; }
+  .aid-log-cards { display: grid; gap: 10px; }
+}

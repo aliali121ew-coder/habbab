@@ -8,3 +8,7 @@ scripts/out/
 
 # Staging secrets (generated for the staging copy only)
 .staging.vars
+
+# The WhatsApp sender: the linked session must never be committed
+wa-sender/auth/
+wa-sender/data/

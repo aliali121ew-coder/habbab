@@ -1,0 +1,10 @@
+/* A page opened to an account only to look at (App.tsx): what adds, changes or removes is not offered.
+   The server refuses it in any case (src/lib/access.ts). `data-edit` marks a control with no name to go by. */
+:root[data-view-only] :is(
+  [data-edit],
+  button[aria-label^='إضافة'], button[aria-label^='تعديل'], button[aria-label^='حذف'], button[aria-label^='نقل'], button[aria-label^='تسجيل'],
+  button[title^='تعديل'], button[title^='حذف'], button[title^='إضافة']
+) { display: none !important; }
+/* a photo that opens the file picker stays, as a photo */
+:root[data-view-only] :is(label[title^='تغيير'], label[title^='إضافة'], label[title*='إضافة أو تغيير'], button[aria-label^='تغيير صورة']) { pointer-events: none; }
+.view-note { display: inline-flex; align-items: center; gap: 7px; width: fit-content; margin: 0 0 10px; padding: 5px 13px; border: 1px solid color-mix(in srgb, var(--bar-active) 35%, var(--line)); border-radius: 999px; background: var(--surface); color: var(--ink-2); font-size: .8rem; font-weight: 700; }

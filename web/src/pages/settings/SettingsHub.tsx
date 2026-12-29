@@ -1,18 +1,16 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
-  Activity, ArrowRight, BarChart3, Building2, ChevronLeft, Database, FolderLock, HardDriveDownload, KeyRound, LayoutGrid,
-  Megaphone, Moon, Palette, Search, Server, Settings, Sun, Users, Wrench, FolderOpen } from 'lucide-react';
+  Activity, ArrowRight, Bot, Building2, ChevronLeft, Database, FolderLock, Gauge, HardDriveDownload, LayoutGrid,
+  Moon, Palette, Search, Server, Settings, Sun, Users, Wrench, FolderOpen } from 'lucide-react';
 import { openFromSettings } from '../../components/SettingsTrail';
 import { clearSaveFolder, folderSupported, pickSaveFolder, useSaveFolder } from '../../components/pdfDownload';
-import { api, type Me } from '../../api';
+import type { Me } from '../../api';
 import { useBranding } from '../../branding';
 import { PhonePageTitle } from '../../components/PhonePageTitle';
 import { useTheme, type Palette as PaletteId } from '../../theme';
-import { IdentityPanel } from './SettingsPage';
-import { loadUsers, UsersPanel, type UserRow } from './UsersPanel';
+import { loadAccounts, type Accounts } from '../users/accounts';
 import '../../styles/pages/settings-hub.css';
 
-type View = 'hub' | 'users' | 'identity' | 'security';
 const PALETTES: { id: PaletteId; label: string; color: string }[] = [
   { id: 'blue', label: 'الأزرق', color: '#2a62d9' },
   { id: 'violet', label: 'البنفسجي', color: '#6d4ee6' },
@@ -32,46 +30,81 @@ interface CardDef {
   keywords?: string;
 }
 
-const goSystem = (tab: string, title: string) => { sessionStorage.setItem('ahbab:system-tab', tab); openFromSettings('#/system', title); };
+/** «السيرفر»: the system's own sections, on their own page (#/server); a manager who does not run the
+ *  system has only the activity log of them. */
+const serverCards = (system: boolean): CardDef[] => {
+  const go = (tab: string, title: string) => () => openFromSettings(tab ? `#/system/${tab}` : '#/system', title, 'server');
+  return [
+    ...(system ? [
+      { id: 'overview', tone: 'violet', icon: <Gauge />, title: 'نظرة عامة على النظام', keywords: 'حالة إحصاءات أداء', desc: 'حالة النظام وأرقامه وإجراءاته السريعة.', open: go('', 'نظرة عامة على النظام') },
+      { id: 'system', tone: 'dark', icon: <Database />, title: 'قاعدة البيانات', keywords: 'خادم حجم جداول', desc: 'جداول قاعدة البيانات وحجمها وفحص سلامتها.', open: go('database', 'قاعدة البيانات') },
+      { id: 'pages', tone: 'rose', icon: <LayoutGrid />, title: 'إدارة الصفحات', keywords: 'إيقاف تشغيل تفعيل مؤسسات', desc: 'تشغيل الصفحات أو إيقافها لكل مؤسسة؛ الموقوفة تختفي ولا تُحمَّل بياناتها.', open: go('pages', 'إدارة الصفحات') },
+      { id: 'backups', tone: 'blue', icon: <HardDriveDownload />, title: 'النسخ الاحتياطي', keywords: 'نسخة استرجاع', desc: 'النسخ المحفوظة، أخذ نسخة الآن وتنزيلها.', open: go('backups', 'النسخ الاحتياطي') },
+      { id: 'files', tone: 'teal', icon: <FolderLock />, title: 'الملفات والصور', keywords: 'مرفقات تخزين', desc: 'مرفقات الصرف والصور المخزّنة وفحص الملفات اليتيمة.', open: go('files', 'الملفات والصور') },
+      { id: 'maint', tone: 'slate', icon: <Wrench />, title: 'الصيانة', keywords: 'ذاكرة مؤقتة', desc: 'تنظيف الذاكرة المؤقتة وأدوات الصيانة.', open: go('maintenance', 'الصيانة') },
+    ] : []),
+    { id: 'activity', tone: 'teal', icon: <Activity />, title: 'سجل العمليات', keywords: 'نشاط تعديل حذف دخول', desc: 'كل إضافة وتعديل وحذف ودخول: من قام به ومتى.', open: () => openFromSettings('#/soon/activity', 'سجل العمليات', system ? 'server' : 'settings') },
+  ].map((card) => ({ ...card, group: 'accounts' as const }));
+};
+
+const Card = ({ card: c }: { card: CardDef }) => (
+  <article className={`sh-card${c.wide ? ' wide' : ''}${c.open ? ' link' : ''}`} onClick={c.open} onKeyDown={(e) => { if (c.open && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); c.open(); } }} tabIndex={c.open ? 0 : undefined} role={c.open ? 'button' : undefined}>
+    {c.open && <span className="sh-go" aria-hidden><ChevronLeft size={16} /></span>}
+    <div className="sh-card-h">
+      <span className={`sh-tile ${c.tone}`} aria-hidden>{c.icon}</span>
+      <div><h4>{c.title}</h4><p>{c.desc}</p></div>
+    </div>
+    {c.body}
+  </article>
+);
+
+/** #/server */
+export function ServerPage() {
+  const cards = serverCards(true);
+  return (
+    <div className="sh-root">
+      <header className="sh-title">
+        <a className="sh-back" href="#/soon/settings" aria-label="رجوع إلى الإعدادات"><ArrowRight size={20} aria-hidden /></a>
+        <div><nav aria-label="المسار"><a href="#/soon/settings">الإعدادات</a><ChevronLeft size={13} aria-hidden /><span>السيرفر</span></nav><h1>السيرفر</h1></div>
+      </header>
+      <div className="sh-grid sh-server">{cards.map((c) => <Card key={c.id} card={c} />)}</div>
+    </div>
+  );
+}
 
 // الإعدادات: one card per section; a card opens its own page here or the app page that owns it.
 export function SettingsPage({ me }: { me: Me }) {
   const brand = useBranding();
   const { theme, toggle, palette, setPalette } = useTheme();
-  const [view, setView] = useState<View>('hub');
   const [query, setQuery] = useState('');
   const saveFolder = useSaveFolder();
-  const [users, setUsers] = useState<UserRow[] | null>(null);
-  useEffect(() => { if (view === 'hub') void loadUsers().then(setUsers).catch(() => undefined); }, [view]);
-  useEffect(() => { window.scrollTo({ top: 0 }); }, [view]);
+  const [users, setUsers] = useState<Accounts | null>(null);
+  useEffect(() => { void loadAccounts().then(setUsers).catch(() => undefined); }, []);
 
-  const active = users?.filter((u) => u.active).length ?? 0;
+  const everyone = users && [...users.subscribers, ...users.visitors, ...users.staff];
   const stat = (label: string, value: ReactNode, tone?: string) => <div><small>{label}</small><b className={tone}>{value}</b></div>;
 
+  const q = query.trim();
   const cards: CardDef[] = [
     {
-      id: 'users', group: 'accounts', tone: 'violet', icon: <Users />, title: 'المستخدمون والصلاحيات', wide: true, keywords: 'حساب دور كلمة المرور مندوب محاسب',
-      desc: 'إنشاء الحسابات وإيقافها، الأدوار (مدير، محاسب، مندوب، صحي)، وما يصل إليه كل دور.',
-      open: () => setView('users'),
-      body: <div className="sh-stats four">{stat('كل الحسابات', users?.length ?? '…')}{stat('نشط', users ? active : '…', 'ok')}{stat('موقوف', users ? users.length - active : '…', 'bad')}{stat('المدراء', users?.filter((u) => u.role === 'admin').length ?? '…', 'gold')}</div>,
+      id: 'users', group: 'accounts', tone: 'violet', icon: <Users />, title: 'المستخدمون والصلاحيات', wide: true, keywords: 'حساب حظر زائر دور كلمة المرور مندوب محاسب',
+      desc: 'حسابات المشتركين والزائرين والإدارة: الحظر وكلمة المرور والصلاحيات.',
+      open: () => { location.hash = '#/users'; },
+      body: <div className="sh-stats four">{stat('المشتركون', users?.subscribers.length ?? '…', 'ok')}{stat('الزائرون', users?.visitors.length ?? '…', 'gold')}{stat('الإدارة', users?.staff.length ?? '…')}{stat('محظور', everyone?.filter((u) => !u.active).length ?? '…', 'bad')}</div>,
     },
-    ...(me.is_system ? [
-      { id: 'system', group: 'accounts', tone: 'dark', icon: <Server />, title: 'النظام وقاعدة البيانات', keywords: 'خادم حجم جداول', desc: 'حالة الخادم وقاعدة البيانات وجداولها وحجمها.', open: () => goSystem('database', 'النظام وقاعدة البيانات') },
-      { id: 'pages', group: 'accounts', tone: 'rose', icon: <LayoutGrid />, title: 'إدارة الصفحات', keywords: 'إيقاف تشغيل تفعيل مؤسسات', desc: 'تشغيل الصفحات أو إيقافها لكل مؤسسة؛ الموقوفة تختفي ولا تُحمَّل بياناتها.', open: () => goSystem('pages', 'إدارة الصفحات') },
-      { id: 'backups', group: 'accounts', tone: 'blue', icon: <HardDriveDownload />, title: 'النسخ الاحتياطي', keywords: 'نسخة استرجاع', desc: 'النسخ المحفوظة، أخذ نسخة الآن وتنزيلها.', open: () => goSystem('backups', 'النسخ الاحتياطي') },
-      { id: 'files', group: 'accounts', tone: 'teal', icon: <FolderLock />, title: 'الملفات والصور', keywords: 'مرفقات تخزين', desc: 'مرفقات الصرف والصور المخزّنة وفحص الملفات اليتيمة.', open: () => goSystem('files', 'الملفات والصور') },
-      { id: 'maint', group: 'accounts', tone: 'slate', icon: <Wrench />, title: 'الصيانة', keywords: 'ذاكرة مؤقتة', desc: 'تنظيف الذاكرة المؤقتة وأدوات الصيانة.', open: () => goSystem('maintenance', 'الصيانة') },
-    ] as CardDef[] : []),
-    { id: 'activity', group: 'accounts', tone: 'teal', icon: <Activity />, title: 'سجل العمليات', keywords: 'نشاط تعديل حذف دخول', desc: 'كل إضافة وتعديل وحذف ودخول: من قام به ومتى.', open: () => openFromSettings('#/soon/activity', 'سجل العمليات') },
-    { id: 'security', group: 'accounts', tone: 'slate', icon: <KeyRound />, title: 'كلمة المرور والأمان', keywords: 'كلمة السر أمان', desc: 'غيّر كلمة مرور حسابك. تغيير كلمة المرور يُخرج الجلسات الأخرى.', open: () => setView('security') },
+    ...(me.is_system && !q ? [{
+      id: 'server', group: 'accounts', tone: 'dark', icon: <Server />, title: 'السيرفر', desc: 'حالة النظام وقاعدة البيانات والنسخ والملفات والصيانة وسجل العمليات.',
+      open: () => { location.hash = '#/server'; }, body: <div className="sh-links"><span>{serverCards(true).length} أقسام</span></div>,
+    }] as CardDef[] : serverCards(me.is_system)),
 
     {
-      id: 'identity', group: 'work', tone: 'green', icon: <Building2 />, title: 'بيانات المؤسسة والهوية', keywords: 'شعار ختم توقيع عنوان هاتف ترويسة',
-      desc: 'العنوان والهواتف، الشعار والختم وتوقيع المحاسب والمدير على كل ما يُطبع.',
-      open: () => setView('identity'),
+      id: 'identity', group: 'work', tone: 'green', icon: <Building2 />, title: 'بيانات المؤسسة والهوية', keywords: 'شعار ختم توقيع عنوان هاتف ترويسة من نحن رؤية طباعة',
+      desc: 'الشعارات والختم والتواقيع، وبيانات الطباعة والملفات وصفحة من نحن.',
+      open: () => { location.hash = '#/identity'; },
       body: <div className="sh-links"><span className={brand.logo ? 'on' : ''}>{brand.logo ? '✓' : '○'} الشعار</span><span className={brand.stamp ? 'on' : ''}>{brand.stamp ? '✓' : '○'} الختم</span><span className={brand.signature && brand.signature2 ? 'on' : ''}>{[brand.signature, brand.signature2].filter(Boolean).length}/2 التواقيع</span></div>,
     },
-    { id: 'reports', group: 'work', tone: 'gold', icon: <BarChart3 />, title: 'الطباعة والتقارير', keywords: 'طباعة تقرير ورق', desc: 'مركز التقارير لكل الأقسام بأشكال طباعة متعددة وحزم جاهزة.', open: () => openFromSettings('#/soon/reports', 'الطباعة والتقارير') },
+    { id: 'automation', group: 'work', tone: 'teal', icon: <Bot />, title: 'مركز الأتمتة', keywords: 'واتساب ربط رقم المؤسسة معلومات الاتصال إرسال تلقائي جدول حظر رمز qr',
+      desc: 'الإرسال التلقائي على واتساب: الأرقام والأوقات والجداول والطلبات والحظر.', open: () => { location.hash = '#/automation'; } },
     {
       id: 'folder', group: 'work', tone: 'blue', icon: <FolderOpen />, title: 'مجلد حفظ الملفات', keywords: 'تحميل تنزيل pdf مسار حفظ مجلد',
       desc: folderSupported() ? 'المكان الذي تُحفظ فيه ملفات PDF مباشرة، بلا نافذة «حفظ باسم» كل مرة. على هذا الجهاز.' : 'هذا المتصفح لا يسمح باختيار مجلد؛ تُحفظ الملفات في التنزيلات. استعمل Chrome أو Edge على الحاسوب.',
@@ -83,7 +116,6 @@ export function SettingsPage({ me }: { me: Me }) {
         </div>
       ) : undefined,
     },
-    { id: 'ads', group: 'work', tone: 'amber', icon: <Megaphone />, title: 'الإعلانات', keywords: 'نشر توزيع', desc: 'إعلانات التوزيع والأعمال الخيرية وأخبار المؤسسة.', open: () => openFromSettings('#/ads', 'الإعلانات') },
 
     {
       id: 'theme', group: 'look', tone: 'rose', icon: <Palette />, title: 'المظهر والثيم', wide: true, keywords: 'لون ليلي داكن',
@@ -105,26 +137,12 @@ export function SettingsPage({ me }: { me: Me }) {
     },
   ];
 
-  const q = query.trim();
   const shown = useMemo(() => cards.filter((c) => !q || c.title.includes(q) || c.desc.includes(q) || c.keywords?.includes(q)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [q, users, brand, palette, theme, me.is_system, saveFolder]);
   const groups: { id: CardDef['group']; label: string }[] = [
     { id: 'accounts', label: 'الحسابات والنظام' }, { id: 'work', label: 'المؤسسة والعمل' }, { id: 'look', label: 'المظهر' },
   ];
-
-  if (view !== 'hub') {
-    const titles: Record<Exclude<View, 'hub'>, string> = { users: 'إدارة المستخدمين', identity: 'بيانات المؤسسة والهوية', security: 'كلمة المرور والأمان' };
-    return (
-      <div className="sh-root">
-        <nav className="sh-crumb" aria-label="المسار"><button type="button" onClick={() => setView('hub')}>الإعدادات</button><ChevronLeft size={14} aria-hidden /><span>{titles[view]}</span></nav>
-        <div className="sh-title"><button type="button" className="sh-back" aria-label="رجوع إلى الإعدادات" onClick={() => setView('hub')}><ArrowRight size={20} /></button><h1>{titles[view]}</h1></div>
-        {view === 'users' && <UsersPanel me={me} />}
-        {view === 'identity' && <IdentityPanel />}
-        {view === 'security' && <SecurityPanel />}
-      </div>
-    );
-  }
 
   return (
     <div className="sh-root">
@@ -137,15 +155,15 @@ export function SettingsPage({ me }: { me: Me }) {
           <p>{[brand.address, brand.phones.join(' - ')].filter(Boolean).join(' · ') || 'أكمل عنوان المؤسسة وهواتفها من «بيانات المؤسسة»'}</p>
           <div className="sh-pills">
             <span className={me.foundation_status === 'active' ? 'ok' : 'bad'}><i />{me.foundation_status === 'active' ? 'المؤسسة فعّالة' : 'المؤسسة معلّقة'}</span>
-            <span>{users ? `${users.length} مستخدمين` : '…'}</span>
+            <span>{everyone ? `${everyone.length} مستخدمين` : '…'}</span>
             <span>{me.features.length} أقسام مفعّلة</span>
             <span>العملة: {me.currency}</span>
           </div>
         </div>
-        <button type="button" className="btn primary sh-org-btn" onClick={() => setView('identity')}><Building2 size={16} aria-hidden /> بيانات المؤسسة</button>
+        <button type="button" className="btn primary sh-org-btn" onClick={() => { location.hash = '#/identity'; }}><Building2 size={16} aria-hidden /> بيانات المؤسسة</button>
       </section>
 
-      <label className="sh-search"><Search size={18} aria-hidden /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ابحث في الإعدادات: «كلمة المرور»، «الختم»، «إيقاف صفحة»…" /></label>
+      <label className="sh-search"><Search size={18} aria-hidden /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ابحث في الإعدادات: «المستخدمون»، «الختم»، «إيقاف صفحة»…" /></label>
 
       {groups.map((g) => {
         const list = shown.filter((c) => c.group === g.id);
@@ -154,52 +172,12 @@ export function SettingsPage({ me }: { me: Me }) {
           <section key={g.id} className="sh-group" aria-label={g.label}>
             <h3>{g.label}</h3>
             <div className="sh-grid">
-              {list.map((c) => (
-                <article key={c.id} className={`sh-card${c.wide ? ' wide' : ''}${c.open ? ' link' : ''}`} onClick={c.open} onKeyDown={(e) => { if (c.open && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); c.open(); } }} tabIndex={c.open ? 0 : undefined} role={c.open ? 'button' : undefined}>
-                  {c.open && <span className="sh-go" aria-hidden><ChevronLeft size={16} /></span>}
-                  <div className="sh-card-h">
-                    <span className={`sh-tile ${c.tone}`} aria-hidden>{c.icon}</span>
-                    <div><h4>{c.title}</h4><p>{c.desc}</p></div>
-                  </div>
-                  {c.body}
-                </article>
-              ))}
+              {list.map((c) => <Card key={c.id} card={c} />)}
             </div>
           </section>
         );
       })}
       {shown.length === 0 && <p className="sh-empty">لا إعداد بهذا الاسم.</p>}
-      {me.is_system && !q && <p className="sh-foot"><Database size={14} aria-hidden /> بطاقات النظام تظهر لمدير النظام فقط.</p>}
     </div>
-  );
-}
-
-function SecurityPanel() {
-  const [current, setCurrent] = useState('');
-  const [next, setNext] = useState('');
-  const [again, setAgain] = useState('');
-  const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle');
-  const [error, setError] = useState('');
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    setError('');
-    if (next !== again) { setError('كلمتا المرور الجديدتان غير متطابقتين'); return; }
-    setState('busy');
-    try {
-      await api('/auth/change-password', { method: 'POST', body: { current, next } });
-      setState('done');
-      setCurrent(''); setNext(''); setAgain('');
-    } catch (e) { setError((e as Error).message); setState('idle'); }
-  };
-  return (
-    <form className="sh-panel su-form" onSubmit={submit}>
-      <div className="sh-card-h"><span className="sh-tile slate" aria-hidden><KeyRound /></span><div><h4>تغيير كلمة المرور</h4><p>اختر كلمة مرور لا تستعملها في مكان آخر.</p></div></div>
-      <label className="field"><span>كلمة المرور الحالية</span><input type="password" required autoComplete="current-password" dir="ltr" value={current} onChange={(e) => setCurrent(e.target.value)} /></label>
-      <label className="field"><span>كلمة المرور الجديدة</span><input type="password" required autoComplete="new-password" dir="ltr" value={next} onChange={(e) => setNext(e.target.value)} /></label>
-      <label className="field"><span>أعد كتابتها</span><input type="password" required autoComplete="new-password" dir="ltr" value={again} onChange={(e) => setAgain(e.target.value)} /></label>
-      {error && <p className="su-error" role="alert">{error}</p>}
-      {state === 'done' && <p className="su-ok" role="status">تم تغيير كلمة المرور</p>}
-      <button type="submit" className="btn primary" disabled={state === 'busy'}>{state === 'busy' ? 'جارٍ الحفظ…' : 'حفظ كلمة المرور'}</button>
-    </form>
   );
 }

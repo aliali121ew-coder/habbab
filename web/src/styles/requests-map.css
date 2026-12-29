@@ -56,10 +56,6 @@
 }
 
 /* the delivered box and the deliver button */
-.rq-delivered { border-color: color-mix(in srgb, #10b981 35%, var(--line)); background: color-mix(in srgb, #10b981 6%, var(--surface)); }
-:root[data-theme="dark"] .rq-delivered { background: color-mix(in srgb, #10b981 12%, transparent); }
-.rq-delivered h2 { display: flex; align-items: center; gap: 6px; color: #047857 !important; }
-:root[data-theme="dark"] .rq-delivered h2 { color: #6ee7b7 !important; }
 .rq-deliver-btn { margin-top: 10px; height: 48px; background: linear-gradient(110deg, #16a34a, #15803d) !important; }
 
 
@@ -100,7 +96,6 @@
 .rq-steps small { flex: none; color: var(--ink-3); }
 
 /* ── details: route button, delegate ── */
-.rq-route-btn { margin-top: 10px; height: 48px; }
 .rq-help { display: block; margin-top: 8px; color: var(--ink-3); font-size: .8rem; }
 .rq-tag-public { color: var(--rq); border-color: var(--rq-line); background: var(--rq-soft); }
 

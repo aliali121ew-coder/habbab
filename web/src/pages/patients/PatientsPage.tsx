@@ -1,8 +1,9 @@
+import { DeleteConfirm } from '../../components/DeleteConfirm';
 import { clearRegister, peekRegister } from '../../dispense';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, Fragment } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  ArrowLeft, Building2, CalendarCheck, CalendarDays, HandHeart, Camera, ChevronLeft, FileText, HandCoins, HeartPulse, MapPin, Phone, Pill, Plus, Printer, Search, Stethoscope, UserCheck, UserPlus, UserRound, UsersRound, X,
+  ArrowLeft, Building2, Check, Pencil, Trash2, CalendarCheck, CalendarDays, HandHeart, Camera, ChevronLeft, FileText, HandCoins, HeartPulse, MapPin, Phone, Pill, Plus, Printer, Search, Stethoscope, UserCheck, UserPlus, UserRound, UsersRound, X,
 } from 'lucide-react';
 import type { Me } from '../../api';
 import { useBranding } from '../../branding';
@@ -15,10 +16,11 @@ import { loadFamiliesStore } from '../../data/families';
 import { WhatsAppMark } from '../subscribers/WhatsAppButton';
 import { PatientRecordSheet } from './PatientRecordSheet';
 import { type AidRecord, type Patient } from './sample';
-import { addAid, createPatient, matchPatient, uploadPatientPhoto, withTone, type AidInput, type PatientInput, type RawPatient } from '../../data/patients';
+import { addAid, createPatient, matchPatient, uploadPatientPhoto, withTone, type AidInput, type PatientInput, type RawPatient, deletePatient } from '../../data/patients';
 import { usePagedList } from '../../data/paged';
 import { MatchDialog } from '../../components/families/MatchDialog';
-import { AddPatientDialog, AidDialog } from './PatientDialogs';
+import { AidDialog } from './PatientDialogs';
+import { PatientRegister } from '../beneficiaries/RegisterDialogs';
 import '../../styles/pages/patients.css';
 import '../../styles/pages/record.css';
 
@@ -96,6 +98,7 @@ const PAGE = 12;
 interface PageExtra {
   foundation: string;
   foundations: string[];
+  logos?: string[];
   sums: { cash: number; medicine: number; exams: number };
   headline: { patients: number; cash: number; medicine: number; exams: number; visits: number; aids: number; foundations: number };
 }
@@ -123,6 +126,9 @@ export function PatientsPage({ me }: { me: Me }) {
   useEffect(clearRegister, []);
   const [pendingMatch, setPendingMatch] = useState<{ patient: PatientInput; matches: { id: number; foundation: string; region: null }[] } | null>(null);
   const [aidFor, setAidFor] = useState<Patient | null>(null);
+  // «تعديل» (the manager): while on, every patient has a delete button.
+  const [editing, setEditing] = useState(false);
+  const [deleting, setDeleting] = useState<Patient | null>(null);
   const [notice, setNotice] = useState('');
   const [failure, setFailure] = useState('');
   const [query, setQuery] = useState('');
@@ -164,7 +170,6 @@ export function PatientsPage({ me }: { me: Me }) {
 
   // Undefined while the register is empty: the side card is then left out.
   const selected: Patient | undefined = PATIENTS.find((patient) => patient.id === selectedId) ?? PATIENTS[0];
-  const detail = selected ? totals(selected) : null;
   const emptyText = loading ? 'جارٍ تحميل المرضى…' : headline.patients === 0 ? 'لا يوجد مرضى مسجّلون بعد. أضف أول مريض من زر «إضافة مريض».' : 'لا يوجد مريض يطابق البحث.';
   const photos = useMemo(() => Object.fromEntries(PATIENTS.filter((p) => p.photo).map((p) => [p.id, p.photo as string])), [PATIENTS]);
 
@@ -224,26 +229,44 @@ export function PatientsPage({ me }: { me: Me }) {
 
   return (
     <div className={`pt${me.role === 'delegate' ? ' pt-readonly' : ''}`}>
-      <PhonePageTitle icon={<HeartPulse />} title="المرضى" />
       <header className="pt-top">
         <span className="pt-top-icon" aria-hidden><HeartPulse size={24} /></span>
         <div className="pt-top-text">
           <h1>المرضى</h1>
           <p>السجل المشترك بين المؤسسات لكل المساعدات المقدّمة للمرضى</p>
         </div>
-        <button type="button" className="pt-add" onClick={() => setAdding(true)}>
-          <UserPlus size={18} aria-hidden /> إضافة مريض
-        </button>
+        <div className="pt-top-acts">
+          {me.role === 'admin' && (
+            <button type="button" className="pt-add pt-edit" aria-pressed={editing} onClick={() => setEditing(!editing)}>
+              {editing ? <><Check size={18} aria-hidden /> تم</> : <><Pencil size={17} aria-hidden /> تعديل</>}
+            </button>
+          )}
+          <button data-edit type="button" className="pt-add" onClick={() => setAdding(true)}>
+            <UserPlus size={18} aria-hidden /> إضافة مريض
+          </button>
+        </div>
       </header>
 
       {(notice || failure || error) && (
         <p className={`pt-notice${failure || error ? ' is-error' : ''}`} role={failure || error ? 'alert' : 'status'}>{failure || error || notice}</p>
       )}
 
-      {/* On a phone the header above is hidden, so «إضافة مريض» is the first thing on the page. */}
-      <button type="button" className="pt-add pt-m-add" onClick={() => setAdding(true)}>
-        <UserPlus size={18} aria-hidden /> إضافة مريض
-      </button>
+      {/* On a phone the header above is hidden: the page opens with its name and its two buttons. */}
+      <header className="pt-mhead">
+        <span className="pt-mhead-icon" aria-hidden><HeartPulse size={24} /></span>
+        <h1>المرضى</h1>
+        <p>السجل المشترك لمساعدات المرضى</p>
+        <div className="pt-mhead-acts">
+          <button data-edit type="button" className="pt-add pt-m-add" onClick={() => setAdding(true)}>
+            <UserPlus size={18} aria-hidden /> إضافة مريض
+          </button>
+          {me.role === 'admin' && (
+            <button type="button" className="pt-mhead-edit" aria-pressed={editing} onClick={() => setEditing(!editing)}>
+              {editing ? <><Check size={18} aria-hidden /> تم</> : <><Pencil size={17} aria-hidden /> تعديل</>}
+            </button>
+          )}
+        </div>
+      </header>
 
       <section className="pt-cards" aria-label="الملخص">
         <article className="pt-card" data-tone="violet">
@@ -316,7 +339,7 @@ export function PatientsPage({ me }: { me: Me }) {
                   <col className="c-amt" />
                   <col className="c-total" />
                   <col className="c-found" />
-                  <col className="c-act" />
+                  {editing && <col className="c-act" />}
                 </colgroup>
                 <thead>
                   <tr>
@@ -328,7 +351,7 @@ export function PatientsPage({ me }: { me: Me }) {
                     <SortTh id="exams" label="كشفيات" sort={sort} onSort={sortBy} className="num" />
                     <SortTh id="total" label={LIST_LABELS.total} sort={sort} onSort={sortBy} className="num" />
                     <SortTh id="foundations" label="الجهات" sort={sort} onSort={sortBy} className="mid" />
-                    <th scope="col" className="act mid">الإجراءات</th>
+                    {editing && <th scope="col" className="mid">حذف</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -366,37 +389,14 @@ export function PatientsPage({ me }: { me: Me }) {
                           <Building2 size={13} aria-hidden /><bdi>{foundations.length}</bdi>
                         </span>
                       </td>
-                      <td className="act">
-                        <div className="pt-row-acts">
-                          <button
-                            type="button"
-                            className="pt-row-act is-main"
-                            onClick={(event) => { event.stopPropagation(); setAidFor(patient); }}
-                            aria-label={`تسجيل مساعدة لـ ${patient.name}`}
-                            title="تسجيل مساعدة"
-                          >
-                            <Plus size={15} aria-hidden />
+                      {editing && (
+                        <td className="mid">
+                          <button type="button" className="pt-del-btn" aria-label={`حذف ${patient.name}`} title="حذف"
+                            onClick={(event) => { event.stopPropagation(); setDeleting(patient); }}>
+                            <Trash2 size={16} aria-hidden />
                           </button>
-                          <a
-                            className="pt-row-act"
-                            href={`#/patients/${patient.id}`}
-                            onClick={(event) => event.stopPropagation()}
-                            aria-label={`ملف ${patient.name}`}
-                            title="الملف الكامل"
-                          >
-                            <FileText size={15} aria-hidden />
-                          </a>
-                          <button
-                            type="button"
-                            className="pt-row-act"
-                            onClick={(event) => { event.stopPropagation(); setPrinting(patient); }}
-                            aria-label={`طباعة سجل ${patient.name}`}
-                            title="طباعة السجل"
-                          >
-                            <Printer size={15} aria-hidden />
-                          </button>
-                        </div>
-                      </td>
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -409,7 +409,8 @@ export function PatientsPage({ me }: { me: Me }) {
                     <td className="num"><bdi>{formatNumber(sums.medicine)}</bdi></td>
                     <td className="num"><bdi>{formatNumber(sums.exams)}</bdi></td>
                     <td className="num pt-total"><bdi>{formatNumber(sums.cash + sums.medicine + sums.exams)}</bdi> <span className="pt-unit">{me.currency}</span></td>
-                    <td colSpan={2} />
+                    <td />
+                    {editing && <td />}
                   </tr>
                 </tfoot>
               </table>
@@ -423,7 +424,7 @@ export function PatientsPage({ me }: { me: Me }) {
                     : 'جرّب اسماً آخر أو رقم الملف أو رقم الهاتف.'}</p>
                 )}
                 {!loading && headline.patients === 0 && (
-                  <button type="button" className="pt-add" onClick={() => setAdding(true)}>
+                  <button data-edit type="button" className="pt-add" onClick={() => setAdding(true)}>
                     <UserPlus size={17} aria-hidden /> إضافة مريض
                   </button>
                 )}
@@ -451,8 +452,8 @@ export function PatientsPage({ me }: { me: Me }) {
             {rows.map(({ patient, cash, medicine, exams, last }) => {
               const grandTotal = cash + medicine + exams;
               return (
+                <Fragment key={patient.id}>
                 <button
-                  key={patient.id}
                   type="button"
                   role="listitem"
                   className="pt-m-card"
@@ -480,6 +481,12 @@ export function PatientsPage({ me }: { me: Me }) {
                     <span className="sum"><small>المجموع ({me.currency})</small><b><bdi>{formatNumber(grandTotal)}</bdi></b></span>
                   </div>
                 </button>
+                {editing && (
+                  <button type="button" className="pt-del-btn wide" onClick={() => setDeleting(patient)}>
+                    <Trash2 size={16} aria-hidden /> حذف {patient.name}
+                  </button>
+                )}
+                </Fragment>
               );
             })}
             {rows.length === 0 && <p className="pt-empty">{emptyText}</p>}
@@ -494,61 +501,37 @@ export function PatientsPage({ me }: { me: Me }) {
           </div>
         </section>
 
-        {selected && detail && <aside className="pt-profile" aria-label={`ملف ${selected.name}`}>
-          <div className="pt-band">
-            <label className={`pt-photo pt-photo-pick tone-${selected.tone}`} title="اضغط لإضافة أو تغيير الصورة">
-              {photos[selected.id]
-                ? <img src={photos[selected.id]} alt={selected.name} />
-                : <AvatarSilhouette female={isFemale(selected)} />}
-              <span className="pt-photo-cam" aria-hidden><Camera size={15} /></span>
-              <input
-                type="file"
-                accept="image/*"
-                aria-label={`صورة ${selected.name}`}
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  event.target.value = '';
-                  void pickPhoto(selected.id, file);
-                }}
-                hidden
-              />
-            </label>
-          </div>
-
-          <a className="pt-name-link" href={`#/patients/${selected.id}`} title="عرض تفاصيل المريض">
-            <h2>{selected.name}</h2>
-            <ArrowLeft size={18} aria-hidden />
-          </a>
-
-          <div className="pt-lower">
-            <div className="pt-facts">
-              <article className="pt-fact">
-                <span className="pt-fact-icon tone-amber"><HandCoins size={17} aria-hidden /></span>
-                <h3>المبلغ المسلّم</h3>
-                <p><bdi>{formatNumber(detail.cash)}</bdi></p>
-              </article>
-              <article className="pt-fact">
-                <span className="pt-fact-icon tone-teal"><Pill size={17} aria-hidden /></span>
-                <h3>شراء دواء</h3>
-                <p><bdi>{formatNumber(detail.medicine)}</bdi></p>
-              </article>
-              <article className="pt-fact">
-                <span className="pt-fact-icon tone-rose"><Stethoscope size={17} aria-hidden /></span>
-                <h3>كشفيات طبية</h3>
-                <p><bdi>{formatNumber(detail.exams)}</bdi></p>
-              </article>
-              <article className="pt-fact">
-                <span className="pt-fact-icon tone-violet"><Building2 size={17} aria-hidden /></span>
-                <h3>المؤسسات</h3>
-                <p><bdi>{formatNumber(detail.foundations.length)}</bdi> <span>من {formatNumber(FOUNDATIONS.length)}</span></p>
-              </article>
+        {selected && <aside className="pt-profile" aria-label={`ملف ${selected.name}`}>
+          <div className="pt-head-card">
+            <div className="pt-band">
+              <label className={`pt-photo pt-photo-pick tone-${selected.tone}`} title="اضغط لإضافة أو تغيير الصورة">
+                {photos[selected.id]
+                  ? <img src={photos[selected.id]} alt={selected.name} />
+                  : <AvatarSilhouette female={isFemale(selected)} />}
+                <span className="pt-photo-cam" aria-hidden><Camera size={15} /></span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  aria-label={`صورة ${selected.name}`}
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = '';
+                    void pickPhoto(selected.id, file);
+                  }}
+                  hidden
+                />
+              </label>
             </div>
 
-            <FoundationChart patient={selected} foundations={FOUNDATIONS} />
+            <a className="pt-name-link" href={`#/patients/${selected.id}`} title={selected.name}>
+              <h2>عرض تفاصيل المريض</h2>
+              <ArrowLeft size={18} aria-hidden />
+            </a>
           </div>
-          <button type="button" className="pt-add ghost pt-aid-btn" onClick={() => setAidFor(selected)}>
-            <Plus size={17} aria-hidden /> تسجيل مساعدة
-          </button>
+
+          <div className="pt-lower">
+            <FoundationChart patient={selected} foundations={FOUNDATIONS} logos={list.extra?.logos ?? []} />
+          </div>
         </aside>}
       </div>
 
@@ -833,7 +816,7 @@ export function PatientsPage({ me }: { me: Me }) {
                 </div>
 
                 <div className="pt-msheet-foot">
-                  <button
+                  <button data-edit
                     type="button"
                     className="pt-msheet-print pt-msheet-aid"
                     onClick={() => {
@@ -989,7 +972,21 @@ export function PatientsPage({ me }: { me: Me }) {
         document.body,
       )}
 
-      {adding && <AddPatientDialog start={asked} onClose={() => setAdding(false)} onSave={startCreate} />}
+      {adding && <PatientRegister start={asked} onClose={() => setAdding(false)} onSave={startCreate} />}
+      {deleting && (
+        <DeleteConfirm
+          title="حذف المريض؟"
+          text="سيُحذف ملفه مع سجل مساعداته من سجل المرضى. تأكد من الاسم قبل المتابعة."
+          name={deleting.name}
+          onClose={() => setDeleting(null)}
+          onConfirm={async () => {
+            await deletePatient(deleting.id);
+            setDeleting(null);
+            await reload();
+          }}
+        />
+      )}
+
       {pendingMatch && (
         <MatchDialog
           kind="patient"
@@ -1016,52 +1013,38 @@ export function PatientsPage({ me }: { me: Me }) {
 // «المؤسسة» and «جمعية» add nothing on a short axis label.
 const shortName = (name: string) => name.replace(/^(مؤسسة|جمعية)\s+/, '').replace(/\s+(للرعاية|الخيرية)$/, '');
 
-// What each foundation gave this patient, as paired columns: cash, and medicine with exams.
+// What each foundation gave this patient, one column each: money, medicine and exams together.
 // The foundation that gave the most is marked with a dot on top of its column.
-function FoundationChart({ patient, foundations }: { patient: Patient; foundations: string[] }) {
+function FoundationChart({ patient, foundations, logos }: { patient: Patient; foundations: string[]; logos: string[] }) {
   const groups = foundations.map((foundation, index) => {
     // The first is this foundation: its own records (another foundation could share its name).
     const records = patient.records.filter((record) => (index === 0 ? record.own : !record.own && record.foundation === foundation));
     return {
       foundation,
-      cash: records.reduce((sum, record) => sum + record.cash, 0),
-      care: records.reduce((sum, record) => sum + record.medicine + record.exams, 0),
+      logo: logos[index],
+      total: records.reduce((sum, record) => sum + record.cash + record.medicine + record.exams, 0),
     };
   });
-  const max = Math.max(1, ...groups.flatMap((group) => [group.cash, group.care]));
-  const top = groups.reduce((best, group) => (group.cash + group.care > best.cash + best.care ? group : best), groups[0]);
+  const max = Math.max(1, ...groups.map((group) => group.total));
+  const top = groups.reduce((best, group) => (group.total > best.total ? group : best), groups[0]);
   const height = (value: number) => (value > 0 ? `${Math.max(6, (value / max) * 100)}%` : '4px');
   return (
     <div className="pt-chart">
       <header>
         <h3>المساعدات حسب المؤسسة</h3>
-        <ul className="pt-legend">
-          <li><i className="cash" />مبالغ</li>
-          <li><i className="care" />دواء وكشفيات</li>
-        </ul>
       </header>
-      <div className="pt-bars" role="img" aria-label={groups.map((g) => `${g.foundation}: مبالغ ${formatNumber(g.cash)}، دواء وكشفيات ${formatNumber(g.care)}`).join('؛ ')}>
+      <div className="pt-bars" role="img" aria-label={groups.map((g) => `${g.foundation}: ${formatNumber(g.total)}`).join('؛ ')}>
         {groups.map((group) => (
-          <div key={group.foundation} className={`pt-group${group === top && group.cash + group.care > 0 ? ' top' : ''}`} title={group.foundation}>
+          <div key={group.foundation} className={`pt-group${group === top && group.total > 0 ? ' top' : ''}`} title={group.foundation}>
             <div className="pt-pair">
-              <span className="pt-bar cash" style={{ height: height(group.cash) }} />
-              <span className="pt-bar care" style={{ height: height(group.care) }} />
+              <span className="pt-bar cash" style={{ height: height(group.total) }} />
             </div>
-            <small>{shortName(group.foundation)}</small>
+            {group.logo
+              ? <img className="pt-emblem" src={group.logo} alt="" loading="lazy" />
+              : <small>{shortName(group.foundation)}</small>}
           </div>
         ))}
       </div>
-      <ul className="pt-found-list" aria-label="إجمالي كل مؤسسة">
-        {groups.map((group) => {
-          const total = group.cash + group.care;
-          return (
-            <li key={group.foundation} className={total === 0 ? 'is-zero' : undefined}>
-              <span>{shortName(group.foundation)}</span>
-              <b><bdi>{formatNumber(total)}</bdi></b>
-            </li>
-          );
-        })}
-      </ul>
     </div>
   );
 }

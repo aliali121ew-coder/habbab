@@ -3122,3 +3122,36 @@
 /* No scrollbar inside the «cards» window: it scrolls by touch and wheel. */
 .pdl.pdl-cards, .pdl-cards .pdl-body, .pdl-cards .pdl-form { scrollbar-width: none; }
 .pdl.pdl-cards::-webkit-scrollbar, .pdl-cards .pdl-body::-webkit-scrollbar, .pdl-cards .pdl-form::-webkit-scrollbar { display: none; }
+
+/* The foundation under its column: its emblem. */
+.pt-group .pt-emblem { width: 28px; height: 28px; object-fit: contain; }
+
+/* The photo is 70% of its card, which keeps its own square size around it. */
+.pt-profile .pt-band .pt-photo { width: 70%; margin: 15% auto; overflow: hidden; border-radius: var(--pt-radius); }
+
+/* Delete mode and its warning. */
+.pt-top-acts { display: flex; flex-wrap: wrap; gap: 10px; }
+.pt-add.pt-edit { background: var(--pt-panel); color: var(--pt-ink); border: 1px solid var(--pt-line); box-shadow: none; }
+.pt-add.pt-edit[aria-pressed="true"] { border-color: #dc2626; color: #dc2626; }
+.pt-reg-table col.c-act { width: 72px; }
+.pt-del-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 36px; height: 36px; border-radius: 10px; border: 1px solid rgb(220 38 38 / 30%); background: rgb(220 38 38 / 9%); color: #dc2626; font: inherit; font-weight: 700; cursor: pointer; }
+.pt-del-btn.wide { width: 100%; height: 44px; flex: none; }
+
+/* One card for the photo and «عرض تفاصيل المريض». */
+.pt-profile .pt-head-card { display: flow-root; background: var(--pt-panel); border: 1px solid var(--pt-line); border-radius: var(--pt-radius); box-shadow: 0 12px 24px -14px rgb(15 23 42 / 22%); }
+.pt-profile .pt-head-card .pt-band { border: 0; background: none; box-shadow: none; }
+.pt-profile .pt-head-card .pt-band .pt-photo { margin: 9% auto 4%; }
+.pt-profile .pt-head-card .pt-name-link { margin: 0 12px 12px; }
+
+/* The page's opening card on a phone: a light wash of the theme's colour that fades away at the bottom. */
+.pt-mhead { display: none; }
+@media (max-width: 767px) {
+  .pt-mhead { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 12px; padding: 16px 14px 8px; border-radius: 24px 24px 0 0; border: 1px solid color-mix(in srgb, var(--bar-active) 20%, transparent); border-bottom: 0; background: linear-gradient(180deg, color-mix(in srgb, var(--bar-active) 20%, var(--surface, #fff)) 0%, color-mix(in srgb, var(--bar-active) 7%, var(--surface, #fff)) 55%, transparent 100%); }
+  .pt-mhead-icon { grid-row: span 2; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 16px; color: #fff; background: var(--bar-active); box-shadow: 0 12px 20px -12px var(--bar-active); }
+  .pt-mhead h1 { margin: 0; font-size: 22px; font-weight: 800; line-height: 1.4; }
+  .pt-mhead p { margin: 0; font-size: 11.5px; opacity: .7; }
+  .pt-mhead-acts { grid-column: 1 / -1; display: flex; gap: 8px; margin-top: 14px; }
+  .pt-mhead-acts .pt-m-add { flex: 1; width: auto; margin: 0; min-height: 48px; border-radius: 15px; white-space: nowrap; }
+  .pt-mhead-edit { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; padding: 0 18px; border-radius: 15px; border: 1px solid color-mix(in srgb, var(--bar-active) 30%, transparent); background: var(--surface, #fff); color: var(--bar-active); font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+  .pt-mhead-edit[aria-pressed="true"] { background: var(--bar-active); color: #fff; border-color: transparent; }
+}

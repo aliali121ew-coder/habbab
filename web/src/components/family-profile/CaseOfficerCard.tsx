@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, MapPin, Phone, Search, Star, UserCheck } from 'lucide-react';
+import { Check, MapPin, Phone, Search, UserCheck } from 'lucide-react';
+import { numDate } from '../../format';
 import { loadFamiliesStore } from '../../data/families';
 import { WhatsAppMark } from '../../pages/subscribers/WhatsAppButton';
 import type { CaseOfficer } from '../../types/family';
@@ -68,7 +69,7 @@ export function CaseOfficerCard({ officer, officers, onChangeOfficer, onCopyPhon
 
         {/* Only the manager has the list of delegates (a delegate gets none). */}
         {officers.length > 0 && (
-        <button
+        <button data-edit
           type="button"
           onClick={() => { setPickerOpen((p) => !p); setQuery(''); }}
           className="rounded-lg border px-2.5 py-1 text-xs font-bold transition hover:opacity-85"
@@ -92,7 +93,7 @@ export function CaseOfficerCard({ officer, officers, onChangeOfficer, onCopyPhon
           >
             <DelegateAvatar
               delegate={{ id: officer.id, name: officer.name }}
-              size="md"
+              size="lg"
             />
           </div>
           <span
@@ -129,7 +130,7 @@ export function CaseOfficerCard({ officer, officers, onChangeOfficer, onCopyPhon
             العوائل المتابعة
           </span>
           <strong className="mt-1 block text-sm font-extrabold tabular-nums" style={{ color: 'var(--fp-ink)' }}>
-            {followedCount} {followedCount === 1 ? 'عائلة' : 'عوائل'}
+            {officer.families ?? followedCount} {(officer.families ?? followedCount) === 1 ? 'عائلة' : 'عوائل'}
           </strong>
         </div>
         <div
@@ -140,12 +141,20 @@ export function CaseOfficerCard({ officer, officers, onChangeOfficer, onCopyPhon
           }}
         >
           <span className="block text-[11px] font-medium" style={{ color: 'var(--fp-ink-3)' }}>
-            تقييم الاستجابة
+            آخر استحقاق
           </span>
-          <strong className="mt-1 inline-flex items-center gap-1 text-sm font-extrabold tabular-nums" style={{ color: 'var(--fp-emerald)' }}>
-            <Star className="h-3.5 w-3.5 fill-current" aria-hidden />
-            4.9
-          </strong>
+          {officer.lastShare ? (
+            <span title={`${officer.lastShare.type} — ${officer.lastShare.family}`}>
+              <strong className="mt-1 block text-sm font-extrabold tabular-nums" style={{ color: 'var(--fp-emerald)' }}>
+                <bdi dir="ltr">{numDate(officer.lastShare.date)}</bdi>
+              </strong>
+              <small className="block truncate text-[11px] font-bold" style={{ color: 'var(--fp-ink-2)' }}>
+                {officer.lastShare.type} · {officer.lastShare.family}
+              </small>
+            </span>
+          ) : (
+            <strong className="mt-1 block text-sm font-extrabold" style={{ color: 'var(--fp-ink-3)' }}>لا يوجد</strong>
+          )}
         </div>
       </div>
 

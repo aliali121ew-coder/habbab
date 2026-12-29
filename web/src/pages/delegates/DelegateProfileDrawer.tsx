@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { CalendarDays, Camera, Crop, IdCard, MapPin, Phone, Save, UserRound, UsersRound, X } from 'lucide-react';
-import { api, type DelegateProfile } from '../../api';
+import { CalendarDays, Camera, Crop, HandHeart, IdCard, MapPin, MoonStar, Phone, Pill, Save, UserRound, UsersRound, X } from 'lucide-react';
+import { api, type DelegateProfile, type Overview } from '../../api';
 import { formatNumber, initialOf } from '../../format';
 import { useDelegatePhoto } from '../subscribers/useDelegatePhoto';
 import { PhotoFramer } from '../../components/PhotoFramer';
+import { CodeSquare } from '../../components/CodeSquare';
+import { CodeDialog } from '../../components/CodeDialog';
+import './profileCode.css';
 
 interface Props {
   delegateId: number;
@@ -129,6 +132,11 @@ export function DelegateProfileDrawer({ delegateId, onClose, onChanged }: Props)
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [codeOpen, setCodeOpen] = useState(false);
+  const [figures, setFigures] = useState<Overview | null>(null);
+  useEffect(() => {
+    void api<Overview>(`/collections/overview?year=${CURRENT_YEAR}&delegate=${delegateId}`).then(setFigures).catch(() => {});
+  }, [delegateId]);
   const fileRef = useRef<HTMLInputElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
 
@@ -143,10 +151,10 @@ export function DelegateProfileDrawer({ delegateId, onClose, onChanged }: Props)
   useEffect(() => {
     closeRef.current?.focus();
     // While the photo framer is open, Escape is the framer's (it closes itself, not the profile).
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && !framing) onClose(); };
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && !framing && !codeOpen) onClose(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, framing]);
+  }, [onClose, framing, codeOpen]);
 
   const dirty = !!(profile && draft && JSON.stringify(toDraft(profile)) !== JSON.stringify(draft));
   const set = (key: keyof Draft) => (event: { target: { value: string } }) => setDraft((current) => current && { ...current, [key]: event.target.value });
@@ -204,17 +212,15 @@ export function DelegateProfileDrawer({ delegateId, onClose, onChanged }: Props)
           </div>
 
         </header>
-        <div className="profile-strip">
-          <dl className="profile-tiles">
-            <div><dt><UsersRound size={14} aria-hidden /> الأحياء</dt><dd><bdi>{profile ? formatNumber(profile.alive) : '—'}</bdi></dd></div>
-            <div><dt><UserRound size={14} aria-hidden /> الأموات</dt><dd><bdi>{profile ? formatNumber(profile.deceased) : '—'}</bdi></dd></div>
-            <div><dt><CalendarDays size={14} aria-hidden /> منذ</dt><dd><bdi>{profile ? profile.joined_year : '—'}</bdi></dd></div>
-          </dl>
-        </div>
-
         <form className="profile-form" onSubmit={save}>
           <div className="profile-fields">
             {(error || uploadError) && <p className="form-error" role="alert">{error || uploadError}</p>}
+            {profile?.code && (
+              <div className="profile-field profile-code">
+                <button type="button" onClick={() => setCodeOpen(true)} aria-label="تكبير الباركود"><CodeSquare value={profile.code} size={46} bare /></button>
+                <p>باركود المندوب<br /><bdi dir="ltr">{profile.code}</bdi></p>
+              </div>
+            )}
             {draft ? (
               <>
                 <FieldCard icon={<UserRound size={15} />} label="الاسم الكامل">
@@ -249,6 +255,18 @@ export function DelegateProfileDrawer({ delegateId, onClose, onChanged }: Props)
                 </FieldCard>
               </>
             ) : !error && [0, 1, 2, 3, 4].map((key) => <div key={key} className="profile-field skeleton" />)}
+            {/* The delegate's figures: after the details, above the barcode's row. */}
+            {([
+              [<UsersRound size={15} />, 'المشتركون الأحياء', figures ? formatNumber(figures.alive) : '—'],
+              [<MoonStar size={15} />, 'المشتركون الأموات', figures ? formatNumber(figures.deceased) : '—'],
+              [<Pill size={15} />, 'المرضى', figures ? formatNumber(figures.patients) : '—'],
+              [<HandHeart size={15} />, 'العوائل المتعففة', '—'],
+            ] as const).map(([icon, label, value]) => (
+              <div key={label} className="profile-field profile-figure">
+                <span className="profile-field-label"><span aria-hidden>{icon}</span>{label}</span>
+                <b><bdi>{value}</bdi></b>
+              </div>
+            ))}
           </div>
 
           <footer className="profile-actions">
@@ -261,6 +279,7 @@ export function DelegateProfileDrawer({ delegateId, onClose, onChanged }: Props)
       </aside>
     </div>
     {/* Outside the overlay, so a click in the framer never reaches the overlay's close. */}
+    {codeOpen && profile?.code && <CodeDialog value={profile.code} name={profile.full_name} onClose={() => setCodeOpen(false)} />}
     {framing && (
       <PhotoFramer source={framing} onCancel={cancelFraming} onDone={(framed) => uploadFramed(delegateId, framed)} />
     )}

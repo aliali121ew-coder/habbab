@@ -178,6 +178,7 @@ export function FamilyCard({
           <StatusOverflowBadge statusLabel={family.socialStatus} extraCount={extraTags} />
         </div>
 
+
         {/* 3. Responsible Delegate Row */}
         <DelegateChip delegate={family.delegate} compact />
 

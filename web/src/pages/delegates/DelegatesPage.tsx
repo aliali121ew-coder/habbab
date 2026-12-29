@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, ChevronLeft, EllipsisVertical, IdCard, Search, Trash2, TrendingDown, TrendingUp, UserCheck, UserMinus, UserPlus, Users } from 'lucide-react';
 import { api, type DelegateSummary, type Me, type Overview } from '../../api';
-import { Modal } from '../../components/Modal';
 import { StateMessage } from '../../components/StateMessage';
 import { PhonePageTitle } from '../../components/PhonePageTitle';
 import { MONTH_NAMES, formatNumber, formatPercent, initialOf, monthIndex } from '../../format';
 import { registerHref } from '../../route';
 import { Donut } from '../subscribers/StatCards';
 import { AddDelegateDialog } from './AddDelegateDialog';
+import { DeleteDelegateDialog } from './DeleteDelegateDialog';
 import { DelegateProfileDrawer } from './DelegateProfileDrawer';
 import { PhoneAddButton, PhoneDelegateCard, PhoneShowMore, PhoneSummary, PhoneToolbar, type DelegateSort } from './PhoneDelegates';
 
@@ -40,7 +40,7 @@ function CardMenu({ person, onProfile, onDelete }: { person: DelegateSummary; on
       {open && (
         <div className="dcard-menu-list" role="menu">
           <button type="button" role="menuitem" onClick={pick(onProfile)}><IdCard size={16} aria-hidden /> الملف الشخصي</button>
-          <button type="button" role="menuitem" className="danger" onClick={pick(onDelete)}><Trash2 size={16} aria-hidden /> حذف</button>
+          <button data-edit type="button" role="menuitem" className="danger" onClick={pick(onDelete)}><Trash2 size={16} aria-hidden /> حذف</button>
         </div>
       )}
     </div>
@@ -50,6 +50,7 @@ function CardMenu({ person, onProfile, onDelete }: { person: DelegateSummary; on
 function DelegateCard({ person, onProfile, onDelete }: CardProps) {
   return (
     <article className="dcard">
+      {(person.late ?? 0) > 0 && <b className="dcard-late" title={`${person.late} متأخرون`} aria-label={`${person.late} متأخرون`}>{formatNumber(person.late ?? 0)}</b>}
       <div className="dcard-head">
         <div className="dcard-media">
           {person.avatar_url
@@ -168,8 +169,6 @@ export function DelegatesPage({ me }: { me: Me }) {
   const [adding, setAdding] = useState(false);
   const [profileId, setProfileId] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<DelegateSummary | null>(null);
-  const [deleteBusy, setDeleteBusy] = useState(false);
-  const [deleteError, setDeleteError] = useState('');
 
   const load = useCallback(async () => {
     setError('');
@@ -255,7 +254,7 @@ export function DelegatesPage({ me }: { me: Me }) {
                 <option value="unpaid-desc">غير المسددين</option>
               </select>
               {me.role === 'admin' && (
-                <button type="button" className="btn primary people-add-btn" onClick={() => setAdding(true)}>
+                <button data-edit type="button" className="btn primary people-add-btn" onClick={() => setAdding(true)}>
                   <UserPlus size={18} aria-hidden />
                   <span>إضافة مندوب</span>
                 </button>
@@ -275,13 +274,13 @@ export function DelegatesPage({ me }: { me: Me }) {
                           key={person.id}
                           person={person}
                           currency={me.currency}
-                          menu={<CardMenu person={person} onProfile={() => setProfileId(person.id)} onDelete={() => { setDeleteError(''); setDeleting(person); }} />}
+                          menu={<CardMenu person={person} onProfile={() => setProfileId(person.id)} onDelete={() => { setDeleting(person); }} />}
                         />
                       ))}
                     </div>
                   ) : (
                     <div className="people-grid">
-                      {visiblePeople.map((person) => <DelegateCard key={person.id} person={person} onProfile={(picked) => setProfileId(picked.id)} onDelete={(picked) => { setDeleteError(''); setDeleting(picked); }} />)}
+                      {visiblePeople.map((person) => <DelegateCard key={person.id} person={person} onProfile={(picked) => setProfileId(picked.id)} onDelete={(picked) => { setDeleting(picked); }} />)}
                     </div>
                   )}
                   {isMobile && !query.trim() && people.length > 7 && (
@@ -308,38 +307,7 @@ export function DelegatesPage({ me }: { me: Me }) {
 
       {profileId !== null && <DelegateProfileDrawer delegateId={profileId} onClose={() => setProfileId(null)} onChanged={load} />}
 
-      {deleting && (
-        <Modal title="حذف المندوب" onClose={() => setDeleting(null)}>
-          <p>
-            سيُعطَّل حساب <b>{deleting.full_name}</b> فلا يستطيع الدخول، ويختفي من قائمة المندوبين.
-            يبقى مشتركوه (<bdi>{formatNumber(deleting.alive)}</bdi> حياً) ودفعاتهم في السجل العام، ويمكن إعادة تفعيله من صفحة المستخدمين.
-          </p>
-          {deleteError && <p className="form-error" role="alert">{deleteError}</p>}
-          <div className="modal-actions">
-            <button type="button" className="btn" onClick={() => setDeleting(null)}>إلغاء</button>
-            <button
-              type="button"
-              className="btn danger"
-              disabled={deleteBusy}
-              onClick={async () => {
-                setDeleteBusy(true);
-                setDeleteError('');
-                try {
-                  await api(`/collections/delegates/${deleting.id}`, { method: 'DELETE' });
-                  setDeleting(null);
-                  void load();
-                } catch (failure) {
-                  setDeleteError((failure as Error).message);
-                } finally {
-                  setDeleteBusy(false);
-                }
-              }}
-            >
-              <Trash2 size={16} aria-hidden /> {deleteBusy ? 'جارٍ الحذف…' : 'حذف المندوب'}
-            </button>
-          </div>
-        </Modal>
-      )}
+      {deleting && <DeleteDelegateDialog person={deleting} onClose={() => setDeleting(null)} onDeleted={() => { setDeleting(null); void load(); }} />}
     </>
   );
 }

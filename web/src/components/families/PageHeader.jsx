@@ -1,10 +1,9 @@
-import { useState, useRef, useEffect } from 'react';
-import { Calendar, ChevronDown, HeartHandshake, Plus, Printer } from 'lucide-react';
-import { AVAILABLE_MONTHS } from '../../data/families';
+import { useState, useEffect } from 'react';
+import { HeartHandshake, HeartPulse, Plus } from 'lucide-react';
 import { CalendarButton, FamiliesCalendar } from './FamiliesCalendar';
 
-export function PageHeader({ loadAll, selectedMonth, onMonthChange, onPrint, onAddFamily }) {
-  const [monthMenuOpen, setMonthMenuOpen] = useState(false);
+/** `patients`: whether the patients register is opened from here. */
+export function PageHeader({ loadAll, onAddFamily, patients }) {
   const [calendarOpen, setCalendarOpen] = useState(false);
   // The calendar needs every family's visits and aid, so they are read only when it is opened.
   const [calendarFamilies, setCalendarFamilies] = useState([]);
@@ -14,58 +13,10 @@ export function PageHeader({ loadAll, selectedMonth, onMonthChange, onPrint, onA
     loadAll().then((list) => { if (live) setCalendarFamilies(list); }).catch(() => {});
     return () => { live = false; };
   }, [calendarOpen, loadAll]);
-  const menuRef = useRef(null);
-  const desktopMenuRef = useRef(null);
-
-  useEffect(() => {
-    if (!monthMenuOpen) return undefined;
-    const onPointer = (e) => {
-      if (!menuRef.current?.contains(e.target) && !desktopMenuRef.current?.contains(e.target)) setMonthMenuOpen(false);
-    };
-    const onKey = (e) => {
-      if (e.key === 'Escape') setMonthMenuOpen(false);
-    };
-    document.addEventListener('pointerdown', onPointer);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('pointerdown', onPointer);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [monthMenuOpen]);
-
-  const activeMonth = AVAILABLE_MONTHS.find((m) => m.id === selectedMonth) ?? AVAILABLE_MONTHS[0];
-
-  const monthMenu = (side) => (
-    <div
-      role="menu"
-      aria-label="اختر الشهر"
-      className={`absolute ${side} z-30 mt-1.5 w-52 rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-lg`}
-    >
-      {AVAILABLE_MONTHS.map((m) => (
-        <button
-          key={m.id}
-          type="button"
-          role="menuitemradio"
-          aria-checked={m.id === selectedMonth}
-          onClick={() => {
-            onMonthChange(m.id);
-            setMonthMenuOpen(false);
-          }}
-          className={`flex min-h-[44px] w-full items-center justify-between rounded-xl px-3 text-sm font-medium transition md:min-h-0 md:py-2 md:text-xs ${
-            m.id === selectedMonth ? 'bg-blue-600/10 font-semibold text-blue-700' : 'text-slate-700 hover:bg-slate-50'
-          }`}
-        >
-          <span>{m.label}</span>
-          {m.id === selectedMonth && <span className="h-1.5 w-1.5 rounded-full bg-blue-600" />}
-        </button>
-      ))}
-    </div>
-  );
-
   return (
     <>
-    {/* Phone: one compact row (title, today's date for the calendar; no month menu), then the add button */}
-    <header className="md:hidden" ref={menuRef}>
+    {/* Phone: one compact row (title, today's date for the calendar), then the buttons */}
+    <header className="md:hidden">
       <div className="flex items-center gap-3">
         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl fam-theme-fill text-white">
           <HeartHandshake className="h-6 w-6" aria-hidden />
@@ -78,7 +29,7 @@ export function PageHeader({ loadAll, selectedMonth, onMonthChange, onPrint, onA
       </div>
 
       {/* The add button sits at the top (it used to float over the list). */}
-      <button
+      <button data-edit
         type="button"
         onClick={onAddFamily}
         className="fam-add-top mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl fam-theme-fill text-sm font-bold text-white active:scale-[.98]"
@@ -86,6 +37,12 @@ export function PageHeader({ loadAll, selectedMonth, onMonthChange, onPrint, onA
         <Plus className="h-5 w-5" aria-hidden />
         <span>إضافة عائلة</span>
       </button>
+      {patients && (
+        <a href="#/patients" className="mt-2 inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl border border-slate-200/80 bg-white text-sm font-bold text-slate-700 no-underline active:scale-[.98]">
+          <HeartPulse className="h-5 w-5 text-rose-500" aria-hidden />
+          <span>سجل المرضى</span>
+        </a>
+      )}
       <FamiliesCalendar families={calendarFamilies} open={calendarOpen} onClose={() => setCalendarOpen(false)} />
     </header>
 
@@ -107,32 +64,14 @@ export function PageHeader({ loadAll, selectedMonth, onMonthChange, onPrint, onA
       </div>
 
       <div className="flex flex-wrap items-center gap-2.5">
-        <div className="relative" ref={desktopMenuRef}>
-          <button
-            type="button"
-            onClick={() => setMonthMenuOpen((prev) => !prev)}
-            aria-expanded={monthMenuOpen}
-            aria-haspopup="menu"
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200/80 bg-white px-3.5 text-xs font-semibold text-slate-700 shadow-xs transition hover:border-slate-300 hover:bg-slate-50"
-          >
-            <Calendar className="h-4 w-4 text-[var(--bar-active)]" aria-hidden />
-            <span>{activeMonth.label}</span>
-            <ChevronDown className="h-3.5 w-3.5 text-slate-400" aria-hidden />
-          </button>
+        {patients && (
+          <a href="#/patients" className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200/80 bg-white px-4 text-xs font-semibold text-slate-700 no-underline shadow-xs transition hover:border-slate-300 hover:bg-slate-50">
+            <HeartPulse className="h-4 w-4 text-rose-500" aria-hidden />
+            <span>سجل المرضى</span>
+          </a>
+        )}
 
-          {monthMenuOpen && monthMenu('start-0')}
-        </div>
-
-        <button
-          type="button"
-          onClick={onPrint}
-          className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200/80 bg-white px-4 text-xs font-semibold text-slate-700 shadow-xs transition hover:border-slate-300 hover:bg-slate-50"
-        >
-          <Printer className="h-4 w-4 text-slate-500" aria-hidden />
-          <span>طباعة السجل</span>
-        </button>
-
-        <button
+        <button data-edit
           type="button"
           onClick={onAddFamily}
           className="inline-flex h-10 items-center gap-2 rounded-xl fam-theme-fill px-4 text-xs font-semibold text-white transition hover:brightness-105"

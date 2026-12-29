@@ -482,3 +482,12 @@
     mask: radial-gradient(circle, #000 22%, rgb(0 0 0 / 55%) 40%, rgb(0 0 0 / 20%) 56%, transparent 70%);
   }
 }
+/* An uploaded logo keeps its shape in the square; a longer name takes smaller letters; on a device's first visit
+   the three wait for the saved ones. */
+.login-medal img, .login-phead-logo { object-fit: contain; }
+@media (min-width: 600px) { :root .login .login-brand-name.long { font-size: 4.3cqw; } }
+.login[data-wait] :is(.login-medal, .login-phead-logo, .login-brand-name, .login-brand-place) { visibility: hidden; }
+
+/* a blocked account opened with Google: deleting it from the sign-in page */
+.g-delete { display: grid; gap: 10px; margin-bottom: 12px; }
+.g-delete .field { margin: 0; }

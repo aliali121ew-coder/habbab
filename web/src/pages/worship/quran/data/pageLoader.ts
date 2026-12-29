@@ -52,6 +52,18 @@ export async function loadMushafPage(page: number): Promise<MushafPageData> {
   return task;
 }
 
+/**
+ * One page brought down in the background: counted with the background downloads, never with what the
+ * person opens. 'stop' when the server asks to slow down or the session ended.
+ */
+export async function saveMushafPage(page: number, signal: AbortSignal): Promise<'ok' | 'failed' | 'stop'> {
+  const res = await fetch(`/api/worship/page/${page}`, { credentials: 'same-origin', signal, priority: 'low', headers: { 'x-sync': '1' } } as RequestInit);
+  if (res.status === 429 || res.status === 401) return 'stop';
+  if (!res.ok) return 'failed';
+  await idbSet('pages', page, (await res.json()) as MushafPageData);
+  return 'ok';
+}
+
 /** Silently preloads the next 2 pages and previous page into memory & IndexedDB. */
 export function preloadAdjacentPages(currentPage: number) {
   const targets = [currentPage + 1, currentPage - 1, currentPage + 2];

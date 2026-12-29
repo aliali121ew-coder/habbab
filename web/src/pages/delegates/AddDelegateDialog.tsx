@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type MouseEvent, type ReactNode } from 'react';
-import { AtSign, CalendarDays, Camera, ChevronDown, Crop, Eye, EyeOff, HeartHandshake, Lock, MapPin, Phone, Trash2, UserCheck, UserMinus, UserPlus, UserRound, Users, X } from 'lucide-react';
+import { AtSign, CalendarDays, Camera, ChevronDown, Crop, Eye, EyeOff, HeartHandshake, Lock, MapPin, Phone, QrCode, Trash2, UserCheck, UserMinus, UserPlus, UserRound, Users, X } from 'lucide-react';
 import { api } from '../../api';
-import { formatNumber, initialOf } from '../../format';
+import { formatNumber } from '../../format';
+import { CodeSquare } from '../../components/CodeSquare';
+import { AgeInputs, ageOf, bornYear } from '../subscribers/AgeField';
+import '../subscribers/AddSubscriberDialog.css';
 import { PhotoFramer } from '../../components/PhotoFramer';
 
 interface Props {
@@ -23,7 +26,10 @@ export function AddDelegateDialog({ onClose, onCreated }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [fullName, setFullName] = useState('');
-  const [age, setAge] = useState('');
+  const [born, setBorn] = useState('');
+  // The serial is held as soon as the window opens, so it and its barcode show before saving.
+  const [held, setHeld] = useState<{ serial: number; code: string } | null>(null);
+  useEffect(() => { void api<{ serial: number; code: string }>('/subscribers/serial', { method: 'POST', body: { kind: 'd' } }).then(setHeld).catch(() => {}); }, []);
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   // The framed square (already sized for upload) and the original, kept to frame it again.
@@ -99,7 +105,8 @@ export function AddDelegateDialog({ onClose, onCreated }: Props) {
         method: 'POST',
         body: {
           full_name: fullName.trim(),
-          age: age.trim() ? Number(age) : null,
+          age: bornYear(born) ? ageOf(bornYear(born)) : null,
+          ...(held ? { serial: held.serial } : {}),
           phone: phone.trim() || null,
           address: address.trim() || null,
           alive_count: hasAlive ? Math.max(0, Number(aliveCount) || 0) : 0,
@@ -123,7 +130,7 @@ export function AddDelegateDialog({ onClose, onCreated }: Props) {
   return (
     <dialog
       ref={ref}
-      className="add-dialog delegate-add-dialog"
+      className="add-dialog sub-new"
       aria-labelledby="add-delegate-title"
       onClick={handleBackdropClick}
       onClose={onClose}
@@ -132,10 +139,13 @@ export function AddDelegateDialog({ onClose, onCreated }: Props) {
     >
       <form onSubmit={submit}>
         <header className="add-head">
-          <span className="add-badge" aria-hidden><UserPlus size={20} /></span>
+          <button type="button" className="sub-new-photo" title="صورة المندوب (إن وُجدت)" aria-label="صورة المندوب" onClick={() => fileRef.current?.click()}>
+            {previewUrl ? <img src={previewUrl} alt="معاينة صورة المندوب" /> : <UserRound size={30} aria-hidden />}
+            <i aria-hidden><Camera size={14} /></i>
+          </button>
           <div>
             <h2 id="add-delegate-title">إضافة مندوب جديد</h2>
-            <p>تفاصيل المندوب وفئة الاشتراك وعدد المشتركين</p>
+            <p>{fullName.trim() || 'تفاصيل المندوب وعدد المشتركين'}</p>
           </div>
           <button type="button" className="add-close" aria-label="إغلاق" onClick={() => ref.current?.close()}>
             <X size={18} aria-hidden />
@@ -143,40 +153,7 @@ export function AddDelegateDialog({ onClose, onCreated }: Props) {
         </header>
 
         <div className="add-body">
-          <div className="delegate-photo-picker">
-            <div className="delegate-photo-preview" aria-hidden={!previewUrl}>
-              {previewUrl
-                ? <img src={previewUrl} alt="معاينة صورة المندوب" />
-                : <span>{fullName.trim() ? initialOf(fullName.trim()) : <Camera size={22} />}</span>}
-            </div>
-            <div className="delegate-photo-meta">
-              <strong>صورة المندوب</strong>
-              <small>اختيارية — تضبط إطارها قبل الحفظ</small>
-              <div className="delegate-photo-actions">
-                <button type="button" className="btn" onClick={() => fileRef.current?.click()}>
-                  <Camera size={15} aria-hidden />
-                  <span>{previewUrl ? 'تغيير الصورة' : 'اختيار صورة'}</span>
-                </button>
-                {previewUrl && photoOriginal && (
-                  <button type="button" className="btn" onClick={() => setFraming(photoOriginal)}>
-                    <Crop size={15} aria-hidden />
-                    <span>ضبط الصورة</span>
-                  </button>
-                )}
-                {previewUrl && (
-                  <button type="button" className="btn danger" aria-label="إزالة الصورة" onClick={clearPhoto}>
-                    <Trash2 size={15} aria-hidden />
-                    <span>إزالة</span>
-                  </button>
-                )}
-              </div>
-              <input ref={fileRef} type="file" accept="image/*" hidden onChange={handlePhotoChange} />
-              {framing && (
-                <PhotoFramer source={framing} container={ref.current} onCancel={() => setFraming(null)} onDone={acceptFramed} />
-              )}
-            </div>
-          </div>
-
+          <div className="sub-new-main">
           <Field icon={<UserRound size={15} />} label="الاسم">
             <input
               value={fullName}
@@ -190,45 +167,19 @@ export function AddDelegateDialog({ onClose, onCreated }: Props) {
             />
           </Field>
 
-          <div className="delegate-add-grid">
-            <Field icon={<CalendarDays size={15} />} label="العمر" hint="سنة">
-              <input
-                type="number"
-                inputMode="numeric"
-                dir="ltr"
-                value={age}
-                onChange={(event) => setAge(event.target.value)}
-                placeholder="35"
-                min={15}
-                max={120}
-              />
-            </Field>
-
-            <Field icon={<Phone size={15} />} label="رقم الهاتف">
-              <input
-                type="tel"
-                inputMode="tel"
-                dir="ltr"
-                value={phone}
-                onChange={(event) => setPhone(event.target.value)}
-                placeholder="07XXXXXXXXX"
-                autoComplete="off"
-                maxLength={20}
-              />
-            </Field>
-          </div>
-
-          <Field icon={<MapPin size={15} />} label="العنوان">
-            <input
-              value={address}
-              onChange={(event) => setAddress(event.target.value)}
-              placeholder="المحافظة - القضاء - الحي"
-              autoComplete="off"
-              maxLength={200}
-            />
+          <Field icon={<Phone size={15} />} label="رقم الهاتف">
+            <input type="tel" inputMode="tel" dir="ltr" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="07XXXXXXXXX" autoComplete="off" maxLength={20} />
           </Field>
 
-          <div className="add-field">
+          <Field icon={<CalendarDays size={15} />} label="العمر أو المواليد">
+            <AgeInputs born={born} onChange={setBorn} />
+          </Field>
+
+          <Field icon={<MapPin size={15} />} label="العنوان">
+            <input value={address} onChange={(event) => setAddress(event.target.value)} placeholder="المحافظة - القضاء - الحي" autoComplete="off" maxLength={200} />
+          </Field>
+
+          <div className="add-field add-field-wide">
             <span className="add-field-label">
               <span aria-hidden><HeartHandshake size={15} /></span>
               فئة الاشتراك وعدد المشتركين
@@ -290,7 +241,7 @@ export function AddDelegateDialog({ onClose, onCreated }: Props) {
             </div>
           </div>
 
-          <div className="delegate-account-box">
+          <div className="delegate-account-box add-field-wide">
             <button
               type="button"
               className="delegate-account-toggle"
@@ -345,6 +296,25 @@ export function AddDelegateDialog({ onClose, onCreated }: Props) {
           </div>
 
           {error && <p className="form-error" role="alert">{error}</p>}
+          </div>
+          <aside className="sub-new-side">
+            <div className="sub-new-code">
+              {held ? <CodeSquare value={held.code} size={120} /> : <QrCode size={56} aria-hidden />}
+              <small>{held ? 'التسلسل والباركود (تلقائي)' : 'يُنشأ التسلسل عند الحفظ'}</small>
+            </div>
+            <button type="button" className="sub-new-card" onClick={() => fileRef.current?.click()}>
+              {previewUrl ? <img src={previewUrl} alt="" /> : <Camera size={30} aria-hidden />}
+              <span>{previewUrl ? 'تغيير الصورة' : 'صورة المندوب'}<small>تضبط إطارها قبل الحفظ</small></span>
+            </button>
+            {previewUrl && (
+              <div className="delegate-photo-actions">
+                {photoOriginal && <button type="button" className="btn" onClick={() => setFraming(photoOriginal)}><Crop size={15} aria-hidden /> <span>ضبط الصورة</span></button>}
+                <button type="button" className="btn danger" onClick={clearPhoto}><Trash2 size={15} aria-hidden /> <span>إزالة</span></button>
+              </div>
+            )}
+            <input ref={fileRef} type="file" accept="image/*" hidden onChange={handlePhotoChange} />
+            {framing && <PhotoFramer source={framing} container={ref.current} onCancel={() => setFraming(null)} onDone={acceptFramed} />}
+          </aside>
         </div>
 
         <footer className="add-actions">

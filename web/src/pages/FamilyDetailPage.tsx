@@ -9,13 +9,15 @@ import { AddMemberDialog, type EditableMember, type NewMember } from '../compone
 import { FamilyDetailTabs } from '../components/family-profile/FamilyDetailTabs';
 import { DeletePaymentContext } from '../components/family-profile/DeletePayment';
 import { FamilyHero } from '../components/family-profile/FamilyHero';
+import { EditFamilyDialog, EditPaymentDialog, EditVisitDialog, type Payment, type Visit } from '../components/family-profile/FamilyEditDialogs';
 import { FamilyKpiRow, type FamilyProfileTab, type MembersQuickFilter } from '../components/family-profile/FamilyKpiRow';
-import { MemberSheet } from '../components/family-profile/MembersTable';
+import { MemberSheet } from '../components/family-profile/MemberSheet';
 import { ProfileSkeleton } from '../components/family-profile/ProfileSkeleton';
 import { Toast } from '../components/shared/Toast';
-import { addMember, getFamily, payFamily, removeMember, removePayment, updateFamily, updateMember, visitFamily } from '../data/families';
+import { DeleteConfirm } from '../components/DeleteConfirm';
+import { addMember, memberToPatient, uploadFamilyPhoto, uploadMemberPhoto, uploadVisitPhoto, getFamily, payFamily, removeFamily, removeMember, removePayment, removeVisit, updateFamily, updateMember, updatePayment, updateVisit, visitFamily } from '../data/families';
 import { toFamilyDetail, toInitials } from '../mock/family';
-import { familyIdFromHash } from '../route';
+import { familyIdFromHash, memberIdFromHash, pendingPay } from '../route';
 import type { CaseOfficer, FamilyMember } from '../types/family';
 import { FamiliesRoleContext } from '../components/families/role';
 import '../styles/pages/families.css';
@@ -35,12 +37,40 @@ function FamilyDetailScreen() {
   const [toast, setToast] = useState<string | null>(null);
 
   const [payOpen, setPayOpen] = useState(false);
+  // «تعديل»: the tabs' rows get their buttons, and these windows correct what was recorded.
+  const [editOn, setEditOn] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [payment, setPayment] = useState<Payment | null>(null);
+  const [visit, setVisit] = useState<Visit | null>(null);
   const [visitOpen, setVisitOpen] = useState(false);
+  useEffect(() => {
+    if (!pendingPay.id || pendingPay.id !== familyIdFromHash()) return;
+    pendingPay.id = 0;
+    setPayOpen(true);
+  }, []);
   const [addMemberOpen, setAddMemberOpen] = useState(false);
   const [editingMember, setEditingMember] = useState<{ id: number; data: EditableMember } | null>(null);
   const [printing, setPrinting] = useState(false);
   const [activeTab, setActiveTab] = useState<FamilyProfileTab>('members');
   const [memberFilter, setMemberFilter] = useState<MembersQuickFilter>('all');
+
+  // A notification opens its member: #/families/6/member/12.
+  const [hash, setHash] = useState(() => location.hash);
+  useEffect(() => {
+    const changed = () => setHash(location.hash);
+    window.addEventListener('hashchange', changed);
+    return () => window.removeEventListener('hashchange', changed);
+  }, []);
+  useEffect(() => {
+    const wanted = memberIdFromHash(hash);
+    if (!wanted || !family || family.id !== familyId) return;
+    const found = family.members.find((m) => memberIdOf(m) === wanted);
+    const plain = `#/families/${familyId}`;
+    window.history.replaceState(window.history.state, '', plain);
+    setHash(plain);
+    if (found) setSelectedMember(found);
+  }, [hash, family, familyId]);
 
   const delegates = useLiveDelegates() as { id: number; name: string; phone: string; region: string }[];
   const officers: CaseOfficer[] = delegates.map((d) => ({
@@ -102,7 +132,7 @@ function FamilyDetailScreen() {
   const handleConfirmPayment = (_id: number, payment: { date: string; amount: number; type: string; receivedBy: string; by: string }) =>
     void save(() => payFamily(familyId, payment), 'تم تسجيل الدفعة المالية بنجاح');
 
-  const handleConfirmVisit = (_id: number, visit: { date: string; delegateName: string; note: string }) =>
+  const handleConfirmVisit = (_id: number, visit: { date: string; delegateName: string; note: string; rating?: string; photo?: Blob }) =>
     void save(() => visitFamily(familyId, visit), 'تم تسجيل زيارة المندوب بنجاح');
 
   const handleAddMember = (member: NewMember) => {
@@ -120,6 +150,20 @@ function FamilyDetailScreen() {
   const handleRemoveMember = (member: FamilyMember) => {
     setSelectedMember(null);
     void save(() => removeMember(familyId, memberIdOf(member)), `تمت إزالة ${member.name} من أفراد العائلة`);
+  };
+
+  const openMember = (member: FamilyMember) => {
+    const id = memberIdOf(member);
+    const stored = raw?.members?.find((m: { id: number }) => m.id === id);
+    if (!stored) return;
+    setSelectedMember(null);
+    setEditingMember({ id, data: stored });
+  };
+  // The windows stay open on a refusal, so it is thrown back to them.
+  const saved = async (work: () => Promise<unknown>, done: string) => {
+    await work();
+    await load();
+    showToast(done);
   };
 
   if (status === 'missing' || (status === 'ready' && !family)) {
@@ -155,11 +199,19 @@ function FamilyDetailScreen() {
               className="space-y-6"
             >
               <FamilyHero
+                familyPhoto={raw?.photo}
+                onPhoto={(blob) => {
+                  // The picture beside the name is the head's; a file without a head keeps it on the family.
+                  const head = family.members.find((m) => m.relation === 'رب الأسرة') ?? family.members.find((m) => m.name === family.name);
+                  void save(() => (head ? uploadMemberPhoto(familyId, memberIdOf(head), blob) : uploadFamilyPhoto(familyId, blob)), 'تم حفظ الصورة');
+                }}
                 family={family}
                 officers={officers}
                 onCopy={handleCopy}
                 onChangeOfficer={handleChangeOfficer}
                 onOpenPayment={() => setPayOpen(true)}
+                onEdit={() => setDetailsOpen(true)}
+                onDelete={isAdmin ? () => setDeleteOpen(true) : undefined}
               />
 
               <FamilyKpiRow
@@ -183,6 +235,17 @@ function FamilyDetailScreen() {
                 onAddMember={() => setAddMemberOpen(true)}
                 onOpenPayment={() => setPayOpen(true)}
                 onOpenVisit={() => setVisitOpen(true)}
+                onAttachVisit={(recordId, photo) => void save(() => uploadVisitPhoto(familyId, recordId, photo), 'تم إرفاق الصورة')}
+                edit={{
+                  on: editOn,
+                  toggle: () => setEditOn(!editOn),
+                  details: () => setDetailsOpen(true),
+                  member: openMember,
+                  removeMember: (member) => { if (window.confirm(`حذف ${member.name} من أفراد العائلة؟`)) handleRemoveMember(member); },
+                  payment: isAdmin ? (recordId) => setPayment(raw?.payments?.find((p: Payment) => p.id === recordId) ?? null) : undefined,
+                  visit: (recordId) => setVisit(raw?.visits?.find((v: Visit) => v.id === recordId) ?? null),
+                  removeVisit: isAdmin ? (recordId) => void save(() => removeVisit(familyId, recordId), 'حُذفت الزيارة') : undefined,
+                }}
               />
               </DeletePaymentContext.Provider>
             </motion.div>
@@ -191,18 +254,40 @@ function FamilyDetailScreen() {
 
         {family && selectedMember && (
           <MemberSheet
-            member={selectedMember}
-            patient={family.patients.find((p) => p.id === selectedMember.patientId)}
+            // The stored copy, so a move to the patients register shows at once.
+            member={family.members.find((m) => m.id === selectedMember.id) ?? selectedMember}
+            familyName={family.name}
+            onPhoto={(m, blob) => void save(() => uploadMemberPhoto(familyId, memberIdOf(m), blob), 'تم حفظ الصورة')}
+            onTransfer={raw?.canTransfer ? (m) => saved(() => memberToPatient(familyId, memberIdOf(m)), `نُقل ${m.name} إلى سجل المرضى`) : undefined}
             onClose={() => setSelectedMember(null)}
             onRemove={handleRemoveMember}
-            onEdit={(member) => {
-              const id = memberIdOf(member);
-              const stored = raw?.members?.find((m: { id: number }) => m.id === id);
-              if (!stored) return;
-              setSelectedMember(null);
-              setEditingMember({ id, data: stored });
+            onEdit={openMember}
+          />
+        )}
+
+        {detailsOpen && raw && (
+          <EditFamilyDialog family={raw} onClose={() => setDetailsOpen(false)}
+            onSave={(patch) => saved(() => updateFamily(familyId, patch), 'تم حفظ تفاصيل العائلة')} />
+        )}
+        {deleteOpen && family && (
+          <DeleteConfirm
+            title="حذف العائلة؟"
+            name={`${family.name} (${family.fileNo})`}
+            text="سيُحذف ملف العائلة من السجل. المبالغ المصروفة لها تبقى محسوبة في الحسابات. تأكد من الاسم والرقم."
+            onClose={() => setDeleteOpen(false)}
+            onConfirm={async () => {
+              await removeFamily(familyId);
+              location.replace('#/families');
             }}
           />
+        )}
+        {payment && (
+          <EditPaymentDialog payment={payment} onClose={() => setPayment(null)}
+            onSave={(v) => saved(() => updatePayment(familyId, payment.id, v), 'تم تعديل المساعدة')} />
+        )}
+        {visit && (
+          <EditVisitDialog visit={visit} onClose={() => setVisit(null)}
+            onSave={(v) => saved(() => updateVisit(familyId, visit.id, v), 'تم تعديل الزيارة')} />
         )}
 
         {payOpen && raw && (

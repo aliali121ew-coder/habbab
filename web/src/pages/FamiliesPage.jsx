@@ -1,19 +1,20 @@
 import { clearRegister, peekRegister } from '../dispense';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { familyHref, pendingPay } from '../route';
+import { updatePatient } from '../data/patients';
 import { createPortal } from 'react-dom';
 import {
   AVAILABLE_MONTHS,
-  bulkPayFamilies,
   createFamily,
   matchFamily,
   payFamily,
   fetchAllMatching,
-  updateFamily,
   uploadFamilyPhoto,
   useFamiliesPage,
   visitFamily,
 } from '../data/families';
 import { MatchDialog } from '../components/families/MatchDialog';
+import { FamilyRegister } from './beneficiaries/RegisterDialogs';
 import { useFamiliesFilter } from '../hooks/useFamiliesFilter';
 import { printWhenReady } from '../components/printWhenReady';
 import { ActiveFilterChips } from '../components/families/ActiveFilterChips';
@@ -21,8 +22,6 @@ import { EmptyState } from '../components/families/EmptyState';
 import { FamiliesGrid } from '../components/families/FamiliesGrid';
 import { FamiliesTable } from '../components/families/FamiliesTable';
 import {
-  AddFamilyModal,
-  EditAidModal,
   OfficialFamiliesPrintSheet,
   PaymentModal,
   VisitModal,
@@ -63,8 +62,9 @@ function useWide() {
   return wide;
 }
 
-function FamiliesScreen({ isDelegate }) {
-  const [selectedMonth, setSelectedMonth] = useState(AVAILABLE_MONTHS[0].id);
+function FamiliesScreen({ isDelegate, patients }) {
+  // The page always shows the current month.
+  const selectedMonth = AVAILABLE_MONTHS[0].id;
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [viewMode, setViewMode] = useState('table');
   const [sort, setSort] = useState(SORT_OF[DEFAULT_FILTERS.sortBy]);
@@ -92,8 +92,25 @@ function FamiliesScreen({ isDelegate }) {
   const [asked] = useState(() => peekRegister('families'));
   const [addOpen, setAddOpen] = useState(() => !!asked);
   useEffect(clearRegister, []);
+  // Asked for by «تسجيل مساعدة»: the new file opens with the payment window.
+  const payNext = useRef(!!asked?.pay);
+  // Or for a patient who had no family: link them, then open the file.
+  const linkNext = useRef(asked?.patientId ?? 0);
+  const payFrom = async (id) => {
+    const patientId = linkNext.current;
+    if (patientId) {
+      linkNext.current = 0;
+      await updatePatient(patientId, { familyId: id });
+      window.location.hash = familyHref(id);
+      return true;
+    }
+    if (!payNext.current) return false;
+    payNext.current = false;
+    pendingPay.id = id;
+    window.location.hash = familyHref(id);
+    return true;
+  };
   const [payingFamily, setPayingFamily] = useState(null);
-  const [editingAidFamily, setEditingAidFamily] = useState(null);
   const [visitingFamily, setVisitingFamily] = useState(null);
   const [printingList, setPrintingList] = useState(null);
 
@@ -121,11 +138,6 @@ function FamiliesScreen({ isDelegate }) {
     setFilters((prev) => ({ ...prev, ...patch }));
   };
   const clearAllFilters = () => { setFilters(DEFAULT_FILTERS); setSort(SORT_OF[DEFAULT_FILTERS.sortBy]); };
-  const printMatching = async () => {
-    setNotice('');
-    try { setPrintingList(await allMatching()); } catch (failure) { fail(failure); }
-  };
-
   const handleSelectFamily = (id) => {
     setSelectedId(id);
   };
@@ -138,30 +150,22 @@ function FamiliesScreen({ isDelegate }) {
   // the same head's four-part name; if so, the user says whether it is the same family.
   const handleCreateFamily = async (newFamily) => {
     setNotice('');
-    try {
-      const matches = await matchFamily(newFamily.headName);
-      if (matches.length) { setPendingMatch({ family: newFamily, matches }); return; }
-      const id = await createFamily(newFamily);
-      await reload();
-      setSelectedId(id);
-    } catch (failure) { fail(failure); }
+    // A failure is thrown back to the add window, which stays open with what was typed.
+    const matches = await matchFamily(newFamily.headName);
+    if (matches.length) { setAddOpen(false); setPendingMatch({ family: newFamily, matches }); return; }
+    const id = await createFamily(newFamily);
+    setAddOpen(false);
+    if (await payFrom(id).catch((failure) => { fail(failure); return false; })) return;
+    setSelectedId(id);
+    await reload().catch(fail);
   };
   const finishCreate = async (linkTo) => {
     const { family } = pendingMatch;
     setPendingMatch(null);
-    await save(async () => { const id = await createFamily(family, linkTo); setSelectedId(id); });
+    await save(async () => { const id = await createFamily(family, linkTo); if (!(await payFrom(id))) setSelectedId(id); });
   };
 
   const handleConfirmPayment = (familyId, payment) => save(() => payFamily(familyId, payment));
-
-  const handleBulkPay = (targetList) => save(() => bulkPayFamilies(targetList.filter((f) => f.arrears > 0).map((f) => f.id)));
-
-  const handleSaveFamilyAid = (familyId, patch) => save(() => updateFamily(familyId, {
-    category: patch.category,
-    // A delegate cannot move a family to another delegate (the server refuses it).
-    ...(!isDelegate ? { delegateId: patch.delegate?.id ?? null } : {}),
-    entitlements: patch.entitlements,
-  }));
 
   const handleConfirmVisit = (familyId, visit) => save(() => visitFamily(familyId, visit));
 
@@ -175,9 +179,7 @@ function FamiliesScreen({ isDelegate }) {
       <div className="mx-auto flex max-w-[2400px] flex-col gap-6">
         <PageHeader
           loadAll={loadEveryFamily}
-          selectedMonth={selectedMonth}
-          onMonthChange={setSelectedMonth}
-          onPrint={printMatching}
+          patients={patients}
           onAddFamily={() => setAddOpen(true)}
         />
 
@@ -259,15 +261,10 @@ function FamiliesScreen({ isDelegate }) {
                 onPage={setPage}
                 sort={sort}
                 onSort={setSort}
-                loadAll={allMatching}
                 selectedId={selectedFamily?.id ?? null}
                 loading={loading && families.length === 0}
                 onSelect={handleSelectFamily}
                 onOpenFullFile={handleOpenFullFile}
-                onPay={setPayingFamily}
-                onEditAid={setEditingAidFamily}
-                onBulkPay={isDelegate ? undefined : handleBulkPay}
-                onBulkPrint={(list) => setPrintingList(list)}
               />
             )}
             </div>
@@ -278,21 +275,11 @@ function FamiliesScreen({ isDelegate }) {
       </div>
 
       {/* Interactive Modals */}
-      <AddFamilyModal
-        start={asked}
-        open={addOpen}
-        onClose={() => setAddOpen(false)}
-        onCreate={handleCreateFamily}
-      />
+      {addOpen && <FamilyRegister start={asked} onClose={() => { payNext.current = false; linkNext.current = 0; setAddOpen(false); }} onCreate={handleCreateFamily} />}
       <PaymentModal
         family={payingFamily}
         onClose={() => setPayingFamily(null)}
         onConfirm={handleConfirmPayment}
-      />
-      <EditAidModal
-        family={editingAidFamily}
-        onClose={() => setEditingAidFamily(null)}
-        onSave={handleSaveFamilyAid}
       />
       <VisitModal
         family={visitingFamily}
@@ -333,10 +320,10 @@ function MoreButton({ shown, total, loading, hasMore, onMore }) {
 }
 
 /** العوائل المتعففة: the manager sees every family; a delegate only their own, without the manager's tools. */
-export function FamiliesPage({ role = 'admin' }) {
+export function FamiliesPage({ role = 'admin', patients }) {
   return (
     <FamiliesRoleContext.Provider value={role}>
-      <FamiliesScreen isDelegate={role === 'delegate'} />
+      <FamiliesScreen isDelegate={role === 'delegate'} patients={patients} />
     </FamiliesRoleContext.Provider>
   );
 }

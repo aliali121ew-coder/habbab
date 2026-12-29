@@ -4,6 +4,7 @@ import { aidSaved } from '../dispense';
 // once after one of them loaded it.
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
+import { doneCheck } from '../components/doneCheck';
 import type { AidRecord, Patient } from '../pages/patients/sample';
 
 export type RawPatient = Omit<Patient, 'tone'>;
@@ -74,6 +75,8 @@ export interface PatientInput {
   notes?: string;
   familyId?: number | null;
   delegateId?: number | null;
+  /** The wife and children written when the patient is first registered. */
+  household?: { spouse: { name: string; birth: number | null; chronic: string } | null; children: { name: string; gender: string; birth: number | null; status: string; chronic: string; notes: string }[] };
 }
 
 /** The families and delegates a patient can be linked to (the manager and health officer). */
@@ -87,9 +90,10 @@ export const createPatient = (patient: PatientInput, linkTo?: number) =>
 export const updatePatient = (id: number, patch: Partial<PatientInput>) => api(`/patients/${id}`, { method: 'PATCH', body: patch });
 
 export type AidInput = Pick<AidRecord, 'date' | 'cash' | 'medicine' | 'exams' | 'doctor' | 'delegate' | 'note'> & { adId?: number };
+export const deletePatient = (id: number) => api(`/patients/${id}`, { method: 'DELETE' }).then((result) => { doneCheck('حُذف المريض'); return result; });
 export const addAid = (id: number, aid: AidInput) => api(`/patients/${id}/aids`, { method: 'POST', body: aid }).then(aidSaved);
 export const updateAid = (id: number, aidId: number, aid: AidInput) => api(`/patients/${id}/aids/${aidId}`, { method: 'PATCH', body: aid });
-export const removeAid = (id: number, aidId: number) => api(`/patients/${id}/aids/${aidId}`, { method: 'DELETE' });
+export const removeAid = (id: number, aidId: number) => api(`/patients/${id}/aids/${aidId}`, { method: 'DELETE' }).then((result) => { doneCheck('حُذفت المساعدة'); return result; });
 
 export async function uploadPatientPhoto(id: number, blob: Blob) {
   const form = new FormData();

@@ -1,8 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import {
-  AlertTriangle, ArrowRight, BriefcaseMedical, CheckCircle2, ChevronLeft, Clock, FileText, Filter, HandHeart, HeartHandshake,
+  AlertTriangle, ArrowRight, BadgeCheck, BriefcaseMedical, CheckCircle2, ChevronLeft, Clock, FileText, Filter, HandHeart, HeartHandshake,
   Lock, MapPin, Minus, Paperclip, Pencil, Phone, Pill, Plus, Search, ShoppingBasket, Sofa, Trash2, Type, User, Users, Wallet,
-  Crosshair, CalendarClock, ClipboardCheck, Copy, Link2, List, Map as MapIcon, Navigation, PackageCheck, RefreshCw, Share2, UserCheck, type LucideIcon,
+  Crosshair, CalendarClock, X, ClipboardCheck, Copy, Link2, List, Map as MapIcon, Navigation, PackageCheck, RefreshCw, Share2, UserCheck, type LucideIcon,
 } from 'lucide-react';
 import { api, forgetRecent } from '../../api';
 import { numDate, weekdayOf } from '../../format';
@@ -13,6 +13,7 @@ import {
   HASHIMIYAH_DISTRICT, HASHIMIYAH_NEIGHBORHOODS, nearestBabilDistrict, parseBabilArea, PROVINCES, provinceCoords,
 } from './locations';
 import type { FlyTarget } from './RequestMap';
+import { PicturesField, removePicture, RequestPictures, uploadPicture, type Picture } from './Pictures';
 
 // The map (and its library) loads only when a step or a request needs it.
 const PickMap = lazy(() => import('./RequestMap').then((m) => ({ default: m.PickMap })));
@@ -56,6 +57,8 @@ export interface Request {
   province: string; area: string; landmark: string; members: number; priority: Priority;
   lat: number | null; lng: number | null; status: Status; createdAt: string;
   delegateId: number | null; source: 'staff' | 'public'; deliveredAt: string | null; deliveredNote: string; familyId?: number | null; familyCreated?: boolean;
+  /** Sent with the list only; a changed request keeps the ones it had. */
+  pictures?: Picture[];
 }
 type Role = 'admin' | 'delegate';
 export interface Delegate { id: number; name: string }
@@ -64,6 +67,11 @@ export interface Delegate { id: number; name: string }
 const KIND_COLOR: Record<Kind, string> = {
   general: '#7c3aed', doctor: '#3aa3c9', medicine: '#4a7cf0', food: '#3f9e6b', money: '#e08e2b', home: '#6366f1',
 };
+
+/** A request's title is a few words (the server checks too); the rest goes in the notes. */
+const TITLE_WORDS = 4;
+const wordsOf = (title: string | undefined) => (title ?? '').trim().split(/\s+/).filter(Boolean);
+const titleOk = (title: string | undefined) => (title?.trim().length ?? 0) >= 3 && wordsOf(title).length <= TITLE_WORDS;
 
 const EDIT_WINDOW = 60 * 60 * 1000; // a request can be changed for one hour after it is sent (the server checks too)
 const canEdit = (r: Request) => Date.now() - Date.parse(r.createdAt) < EDIT_WINDOW;
@@ -76,7 +84,8 @@ function when(iso: string) {
 
 type View = { at: 'list' } | { at: 'detail'; id: number } | { at: 'new'; step: 1 | 2 | 3; editing?: number };
 
-export function RequestsPage({ role = 'admin' }: { role?: Role }) {
+/** `manage`: the account may change requests, not only look at them. */
+export function RequestsPage({ role = 'admin', manage = role === 'admin' }: { role?: Role; manage?: boolean }) {
   const [requests, setRequests] = useState<Request[] | null>(null);
   const [delegates, setDelegates] = useState<Delegate[]>([]);
   const [myFamilies, setMyFamilies] = useState<FamilyOption[]>([]);
@@ -86,6 +95,7 @@ export function RequestsPage({ role = 'admin' }: { role?: Role }) {
   const [mode, setMode] = useState<Mode>(role === 'delegate' ? 'map' : 'list');
   const [focus, setFocus] = useState<number | null>(null);
   const [draft, setDraft] = useState<Partial<Request>>({});
+  const [added, setAdded] = useState<Blob[]>([]); // pictures waiting to go with the draft
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -118,8 +128,25 @@ export function RequestsPage({ role = 'admin' }: { role?: Role }) {
     };
   }, [load]);
 
-  const replace = (r: Request) => setRequests((list) => (list ?? []).map((x) => (x.id === r.id ? r : x)));
-  const startNew = () => { setError(''); setDraft({ members: 1, priority: 'normal' }); setView({ at: 'new', step: 1 }); };
+  // A message about one request opens it: #/soon/requests/<id>.
+  const [wanted, setWanted] = useState(0);
+  useEffect(() => {
+    const read = () => {
+      const id = Number(/^#\/soon\/requests\/(\d+)$/.exec(location.hash)?.[1] ?? 0);
+      if (id) { setWanted(id); forgetRecent(); load(); }
+    };
+    read();
+    window.addEventListener('hashchange', read);
+    return () => window.removeEventListener('hashchange', read);
+  }, [load]);
+  useEffect(() => {
+    if (!wanted || !requests?.some((r) => r.id === wanted)) return;
+    setWanted(0); setError(''); setView({ at: 'detail', id: wanted });
+    history.replaceState(null, '', '#/soon/requests');
+  }, [wanted, requests]);
+
+  const replace = (r: Request) => setRequests((list) => (list ?? []).map((x) => (x.id === r.id ? { ...x, ...r } : x)));
+  const startNew = () => { setError(''); setAdded([]); setDraft({ members: 1, priority: 'normal' }); setView({ at: 'new', step: 1 }); };
 
   // The «طلب» button in the bottom bar opens this page on a new request.
   useEffect(() => {
@@ -127,7 +154,7 @@ export function RequestsPage({ role = 'admin' }: { role?: Role }) {
       try {
         if (sessionStorage.getItem('ahbab:new-request')) {
           sessionStorage.removeItem('ahbab:new-request');
-          setError(''); setDraft({ members: 1, priority: 'normal' }); setView({ at: 'new', step: 1 });
+          setError(''); setAdded([]); setDraft({ members: 1, priority: 'normal' }); setView({ at: 'new', step: 1 });
         }
       } catch { /* storage blocked */ }
     };
@@ -149,12 +176,13 @@ export function RequestsPage({ role = 'admin' }: { role?: Role }) {
     if (r) {
       return (
         <RequestDetail
-          r={r} busy={busy} error={error} role={role} delegates={delegates}
+          r={r} busy={busy} error={error} role={role} manage={manage} delegates={delegates}
           onBack={() => { setError(''); setView({ at: 'list' }); }}
           onMap={() => { setFocus(r.id); setMode('map'); setView({ at: 'list' }); }}
           onAssign={(delegateId) => run(async () => replace(await api<Request>(`/requests/${r.id}/delegate`, { method: 'PATCH', body: { delegateId } })))}
           onDeliver={(note) => run(async () => replace(await api<Request>(`/requests/${r.id}/deliver`, { method: 'PATCH', body: { note } })))}
-          onEdit={() => { setError(''); setDraft({ ...r }); setView({ at: 'new', step: 1, editing: r.id }); }}
+          onPictures={(pictures) => { forgetRecent(); setRequests((list) => (list ?? []).map((x) => (x.id === r.id ? { ...x, pictures } : x))); }}
+          onEdit={() => { setError(''); setAdded([]); setDraft({ ...r }); setView({ at: 'new', step: 1, editing: r.id }); }}
           onStatus={(status) => run(async () => replace(await api<Request>(`/requests/${r.id}/status`, { method: 'PATCH', body: { status } })))}
           onDelete={() => run(async () => {
             await api(`/requests/${r.id}`, { method: 'DELETE' });
@@ -177,6 +205,7 @@ export function RequestsPage({ role = 'admin' }: { role?: Role }) {
         busy={busy}
         error={error}
         editing={!!editing}
+        pictures={<PicturesField saved={draft.pictures ?? []} added={added} busy={busy} onSaved={(pictures) => setDraft((d) => ({ ...d, pictures }))} onAdded={setAdded} />}
         go={(step) => { setError(''); setView(step === 0 ? (editing ? { at: 'detail', id: editing } : { at: 'list' }) : { at: 'new', step, editing }); }}
         onSubmit={() => run(async () => {
           const body = {
@@ -189,15 +218,27 @@ export function RequestsPage({ role = 'admin' }: { role?: Role }) {
           const saved = editing
             ? await api<Request>(`/requests/${editing}`, { method: 'PATCH', body })
             : await api<Request>('/requests', { method: 'POST', body });
-          setRequests((list) => (editing ? (list ?? []).map((x) => (x.id === saved.id ? saved : x)) : [saved, ...(list ?? [])]));
+          const had = editing ? requests.find((x) => x.id === editing)?.pictures ?? [] : [];
+          const kept = draft.pictures ?? [];
+          let pictures = had;
+          // The request itself is saved: a picture that fails is said on its page, where it can be added again.
+          let failed = '';
+          try {
+            for (const p of had.filter((x) => !kept.some((y) => y.id === x.id))) { await removePicture(saved.id, p.id); pictures = pictures.filter((x) => x.id !== p.id); }
+            for (const picture of added) pictures = [...pictures, await uploadPicture(saved.id, picture)];
+          } catch (e) { failed = `حُفظ الطلب، ولم تكتمل الصور: ${(e as Error).message}`; }
+          const whole = { ...saved, pictures };
+          setRequests((list) => (editing ? (list ?? []).map((x) => (x.id === saved.id ? whole : x)) : [whole, ...(list ?? [])]));
+          setAdded([]);
           setView({ at: 'detail', id: saved.id });
+          if (failed) setError(failed);
         })}
       />
     );
   }
   return (
     <RequestList
-      requests={requests} role={role} mode={mode} setMode={setMode} focus={focus}
+      requests={requests} role={role} manage={manage} mode={mode} setMode={setMode} focus={focus}
       onOpen={(id) => { setFocus(null); setView({ at: 'detail', id }); }} onNew={startNew}
     />
   );
@@ -209,8 +250,8 @@ export function RequestsPage({ role = 'admin' }: { role?: Role }) {
 // one stays too, in green.
 const isOpen = (r: Request) => r.status === 'pending' || r.status === 'review' || r.status === 'approved';
 
-function RequestList({ requests, role, mode, setMode, focus, onOpen, onNew }: {
-  requests: Request[]; role: Role; mode: Mode; setMode: (m: Mode) => void; focus: number | null;
+function RequestList({ requests, role, manage, mode, setMode, focus, onOpen, onNew }: {
+  requests: Request[]; role: Role; manage: boolean; mode: Mode; setMode: (m: Mode) => void; focus: number | null;
   onOpen: (id: number) => void; onNew: () => void;
 }) {
   const [q, setQ] = useState('');
@@ -246,7 +287,7 @@ function RequestList({ requests, role, mode, setMode, focus, onOpen, onNew }: {
           <h1>{role === 'delegate' ? 'طلباتي على الخريطة' : 'خريطة الطلبات'}</h1>
           {modeSwitch}
         </div>
-        <p className="rq-map-count">{pins.length} طلب مفتوح على الخريطة{role === 'delegate' ? ' مسند إليك' : ''}</p>
+        <p className="rq-map-count">{pins.length} طلب مفتوح على الخريطة</p>
         <Suspense fallback={<div className="rq-map-big" />}>
           <RequestsMap items={pins} onOpen={onOpen} focus={focus} role={role} />
         </Suspense>
@@ -259,10 +300,10 @@ function RequestList({ requests, role, mode, setMode, focus, onOpen, onNew }: {
       <div className="rq-head">
         <h1>{mode === 'done' ? (role === 'delegate' ? 'تتبّع طلباتي' : 'تتبّع الطلبات') : role === 'delegate' ? 'طلباتي' : 'طلبات المساعدة'}</h1>
         {modeSwitch}
-        <button type="button" className="rq-primary rq-new-wide" onClick={onNew}><Plus size={18} /> طلب جديد</button>
+        <button data-edit type="button" className="rq-primary rq-new-wide" onClick={onNew}><Plus size={18} /> طلب جديد</button>
       </div>
 
-      {role === 'admin' && mode === 'list' && <WindowPanel />}
+      {manage && mode === 'list' && <WindowPanel />}
 
       <label className="rq-search">
         <Search size={18} aria-hidden />
@@ -332,7 +373,7 @@ function RequestList({ requests, role, mode, setMode, focus, onOpen, onNew }: {
         </ul>
       )}
 
-      <button type="button" className="rq-fab" onClick={onNew}><Plus size={22} /> طلب جديد</button>
+      <button data-edit type="button" className="rq-fab" onClick={onNew}><Plus size={22} /> طلب جديد</button>
 
       {peek && <PeekSheet r={peek} onClose={() => setPeek(null)} onOpen={() => { setPeek(null); onOpen(peek.id); }} />}
     </div>
@@ -390,7 +431,7 @@ function StageLine({ s }: { s: Status }) {
 }
 
 function StatusBadge({ s }: { s: Status }) {
-  return <span className={`rq-status st-${s}`}>{s === 'approved' && <CheckCircle2 size={15} />}{STATUS[s]}</span>;
+  return <span className={`rq-status st-${s}`}>{s === 'approved' && <BadgeCheck size={17} aria-hidden />}{STATUS[s]}</span>;
 }
 
 function EditLock({ r }: { r: Request }) {
@@ -404,147 +445,139 @@ function EditLock({ r }: { r: Request }) {
 
 /* ───────────── details ───────────── */
 
-function RequestDetail({ r, busy, error, role, delegates, onBack, onMap, onAssign, onDeliver, onEdit, onStatus, onDelete }: {
-  r: Request; busy: boolean; error: string; role: Role; delegates: Delegate[]; onBack: () => void; onMap: () => void;
-  onAssign: (delegateId: number | null) => void; onDeliver: (note: string) => void; onEdit: () => void; onStatus: (s: Status) => void; onDelete: () => void;
+function RequestDetail({ r, busy, error, role, manage, delegates, onBack, onMap, onAssign, onDeliver, onEdit, onPictures, onStatus, onDelete }: {
+  r: Request; busy: boolean; error: string; role: Role; manage: boolean; delegates: Delegate[]; onBack: () => void; onMap: () => void;
+  onAssign: (delegateId: number | null) => void; onDeliver: (note: string) => void; onEdit: () => void; onPictures: (list: Picture[]) => void; onStatus: (s: Status) => void; onDelete: () => void;
 }) {
   const k = kindOf(r.kind);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const admin = role === 'admin';
   const [handed, setHanded] = useState('');
-  // On wide screens the boxes stand in columns beside the map (requests-desktop.css); on a phone the
-  // column wrappers vanish (display: contents) and the boxes keep their order.
-  const handBox = admin && r.status !== 'delivered' && r.status !== 'rejected';
-  const side = admin || r.status === 'delivered';
+  // The hand-over waits only on a request that is still open.
+  const handBox = manage && r.status !== 'delivered' && r.status !== 'rejected';
+  const side = manage || r.status === 'delivered';
+  const located = r.lat != null && r.lng != null;
+  const clock = (ms: number) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  const sent = Date.parse(r.createdAt);
+  const facts: { icon: LucideIcon; label: string; value: ReactNode; tone?: string }[] = [
+    { icon: User, label: 'مقدم الطلب', value: r.name },
+    { icon: Phone, label: 'الهاتف', value: r.phone ? <a href={`tel:${r.phone}`} dir="ltr">{r.phone}</a> : '—' },
+    { icon: Users, label: 'أفراد العائلة', value: r.members },
+    { icon: AlertTriangle, label: 'الأولوية', value: PRIORITY[r.priority], tone: `p-${r.priority}` },
+    { icon: Clock, label: 'وقت التقديم', value: <bdi>{numDate(r.createdAt)} · {clock(sent)}</bdi> },
+    manage
+      ? { icon: canEdit(r) ? Pencil : Lock, label: 'مهلة التعديل', value: canEdit(r) ? <>حتى <bdi>{clock(sent + EDIT_WINDOW)}</bdi></> : 'انتهت' }
+      : role === 'admin' ? { icon: UserCheck, label: 'المندوب المسؤول', value: delegates.find((d) => d.id === r.delegateId)?.name ?? 'بلا مندوب' }
+      : { icon: MapPin, label: 'المحافظة', value: r.province || '—' },
+  ];
   return (
-    <div dir="rtl" className={`rq rq-detail${side ? '' : ' no-side'}`}>
+    <div dir="rtl" className="rq rq-detail">
       <div className={`rq-hero kind-${r.kind}`}>
         <button type="button" className="rq-back" onClick={onBack} aria-label="رجوع"><ArrowRight size={22} /></button>
-        <div className="rq-hero-row">
-          <span className={`rq-ic big kind-${r.kind}`}><k.icon size={28} /></span>
-          <div className="rq-hero-main">
-            <small className={`rq-kind-label kind-${r.kind}`}>{k.title}</small>
-            <h1>{r.title}</h1>
-          </div>
-          <StatusBadge s={r.status} />
+        <span className={`rq-ic big kind-${r.kind}`}><k.icon size={28} /></span>
+        <div className="rq-hero-main">
+          <small className={`rq-kind-label kind-${r.kind}`}>{k.title}{r.source === 'public' && ' · من رابط العائلات'}</small>
+          <h1>{r.title}</h1>
         </div>
-      </div>
-
-      <div className="rq-tags">
-        {admin && <EditLock r={r} />}
-        {r.source === 'public' && <span className="rq-tag rq-tag-public"><Link2 size={14} /> من رابط العائلات</span>}
-        <span className="rq-tag"><Clock size={14} /> {when(r.createdAt)}</span>
-        <span className="rq-tag"><AlertTriangle size={14} /> الأولوية {PRIORITY[r.priority]}</span>
-        <span className="rq-tag"><Users size={14} /> {r.members} أفراد</span>
-      </div>
-
-      <div className="rq-col rq-col-info">
-      <section className="rq-box rq-box-info">
-        <h2>وصف الطلب</h2>
-        <p>{r.details || '—'}</p>
-      </section>
-
-      <section className="rq-box rq-box-info">
-        <h2>بيانات مقدم الطلب</h2>
-        <dl className="rq-dl">
-          <dt>الاسم</dt><dd>{r.name}</dd>
-          <dt>الهاتف</dt><dd dir="ltr">{r.phone}</dd>
-        </dl>
-      </section>
-      </div>
-
-      <section className="rq-box rq-box-place">
-        <h2>الموقع</h2>
-        {r.lat != null && r.lng != null && (
-          <Suspense fallback={<div className="rq-map-still" />}><ShowMap lat={r.lat} lng={r.lng} /></Suspense>
+        <StatusBadge s={r.status} />
+        {manage && (
+          <div className="rq-hero-acts">
+            {confirmDelete ? <>
+              <b>حذف هذا الطلب؟</b>
+              <button type="button" className="rq-danger" onClick={onDelete} disabled={busy}>نعم، احذف</button>
+              <button type="button" className="rq-ghost" onClick={() => setConfirmDelete(false)}>إلغاء</button>
+            </> : <>
+              {canEdit(r) && <button data-edit type="button" className="rq-ghost" onClick={onEdit} disabled={busy}><Pencil size={16} /> تعديل</button>}
+              <button data-edit type="button" className="rq-ghost rq-del" onClick={() => setConfirmDelete(true)} disabled={busy}><Trash2 size={16} /> حذف</button>
+            </>}
+          </div>
         )}
-        <PlaceCard r={r} />
-        {r.lat != null && r.lng != null && isOpen(r) && (
-          <button type="button" className="rq-primary rq-wide rq-route-btn" onClick={onMap}><Navigation size={18} /> المسار على الخريطة</button>
-        )}
-        {r.lat != null && r.lng != null && (
-          <a className="rq-open-map" href={`https://www.google.com/maps?q=${r.lat},${r.lng}`} target="_blank" rel="noopener noreferrer">
-            <MapPin size={16} /> فتح في Google Maps <small dir="ltr">{r.lat.toFixed(5)}, {r.lng.toFixed(5)}</small>
-          </a>
-        )}
-      </section>
-
-      {side && <div className="rq-col rq-col-side">
-      {admin && (
-        <section className="rq-box rq-box-side">
-          <h2>المندوب المسؤول</h2>
-          <label className="rq-input">
-            <UserCheck size={18} />
-            <select value={r.delegateId ?? ''} disabled={busy} aria-label="المندوب المسؤول"
-              onChange={(e) => onAssign(e.target.value ? Number(e.target.value) : null)}>
-              <option value="">— بلا مندوب —</option>
-              {delegates.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-            </select>
-          </label>
-          <small className="rq-help">المندوب يرى الطلب على خريطته ويحصل على المسار إليه.</small>
-        </section>
+      </div>
+      {error && <p className="rq-error" role="alert">{error}</p>}
+      {r.status === 'approved' && (
+        <div className="rq-seal">
+          <BadgeCheck size={44} aria-hidden />
+          <span><b>تمت الموافقة على الطلب</b><small>بانتظار تسليم المساعدة</small></span>
+        </div>
       )}
 
-      {r.status === 'delivered' && (
-        <section className="rq-box rq-box-side rq-delivered">
-          <h2><PackageCheck size={18} /> تم تسليم المساعدة</h2>
-          <p>{r.deliveredNote}</p>
-          {r.deliveredAt && <small className="rq-help">{when(r.deliveredAt)}</small>}
-          {r.familyId && (
-            <a className="rq-family-link" href={`#/families/${r.familyId}`}>
-              <HeartHandshake size={17} aria-hidden />
-              <span><b>{r.familyCreated === false ? 'سُجّل التسليم في ملف العائلة' : 'أُضيفت إلى العوائل المتعففة'}</b><small>فتح ملف العائلة</small></span>
-              <ChevronLeft size={16} aria-hidden />
-            </a>
+      <dl className="rq-box rq-facts">
+        {facts.map((f) => <div key={f.label} className={f.tone}><f.icon size={20} aria-hidden /><dt>{f.label}</dt><dd>{f.value}</dd></div>)}
+      </dl>
+
+      <div className={`rq-work${side ? '' : ' alone'}`}>
+        <section className="rq-box rq-where">
+          <h2><MapPin size={19} aria-hidden />الطلب والموقع</h2>
+          <div className="rq-notes">
+            <h3><FileText size={17} aria-hidden />الملاحظات</h3>
+            <p className={r.details ? undefined : 'none'}>{r.details || 'لا توجد ملاحظات'}</p>
+            <RequestPictures requestId={r.id} pictures={r.pictures ?? []} canAdd={isOpen(r) && (manage || role === 'delegate')} canRemove={manage} onChange={onPictures} />
+          </div>
+          {located && <Suspense fallback={<div className="rq-map-still" />}><ShowMap lat={r.lat!} lng={r.lng!} /></Suspense>}
+          <PlaceCard r={r} />
+          {located && (
+            <div className="rq-ways">
+              {isOpen(r) && <button type="button" className="rq-primary" onClick={onMap}><Navigation size={18} /> المسار على الخريطة</button>}
+              <a className="rq-ghost" href={`https://www.google.com/maps?q=${r.lat},${r.lng}`} target="_blank" rel="noopener noreferrer"><MapPin size={17} /> Google Maps</a>
+            </div>
           )}
         </section>
-      )}
 
-      {handBox && (
-        <section className="rq-box rq-box-side">
-          <h2>تسليم المساعدة</h2>
-          <label className="rq-input">
-            <PackageCheck size={18} />
-            <input value={handed} onChange={(e) => setHanded(e.target.value)} maxLength={300}
-              placeholder="ما الذي تم تسليمه؟ مثال: سلة غذائية + 100,000 د.ع" />
-          </label>
-          <button type="button" className="rq-primary rq-wide rq-deliver-btn" disabled={busy || handed.trim().length < 2}
-            onClick={() => onDeliver(handed.trim())}>
-            <PackageCheck size={18} /> تم التسليم
-          </button>
-          <small className="rq-help">يختفي الطلب من الخريطة ويصل إشعار للمندوب{r.delegateId ? '' : ' (عند إسناده)'}، وتُضاف العائلة إلى «العوائل المتعففة».</small>
-        </section>
-      )}
+        {manage && (
+          <section className="rq-box rq-assign">
+            <h2><UserCheck size={19} aria-hidden />المندوب المسؤول</h2>
+            <DelegatePicker delegates={delegates} value={r.delegateId} disabled={busy} onPick={onAssign} />
+            <small className="rq-help">يرى الطلب على خريطته ويحصل على المسار إليه.</small>
+          </section>
+        )}
 
-      {admin && <section className="rq-box rq-box-side">
-        <h2>حالة الطلب</h2>
-        <div className="rq-status-pick" role="radiogroup" aria-label="حالة الطلب">
-          {PICKABLE.map((s) => (
-            <button key={s} type="button" role="radio" aria-checked={r.status === s} disabled={busy}
-              className={`st-${s}${r.status === s ? ' on' : ''}`} onClick={() => r.status !== s && onStatus(s)}>
-              {STATUS[s]}
-            </button>
-          ))}
-        </div>
-      </section>}
-      </div>}
-
-      {error && <p className="rq-error" role="alert">{error}</p>}
-      {admin && <>
-
-      <div className="rq-detail-actions">
-        {canEdit(r) && <button type="button" className="rq-ghost" onClick={onEdit} disabled={busy}><Pencil size={16} /> تعديل الطلب</button>}
-        {confirmDelete ? (
-          <span className="rq-confirm">
-            حذف هذا الطلب؟
-            <button type="button" className="rq-danger" onClick={onDelete} disabled={busy}>نعم، احذف</button>
-            <button type="button" className="rq-ghost" onClick={() => setConfirmDelete(false)}>إلغاء</button>
-          </span>
-        ) : (
-          <button type="button" className="rq-ghost rq-del" onClick={() => setConfirmDelete(true)} disabled={busy}><Trash2 size={16} /> حذف</button>
+        {side && (
+          <section className="rq-box rq-handle">
+            <h2><ClipboardCheck size={19} aria-hidden />معالجة الطلب</h2>
+            {manage && (
+              <div>
+                <h3>حالة الطلب</h3>
+                <div className="rq-status-pick" role="radiogroup" aria-label="حالة الطلب">
+                  {PICKABLE.map((s) => (
+                    <button key={s} type="button" role="radio" aria-checked={r.status === s} disabled={busy}
+                      className={`st-${s}${r.status === s ? ' on' : ''}`} onClick={() => r.status !== s && onStatus(s)}>
+                      {STATUS[s]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {handBox && (
+              <div>
+                <h3>تسليم المساعدة</h3>
+                <label className="rq-input">
+                  <PackageCheck size={18} />
+                  <input value={handed} onChange={(e) => setHanded(e.target.value)} maxLength={300} aria-label="ما الذي تم تسليمه؟"
+                    placeholder="مثال: سلة غذائية + 100,000 د.ع" />
+                </label>
+                <button data-edit type="button" className="rq-primary rq-wide rq-deliver-btn" disabled={busy || handed.trim().length < 2}
+                  onClick={() => onDeliver(handed.trim())}>
+                  <PackageCheck size={18} /> تم التسليم
+                </button>
+                <small className="rq-help">يختفي الطلب من الخريطة ويصل إشعار للمندوب{r.delegateId ? '' : ' (عند إسناده)'}، وتُضاف العائلة إلى «العوائل المتعففة».</small>
+              </div>
+            )}
+            {r.status === 'delivered' && (
+              <div className="rq-delivered">
+                <h3><PackageCheck size={18} aria-hidden /> تم تسليم المساعدة</h3>
+                <p>{r.deliveredNote}</p>
+                {r.deliveredAt && <small className="rq-help"><bdi>{numDate(r.deliveredAt)} · {clock(Date.parse(r.deliveredAt))}</bdi></small>}
+                {r.familyId && (
+                  <a className="rq-family-link" href={`#/families/${r.familyId}`}>
+                    <HeartHandshake size={17} aria-hidden />
+                    <span><b>{r.familyCreated === false ? 'سُجّل التسليم في ملف العائلة' : 'أُضيفت إلى العوائل المتعففة'}</b><small>فتح ملف العائلة</small></span>
+                    <ChevronLeft size={16} aria-hidden />
+                  </a>
+                )}
+              </div>
+            )}
+          </section>
         )}
       </div>
-      </>}
     </div>
   );
 }
@@ -645,10 +678,10 @@ function WindowPanel() {
         </div>
       ) : (
         <div className="rq-window-actions">
-          <button type="button" className="rq-primary" onClick={() => setOpen(true)} disabled={busy}>
+          <button data-edit type="button" className="rq-primary" onClick={() => setOpen(true)} disabled={busy}>
             {state === 'closed' ? 'فتح التسجيل' : 'تعديل الفترة'}
           </button>
-          {state !== 'closed' && <button type="button" className="rq-ghost rq-del" onClick={() => save('DELETE')} disabled={busy}>إغلاق الآن</button>}
+          {state !== 'closed' && <button data-edit type="button" className="rq-ghost rq-del" onClick={() => save('DELETE')} disabled={busy}>إغلاق الآن</button>}
         </div>
       )}
       {error && <p className="rq-error" role="alert">{error}</p>}
@@ -668,39 +701,41 @@ function PlaceCard({ r }: { r: Partial<Request> }) {
   );
 }
 
-/** The referral on a computer: every delegate as a row to pick (with «بدون مندوب» first), and a
- *  search by name when there are many. The phone keeps its drop-down list. */
-function DelegatePicker({ delegates, value, onPick }: { delegates: Delegate[]; value: number | null; onPick: (id: number | null) => void }) {
+const foldName = (name: string) => name.trim().replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
+
+/** The delegate a request is given to: nothing is listed until a name is typed, then only the
+ *  delegates it matches; the chosen one stays, with a button to take them off. */
+function DelegatePicker({ delegates, value, disabled, onPick }: { delegates: Delegate[]; value: number | null; disabled?: boolean; onPick: (id: number | null) => void }) {
   const [query, setQuery] = useState('');
-  const shown = useMemo(() => {
-    const q = query.trim();
-    return q ? delegates.filter((d) => d.name.includes(q)) : delegates;
-  }, [delegates, query]);
+  const q = foldName(query);
+  const chosen = value === null ? undefined : delegates.find((d) => d.id === value);
+  if (value !== null) {
+    return (
+      <div className="rq-dpick-row on">
+        <span className="rq-dpick-av" aria-hidden>{chosen?.name.trim().charAt(0) ?? '—'}</span>
+        <span className="rq-dpick-name">{chosen?.name ?? 'مندوب موقوف'}</span>
+        <button data-edit type="button" disabled={disabled} onClick={() => { setQuery(''); onPick(null); }} aria-label="إزالة المندوب"><X size={16} aria-hidden /></button>
+      </div>
+    );
+  }
+  const shown = q ? delegates.filter((d) => foldName(d.name).includes(q)) : [];
   return (
     <div className="rq-dpick">
-      {delegates.length > 6 && (
-        <label className="rq-dpick-search">
-          <Search size={16} aria-hidden />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ابحث عن مندوب..." aria-label="بحث عن مندوب" />
-        </label>
+      <label className="rq-input">
+        <Search size={18} aria-hidden />
+        <input value={query} disabled={disabled} onChange={(e) => setQuery(e.target.value)} placeholder="اكتب اسم المندوب" aria-label="اسم المندوب" autoComplete="off" />
+      </label>
+      {q && (
+        <div className="rq-dpick-list">
+          {shown.map((d) => (
+            <button key={d.id} type="button" disabled={disabled} className="rq-dpick-row" onClick={() => { setQuery(''); onPick(d.id); }}>
+              <span className="rq-dpick-av" aria-hidden>{d.name.trim().charAt(0)}</span>
+              <span className="rq-dpick-name">{d.name}</span>
+            </button>
+          ))}
+          {shown.length === 0 && <p className="rq-dpick-empty">لا يوجد مندوب بهذا الاسم</p>}
+        </div>
       )}
-      <div className="rq-dpick-list" role="radiogroup" aria-label="المندوب">
-        {!query.trim() && (
-          <button type="button" role="radio" aria-checked={value === null} className={`rq-dpick-row none${value === null ? ' on' : ''}`} onClick={() => onPick(null)}>
-            <span className="rq-dpick-av" aria-hidden>—</span>
-            <span className="rq-dpick-name">بدون مندوب</span>
-            <CheckCircle2 size={18} className="rq-dpick-tick" aria-hidden />
-          </button>
-        )}
-        {shown.map((d) => (
-          <button key={d.id} type="button" role="radio" aria-checked={value === d.id} className={`rq-dpick-row${value === d.id ? ' on' : ''}`} onClick={() => onPick(d.id)}>
-            <span className="rq-dpick-av" aria-hidden>{d.name.trim().charAt(0)}</span>
-            <span className="rq-dpick-name">{d.name}</span>
-            <CheckCircle2 size={18} className="rq-dpick-tick" aria-hidden />
-          </button>
-        ))}
-        {shown.length === 0 && <p className="rq-dpick-empty">لا يوجد مندوب بهذا الاسم</p>}
-      </div>
     </div>
   );
 }
@@ -710,7 +745,7 @@ function DelegatePicker({ delegates, value, onPick }: { delegates: Delegate[]; v
 /** One of a delegate's registered families, to fill a request from. */
 export interface FamilyOption { id: number; name: string; headName: string; phone: string; region: string; members: number }
 
-export function NewRequest({ step, draft, setDraft, delegates = [], delegateSlot, families, go, onSubmit, busy, error, editing, mapToken, submitLabel }: {
+export function NewRequest({ step, draft, setDraft, delegates = [], delegateSlot, families, go, onSubmit, busy, error, editing, pictures, mapToken, submitLabel }: {
   step: 1 | 2 | 3; draft: Partial<Request>; setDraft: Dispatch<SetStateAction<Partial<Request>>>;
   delegates?: Delegate[];
   /** Shown in place of the delegate field (the public page: a registered family's delegate). */
@@ -718,6 +753,8 @@ export function NewRequest({ step, draft, setDraft, delegates = [], delegateSlot
   /** A delegate's own families: pick one, or a new family kept in this request only. */
   families?: FamilyOption[];
   go: (s: 0 | 1 | 2 | 3) => void; onSubmit: () => void; busy: boolean; error: string; editing: boolean;
+  /** The pictures field; the public page has none (it has no account to upload with). */
+  pictures?: ReactNode;
   /** The public page passes the token it got with the foundation (no session there). */
   mapToken?: string | null; submitLabel?: string;
 }) {
@@ -746,7 +783,7 @@ export function NewRequest({ step, draft, setDraft, delegates = [], delegateSlot
   const requiredChecks = [
     { label: 'الاسم الكامل', ok: (draft.name?.trim().length ?? 0) >= 3 },
     { label: 'رقم الهاتف', ok: /^07\d{9}$/.test(draft.phone ?? '') },
-    { label: 'عنوان الطلب', ok: (draft.title?.trim().length ?? 0) >= 3 },
+    { label: 'عنوان الطلب', ok: titleOk(draft.title) },
   ];
   const requiredDone = requiredChecks.filter((c) => c.ok).length;
   const placeFilled = [draft.province, draft.province === BABIL_PROVINCE ? babilArea.district : draft.area?.trim(), draft.landmark?.trim()].filter(Boolean).length;
@@ -789,7 +826,7 @@ export function NewRequest({ step, draft, setDraft, delegates = [], delegateSlot
       || (missingField.key === 'landmark' && landmarkOk)
       || (missingField.key === 'name' && (draft.name?.trim().length ?? 0) >= 3)
       || (missingField.key === 'phone' && /^07\d{9}$/.test(draft.phone ?? ''))
-      || (missingField.key === 'title' && (draft.title?.trim().length ?? 0) >= 3);
+      || (missingField.key === 'title' && titleOk(draft.title));
     if (satisfied) setMissingField(null);
   }, [missingField, draft.province, babilArea.district, landmarkOk, draft.name, draft.phone, draft.title]);
 
@@ -905,8 +942,8 @@ export function NewRequest({ step, draft, setDraft, delegates = [], delegateSlot
       jumpToRequiredField('phone', 'يرجى إدخال رقم هاتف عراقي صحيح يبدأ بـ 07 ويتكون من 11 رقماً', phoneFieldRef.current, phoneInputRef.current);
       return;
     }
-    if ((draft.title?.trim().length ?? 0) < 3) {
-      jumpToRequiredField('title', 'يرجى كتابة عنوان موجز للطلب', titleFieldRef.current, titleInputRef.current);
+    if (!titleOk(draft.title)) {
+      jumpToRequiredField('title', wordsOf(draft.title).length > TITLE_WORDS ? 'العنوان أربع كلمات كحد أقصى' : 'يرجى كتابة عنوان موجز للطلب', titleFieldRef.current, titleInputRef.current);
       return;
     }
     setMissingField(null);
@@ -1113,31 +1150,22 @@ export function NewRequest({ step, draft, setDraft, delegates = [], delegateSlot
           {(delegateSlot || delegates.length > 0) && (
           <section className="rq-fcard rq-form rq-fc-ref">
           <h3 className="rq-section">{isPhone && <UserCheck size={18} aria-hidden />}الإحالة</h3>
-          {delegateSlot ?? (!isPhone ? <DelegatePicker delegates={delegates} value={draft.delegateId ?? null} onPick={(id) => set({ delegateId: id })} /> : (
-          <label className="rq-field">
-            <span>المندوب</span>
-            <span className="rq-input"><UserCheck size={18} />
-              <select name="delegateId" value={draft.delegateId ?? ''} onChange={(e) => set({ delegateId: e.target.value ? Number(e.target.value) : null })}>
-                <option value="">لا شيء</option>
-                {delegates.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-              </select>
-            </span>
-          </label>
-          ))}
+          {delegateSlot ?? <DelegatePicker delegates={delegates} value={draft.delegateId ?? null} onPick={(id) => set({ delegateId: id })} />}
           </section>
           )}
 
           <section className="rq-fcard rq-form rq-fc-details">
           <h3 className="rq-section">{isPhone && <FileText size={18} aria-hidden />}تفاصيل الطلب</h3>
           <label ref={titleFieldRef} className={`rq-field${fieldWarnClass('title')}`}>
-            <span>عنوان الطلب <i className="rq-req" aria-hidden>*</i></span>
-            <span className="rq-input"><Type size={18} /><input ref={titleInputRef} value={draft.title ?? ''} onChange={(e) => set({ title: e.target.value })} placeholder="وصف موجز للطلب" /></span>
+            <span>عنوان الطلب <i className="rq-req" aria-hidden>*</i> <small className="rq-opt">4 كلمات كحد أقصى</small></span>
+            <span className="rq-input"><Type size={18} /><input ref={titleInputRef} value={draft.title ?? ''} onChange={(e) => set({ title: wordsOf(e.target.value).length > TITLE_WORDS ? wordsOf(e.target.value).slice(0, TITLE_WORDS).join(' ') : e.target.value })} placeholder="مثال: علاج السكر لطفل" /></span>
             {missingField?.key === 'title' && <small className="rq-field-req" role="alert">{missingField.msg}</small>}
           </label>
           <label className="rq-field rq-field-grow">
-            <span>وصف تفصيلي <small className="rq-opt">اختياري</small></span>
+            <span>الملاحظات <small className="rq-opt">اختياري</small></span>
             <span className="rq-input rq-area"><FileText size={18} /><textarea rows={4} value={draft.details ?? ''} onChange={(e) => set({ details: e.target.value })} placeholder="اشرح حالتك بالتفصيل..." /></span>
           </label>
+          {pictures}
           {isPhone ? (
             <div className="rq-field" role="radiogroup" aria-label="الأولوية">
               <span>الأولوية</span>

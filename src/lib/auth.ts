@@ -3,6 +3,7 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import type { AppEnv, Role } from '../env';
 import { fromB64Url, hmac, hmacVerify, toB64Url } from './crypto';
 import { first } from './db';
+import { accessOf, accountFeatures, type Access } from './access';
 import { FEATURES, parseFeatures, type Feature } from './features';
 import { fail } from './http';
 
@@ -17,6 +18,8 @@ interface Claims {
   role: Role;
   f?: number; // foundation; tokens issued before foundations existed lack it and mean 1
   ft?: Feature[]; // that foundation's features; absent on older tokens = all
+  pf?: Feature[]; // every feature of the foundation, when the account reaches fewer
+  ax?: Access; // what it may do on each page; a manager has none
   sy?: 1; // system admin
   tv: number;
   st: number; // session start, for the absolute lifetime
@@ -59,6 +62,9 @@ export interface SessionInput {
   /** The foundation the session works in (a system admin's entered foundation). */
   foundation_id: number;
   features: Feature[];
+  /** Every feature of the foundation and the pages' access; left out for a manager. */
+  place?: Feature[];
+  access?: Access;
   is_system: number;
   token_version: number;
   must_change_password: number;
@@ -70,6 +76,7 @@ export async function startSession(c: Context<AppEnv>, user: SessionInput, optio
   const claims: Claims = {
     sub: user.id, role: user.role, f: user.foundation_id, ft: user.features, tv: user.token_version, st: start, exp: now + TOKEN_TTL,
   };
+  if (user.role !== 'admin') { claims.pf = user.place ?? user.features; claims.ax = user.access ?? {}; }
   if (user.is_system) claims.sy = 1;
   if (user.must_change_password) claims.mc = 1;
   if (options.remember) claims.rm = 1;
@@ -99,17 +106,20 @@ export async function startMemberSession(c: Context<AppEnv>, member: { id: numbe
 }
 
 /** The member a member session belongs to, re-checked against the members row on every call. */
-export async function readMemberSession(c: Context<AppEnv>): Promise<{ id: number; full_name: string; phone: string; foundation_id: number } | null> {
+export async function readMemberSession(c: Context<AppEnv>): Promise<{ id: number; full_name: string; phone: string; foundation_id: number; token_version: number; must_change_password: boolean; start: number; remember: boolean } | null> {
   const claims = await readSessionClaims(c);
   if (!claims || claims.k !== 'm') return null;
   const now = Math.floor(Date.now() / 1000);
   if (now - claims.st >= sessionLimit(claims)) return null;
-  const row = await first<{ id: number; full_name: string; phone: string; foundation_id: number; token_version: number; active: number; email_verified: number }>(
-    c, 'SELECT id, full_name, phone, foundation_id, token_version, active, email_verified FROM members WHERE id = ?', claims.sub,
+  const row = await first<{ id: number; full_name: string; phone: string; foundation_id: number; token_version: number; active: number; email_verified: number; must_change_password: number }>(
+    c, 'SELECT id, full_name, phone, foundation_id, token_version, active, email_verified, must_change_password FROM members WHERE id = ?', claims.sub,
   );
   if (!row || !row.active || !row.email_verified || row.token_version !== claims.tv) return null;
   if (claims.exp - now < TOKEN_TTL / 2) await startMemberSession(c, row, { start: claims.st, remember: claims.rm === 1 });
-  return { id: row.id, full_name: row.full_name, phone: row.phone, foundation_id: row.foundation_id };
+  return {
+    id: row.id, full_name: row.full_name, phone: row.phone, foundation_id: row.foundation_id, token_version: row.token_version,
+    must_change_password: row.must_change_password === 1, start: claims.st, remember: claims.rm === 1,
+  };
 }
 
 export async function readSessionClaims(c: Context<AppEnv>): Promise<Claims | null> {
@@ -126,8 +136,20 @@ export function endSession(c: Context<AppEnv>) {
   });
 }
 
-// No D1 read on a normal request. The user row is only checked when the token
-// is past half-life, so a disabled account loses access within 15 minutes.
+// The account's row is read before every change, and for reading at most every 30 seconds in each
+// running copy of the server: a blocked account, or one whose pages were taken away, changes nothing
+// more from that moment and sees nothing more within half a minute.
+const RECHECK_MS = 30_000;
+const checked = new Map<string, number>();
+function wasChecked(key: string): boolean {
+  const at = checked.get(key);
+  return at !== undefined && Date.now() - at < RECHECK_MS;
+}
+function markChecked(key: string) {
+  if (checked.size > 5000) checked.clear();
+  checked.set(key, Date.now());
+}
+
 export const requireAuth: MiddlewareHandler<AppEnv> = async (c, next) => {
   const claims = await readSessionClaims(c);
   if (!claims) fail(401, 'انتهت الجلسة، يرجى تسجيل الدخول');
@@ -138,32 +160,48 @@ export const requireAuth: MiddlewareHandler<AppEnv> = async (c, next) => {
   let role = claims.role;
   let foundation = claims.f ?? 1;
   let features = claims.ft ?? [...FEATURES];
+  let placeFeatures = claims.pf ?? features;
+  // A session from before page permissions carries none: its role's own.
+  let access = claims.ax ?? accessOf({ role, access: null });
   let system = claims.sy === 1;
   let mustChange = claims.mc === 1;
   let tokenVersion = claims.tv;
-  if (claims.exp - now < TOKEN_TTL / 2) {
-    if (now - claims.st >= sessionLimit(claims)) {
+  const ageing = claims.exp - now < TOKEN_TTL / 2;
+  const checkKey = `${claims.sub}:${claims.tv}:${claims.st}:${claims.exp}:${claims.f ?? 1}`;
+  if (ageing || !['GET', 'HEAD'].includes(c.req.method) || !wasChecked(checkKey)) {
+    if (ageing && now - claims.st >= sessionLimit(claims)) {
       endSession(c);
       fail(401, 'انتهت الجلسة، يرجى تسجيل الدخول');
     }
-    const row = await first<{ id: number; role: Role; foundation_id: number; is_system: number; token_version: number; active: number; must_change_password: number }>(
+    // A system admin stays in the foundation they entered; everyone else is in their own.
+    const row = await first<{ id: number; role: Role; foundation_id: number; is_system: number; token_version: number; active: number; must_change_password: number; access: string | null; can_contests: number; can_awards: number; place_id: number | null; place_status: string | null; place_features: string | null }>(
       c,
-      'SELECT id, role, foundation_id, is_system, token_version, active, must_change_password FROM users WHERE id = ?',
-      claims.sub,
+      `SELECT u.id, u.role, u.foundation_id, u.is_system, u.token_version, u.active, u.must_change_password, u.access, u.can_contests, u.can_awards,
+         f.id AS place_id, f.status AS place_status, f.features AS place_features
+       FROM users u LEFT JOIN foundations f ON f.id = CASE WHEN u.is_system = 1 THEN COALESCE(?, u.foundation_id) ELSE u.foundation_id END
+       WHERE u.id = ?`,
+      claims.f ?? null, claims.sub,
     );
     if (!row || !row.active || row.token_version !== claims.tv) {
       endSession(c);
       fail(401, 'انتهت الجلسة، يرجى تسجيل الدخول');
     }
-    // A system admin stays in the foundation they entered; everyone else is in their own.
-    const target = row.is_system ? (claims.f ?? row.foundation_id) : row.foundation_id;
-    const place = await first<{ status: string; features: string | null }>(c, 'SELECT status, features FROM foundations WHERE id = ?', target);
-    if (!place || (!row.is_system && place.status !== 'active')) {
+    const target = row.place_id;
+    if (target === null || (!row.is_system && row.place_status !== 'active')) {
       endSession(c);
       fail(401, 'انتهت الجلسة، يرجى تسجيل الدخول');
     }
-    features = parseFeatures(place.features);
-    await startSession(c, { ...row, foundation_id: target, features }, { start: claims.st, remember: claims.rm === 1 });
+    const before = JSON.stringify([role, foundation, features, role === 'admin' ? null : [placeFeatures, access], system, mustChange]);
+    features = accountFeatures(row.place_features, row);
+    placeFeatures = parseFeatures(row.place_features);
+    access = accessOf(row);
+    const after = JSON.stringify([row.role, target, features, row.role === 'admin' ? null : [placeFeatures, access], row.is_system === 1, row.must_change_password === 1]);
+    // A new cookie only when the old one is ageing or no longer says what the account may do.
+    if (ageing || before !== after) {
+      await startSession(c, { ...row, foundation_id: target, features, place: placeFeatures, access }, { start: claims.st, remember: claims.rm === 1 });
+    } else {
+      markChecked(checkKey);
+    }
     role = row.role;
     foundation = target;
     system = row.is_system === 1;
@@ -176,6 +214,8 @@ export const requireAuth: MiddlewareHandler<AppEnv> = async (c, next) => {
     role,
     foundation,
     features,
+    place: placeFeatures,
+    access,
     system,
     tokenVersion,
     sessionStart: claims.st,

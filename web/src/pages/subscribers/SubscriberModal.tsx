@@ -1,19 +1,16 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import {
-  CalendarCheck,
-  Check,
-  CreditCard,
-  FileText,
-  Printer,
-  ShieldCheck,
-  X,
-} from 'lucide-react';
+import { CalendarCheck, Check, CreditCard, FileText, Printer, ShieldCheck, X, CalendarDays, HandHeart, IdCard, ScanLine } from 'lucide-react';
 import { api, type DelegateSummary, type GridRow, type Me, type SubscriberDetail } from '../../api';
 import { MONTH_NAMES, MONTH_STATE_LABELS, formatNumber, initialOf, isPaid, monthState } from '../../format';
 import { PaymentDialog, type PaymentTarget } from './PaymentDialog';
 import { PrintSheetModal } from './PrintSheetModal';
 import { SubscriberInfo } from './SubscriberInfo';
+import { CodeSquare } from '../../components/CodeSquare';
+import { CodeDialog } from '../../components/CodeDialog';
+import { numDate } from '../../format';
+import { PictureDialog } from './PictureDialog';
+import './AddSubscriberDialog.css';
 
 const MONTHS = Array.from({ length: 12 }, (_, index) => index);
 
@@ -94,6 +91,8 @@ export function SubscriberModal({
   const [loadingDetail, setLoadingDetail] = useState(true);
   const [payTarget, setPayTarget] = useState<PaymentTarget | null>(null);
   const [showPrint, setShowPrint] = useState(false);
+  const [showCode, setShowCode] = useState(false);
+  const [showCard, setShowCard] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -111,11 +110,11 @@ export function SubscriberModal({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !payTarget) onClose();
+      if (event.key === 'Escape' && !payTarget && !showCard && !showCode) onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, payTarget]);
+  }, [onClose, payTarget, showCard, showCode]);
 
   const tier = formatTier(row.monthly_fee, me.currency);
   const unpaid = getUnpaidMonths(row.paid_mask, currentMonth);
@@ -146,13 +145,15 @@ export function SubscriberModal({
       <div className="sub-card" onClick={(event) => event.stopPropagation()}>
         <header className="sub-hero">
           <div className="sub-hero-row">
-            <span className="sub-avatar" aria-hidden>{initialOf(row.full_name)}</span>
+            {detail?.photo
+              ? <img className="sub-photo" src={detail.photo} alt={`صورة ${row.full_name}`} />
+              : <span className="sub-avatar" aria-hidden>{initialOf(row.full_name)}</span>}
             <div className="sub-identity">
               <h2>
                 {row.full_name}
                 <span className={`sub-status ${row.status === 'alive' ? 'alive' : 'deceased'}`}>{row.status === 'alive' ? 'حي' : 'متوفى'}</span>
               </h2>
-              <p>رقم السجل <bdi>#{row.id}</bdi> · {resolvedDelegate}</p>
+              <p>{detail?.code ? <>التسلسل <bdi dir="ltr">{detail.code}</bdi></> : <>رقم السجل <bdi>#{row.id}</bdi></>} · {resolvedDelegate}</p>
             </div>
             <div className="sub-hero-actions">
               <button type="button" className="sub-hero-btn" onClick={() => setShowPrint(true)}>
@@ -167,6 +168,37 @@ export function SubscriberModal({
         </header>
 
         <div className="sub-body">
+              {detail?.code && (
+                <section className="sub-papers" aria-label="التسلسل والمرفقات">
+                  <button type="button" className="sub-pass" onClick={() => setShowCode(true)} aria-label="تكبير الباركود">
+                    <CodeSquare value={detail.code} size={72} bare />
+                    <span>
+                      <small>رقم المشترك</small>
+                      <bdi dir="ltr">{detail.code}</bdi>
+                      <em><ScanLine size={13} aria-hidden /> اضغط للمسح</em>
+                    </span>
+                  </button>
+                  <dl className="sub-chips">
+                    <div>
+                      <i aria-hidden><CalendarDays size={18} /></i>
+                      <dt>تاريخ الاشتراك</dt>
+                      <dd><bdi>{numDate(detail.join_date ?? detail.created_at.slice(0, 10))}</bdi></dd>
+                    </div>
+                    <div>
+                      <i aria-hidden><HandHeart size={18} /></i>
+                      <dt>نوع الاشتراك</dt>
+                      <dd>{detail.status === 'deceased' ? 'أموات' : 'أحياء'}</dd>
+                    </div>
+                    <div className={detail.id_card ? 'has-card' : 'no-card'}>
+                      <i aria-hidden><IdCard size={18} /></i>
+                      <dt>البطاقة الشخصية</dt>
+                      <dd>{detail.id_card ? <button type="button" onClick={() => setShowCard(true)}>عرض البطاقة</button> : 'غير مرفقة'}</dd>
+                    </div>
+                  </dl>
+                </section>
+              )}
+              {showCard && detail?.id_card && <PictureDialog src={detail.id_card} title="البطاقة الشخصية" name={row.full_name} onClose={() => setShowCard(false)} />}
+              {showCode && detail?.code && <CodeDialog value={detail.code} name={row.full_name} onClose={() => setShowCode(false)} />}
               <dl className="sub-figures">
                 <div>
                   <dt><CreditCard size={14} aria-hidden /> فئة الاشتراك</dt>
@@ -229,7 +261,6 @@ export function SubscriberModal({
                   setDetail((current) => current && { ...current, ...patch });
                   const rowPatch: Partial<GridRow> = {};
                   if ('delegate_id' in patch) rowPatch.delegate_id = patch.delegate_id ?? null;
-                  if ('family_size' in patch) rowPatch.family_size = patch.family_size;
                   if ('phone' in patch) rowPatch.phone = patch.phone ?? null;
                   onRowChanged(row.id, rowPatch);
                 }}

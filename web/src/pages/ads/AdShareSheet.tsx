@@ -97,7 +97,8 @@ async function drawAd(ad: Ad, foundation: string, address: string | null): Promi
 
 /** Sharing an announcement, exactly as a contest is shared: its picture and the ways to send it. */
 export default function AdShareSheet({ ad, foundation, onClose }: { ad: Ad; foundation: string; onClose: () => void }) {
-  const { address } = useBranding();
+  const { address: place, share_line } = useBranding();
+  const address = share_line ?? place;
   const draw = useCallback(() => drawAd(ad, foundation, address), [ad, foundation, address]);
   const text = [`*${ad.title}*`, ad.body, [ad.place, ad.date].filter(Boolean).join(' · '), `— ${foundation}`].filter(Boolean).join('\n');
   return <PictureSheet draw={draw} heading="مشاركة الإعلان" title={ad.title} name={`إعلان-${ad.title.replace(/[^\p{L}\p{N}]+/gu, '-')}`} text={text} link={`${location.origin}/#/ads`} onClose={onClose} />;

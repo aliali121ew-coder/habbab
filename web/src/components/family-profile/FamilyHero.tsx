@@ -1,17 +1,13 @@
-import {
-  Calendar,
-  Clock,
-  HandHeart,
-  Home,
-  MapPin,
-  Phone,
-  Users,
-} from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Briefcase, Calendar, Camera, HandHeart, Home, MapPin, Phone, Users, Pencil, Trash2 } from 'lucide-react';
 import { formatIQDParts } from '../../mock/family';
+import { CodeSquare } from '../../components/CodeSquare';
+import { CodeDialog } from '../../components/CodeDialog';
 import { WhatsAppMark } from '../../pages/subscribers/WhatsAppButton';
 import type { CaseOfficer, FamilyDetail } from '../../types/family';
 import { DelegateAvatar } from '../families/DelegateChip';
 import { CaseOfficerCard } from './CaseOfficerCard';
+import { PhotoFramer } from '../PhotoFramer';
 
 interface Props {
   family: FamilyDetail;
@@ -19,6 +15,12 @@ interface Props {
   onCopy: (text: string, label: string) => void;
   onChangeOfficer: (officer: CaseOfficer) => void;
   onOpenPayment: () => void;
+  onEdit: () => void;
+  /** Only the manager is given it. */
+  onDelete?: () => void;
+  /** The family's own picture, shown when the head has none. */
+  familyPhoto?: string | null;
+  onPhoto: (framed: Blob) => void;
 }
 
 export function FamilyHero({
@@ -27,17 +29,33 @@ export function FamilyHero({
   onCopy,
   onChangeOfficer,
   onOpenPayment,
+  onEdit,
+  onDelete,
+  familyPhoto,
+  onPhoto,
 }: Props) {
+  const [codeOpen, setCodeOpen] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [source, setSource] = useState<File | null>(null);
   const rentFormatted = formatIQDParts(family.rentAmount);
 
-  const latestUpdate = [
-    family.registeredAt,
-    ...family.visits.map((v) => v.date),
-    ...family.payments.map((p) => p.date),
-  ]
-    .filter(Boolean)
-    .sort()
-    .pop() ?? family.registeredAt;
+  // The head's own photo, shown beside the family's name.
+  const head = family.members.find((m) => m.relation === 'رب الأسرة') ?? family.members.find((m) => m.name === family.name);
+
+  const photo = head?.photo || familyPhoto;
+
+  // Families registered from the search page before carry a filler sentence here, not a job.
+  const work = (family.incomeNote !== 'مسجل حديثاً قيد المراجعة' && family.incomeNote) || family.members.find((m) => m.relation === 'رب الأسرة')?.status || '—';
+  const facts = [
+    { label: 'العنوان السكني', tone: 'blue', Icon: MapPin, value: family.address || '—' },
+    {
+      label: 'حالة السكن', tone: 'amber', Icon: Home,
+      value: <>{family.housing || '—'}{family.rentAmount > 0 && <em> • {rentFormatted.value} {rentFormatted.currency}</em>}</>,
+    },
+    { label: 'نوع العمل', tone: 'violet', Icon: Briefcase, value: work },
+    { label: 'عدد الأفراد', tone: 'green', Icon: Users, value: `${family.members.length} أفراد مسجلين` },
+    { label: 'تاريخ التسجيل', tone: 'grey', Icon: Calendar, value: <bdi dir="ltr">{family.registeredAt}</bdi> },
+  ];
 
   const officerDigits = family.officer.phone.replace(/\D/g, '');
   const officerWaHref = `https://wa.me/${officerDigits.startsWith('0') ? `964${officerDigits.slice(1)}` : officerDigits}`;
@@ -45,26 +63,23 @@ export function FamilyHero({
   return (
     <div className="space-y-4">
       {/* Primary Quick Action */}
-      <div className="flex items-center justify-end">
-        <button
-          type="button"
-          onClick={onOpenPayment}
-          className="inline-flex h-9 items-center gap-1.5 rounded-xl px-4 text-xs font-bold text-white shadow-sm transition hover:opacity-95"
-          style={{
-            backgroundImage: 'linear-gradient(135deg, var(--bar-active), var(--brand))',
-          }}
-        >
-          <HandHeart className="h-3.5 w-3.5" aria-hidden />
-          <span>صرف مساعدة</span>
-        </button>
+      <div className="fp-hero-actions">
+        <button data-edit type="button" className="fp-act pay" onClick={onOpenPayment}><i aria-hidden><HandHeart /></i><span>صرف مساعدة</span></button>
+        <button data-edit type="button" className="fp-act" onClick={onEdit}><i aria-hidden><Pencil /></i><span>تعديل التفاصيل</span></button>
+        {onDelete && <button data-edit type="button" className="fp-act danger" onClick={onDelete}><i aria-hidden><Trash2 /></i><span>حذف العائلة</span></button>}
       </div>
 
       {/* Top Hero Bento Grid: 8 cols Family Identity (Right) + 4 cols Delegate Card (Left, hidden on phone) */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <section className="fp-hero-main relative flex flex-col justify-between overflow-hidden rounded-[22px] lg:col-span-8">
-          <div className="flex flex-1 flex-col justify-between gap-5 p-5 sm:p-6">
+          <div className="fp-head p-5 sm:p-6">
             {/* Family Title + Last Updated */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="fp-head-title">
+              <div className="fp-head-who">
+              <button type="button" className="fp-head-photo" onClick={() => fileRef.current?.click()} aria-label={photo ? 'تغيير صورة رب الأسرة' : 'إضافة صورة رب الأسرة'}>
+                {photo ? <img src={photo} alt="" /> : <><Camera aria-hidden /><small>إضافة صورة</small></>}
+              </button>
+              <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { setSource(e.target.files?.[0] ?? null); e.target.value = ''; }} />
               <h1
                 id="fp-main-heading"
                 className="text-xl font-extrabold tracking-tight sm:text-2xl"
@@ -72,122 +87,33 @@ export function FamilyHero({
               >
                 {family.name}
               </h1>
+              </div>
 
-              <span
-                className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold"
-                style={{
-                  backgroundColor: 'color-mix(in srgb, var(--fp-card) 72%, transparent)',
-                  borderColor: 'var(--fp-border)',
-                  color: 'var(--fp-ink-3)',
-                }}
-              >
-                <Clock className="h-3.5 w-3.5" aria-hidden />
-                <span>آخر تحديث: <bdi dir="ltr">{latestUpdate}</bdi></span>
-              </span>
             </div>
 
-            {/* 2x2 Inner Info Tiles (+ Compact Delegate Tile on Phone Only) */}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div
-                className="flex items-center gap-3 rounded-xl border px-3.5 py-3"
-                style={{
-                  backgroundColor: 'color-mix(in srgb, var(--fp-card) 74%, var(--fp-muted))',
-                  borderColor: 'var(--fp-border)',
-                }}
-              >
-                <span
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
-                  style={{ backgroundColor: 'var(--fp-primary-soft)', color: 'var(--fp-primary)' }}
-                >
-                  <MapPin className="h-4 w-4" aria-hidden />
-                </span>
-                <div className="min-w-0">
-                  <span className="block text-[11px] font-medium" style={{ color: 'var(--fp-ink-3)' }}>
-                    العنوان السكني
-                  </span>
-                  <strong className="mt-0.5 block truncate text-xs font-bold sm:text-[13px]" style={{ color: 'var(--fp-ink)' }}>
-                    {family.address}
-                  </strong>
+            {/* Six facts of the same size: two on a row, three on a wide screen */}
+            <div className="fp-head-tiles">
+              <div className="fp-tile">
+                <button type="button" className="fp-tile-code" onClick={() => setCodeOpen(true)} aria-label={`تكبير رمز ${family.fileNo}`}><CodeSquare value={family.fileNo} size={40} bare /></button>
+                {codeOpen && <CodeDialog value={family.fileNo} name={family.name} onClose={() => setCodeOpen(false)} />}
+                <div>
+                  <span>رقم التسلسل</span>
+                  <strong><bdi dir="ltr">{family.fileNo}</bdi></strong>
                 </div>
               </div>
-
-              <div
-                className="flex items-center gap-3 rounded-xl border px-3.5 py-3"
-                style={{
-                  backgroundColor: 'color-mix(in srgb, var(--fp-card) 74%, var(--fp-muted))',
-                  borderColor: 'var(--fp-border)',
-                }}
-              >
-                <span
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
-                  style={{ backgroundColor: 'var(--fp-amber-soft)', color: 'var(--fp-amber)' }}
-                >
-                  <Home className="h-4 w-4" aria-hidden />
-                </span>
-                <div className="min-w-0">
-                  <span className="block text-[11px] font-medium" style={{ color: 'var(--fp-ink-3)' }}>
-                    حالة السكن
-                  </span>
-                  <strong className="mt-0.5 block truncate text-xs font-bold sm:text-[13px]" style={{ color: 'var(--fp-ink)' }}>
-                    {family.housing}
-                    {family.rentAmount > 0 && (
-                      <span className="ms-1.5 font-extrabold tabular-nums" style={{ color: 'var(--fp-amber)' }}>
-                        • {rentFormatted.value} {rentFormatted.currency}
-                      </span>
-                    )}
-                  </strong>
+              {facts.map((fact) => (
+                <div key={fact.label} className="fp-tile">
+                  <span className="fp-tile-icon" data-tone={fact.tone} aria-hidden><fact.Icon className="h-4 w-4" /></span>
+                  <div>
+                    <span>{fact.label}</span>
+                    <strong>{fact.value}</strong>
+                  </div>
                 </div>
-              </div>
-
-              <div
-                className="flex items-center gap-3 rounded-xl border px-3.5 py-3"
-                style={{
-                  backgroundColor: 'color-mix(in srgb, var(--fp-card) 74%, var(--fp-muted))',
-                  borderColor: 'var(--fp-border)',
-                }}
-              >
-                <span
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
-                  style={{ backgroundColor: 'var(--fp-emerald-soft)', color: 'var(--fp-emerald)' }}
-                >
-                  <Users className="h-4 w-4" aria-hidden />
-                </span>
-                <div className="min-w-0">
-                  <span className="block text-[11px] font-medium" style={{ color: 'var(--fp-ink-3)' }}>
-                    عدد الأفراد
-                  </span>
-                  <strong className="mt-0.5 block truncate text-xs font-bold tabular-nums sm:text-[13px]" style={{ color: 'var(--fp-ink)' }}>
-                    {family.members.length} أفراد مسجلين
-                  </strong>
-                </div>
-              </div>
-
-              <div
-                className="flex items-center gap-3 rounded-xl border px-3.5 py-3"
-                style={{
-                  backgroundColor: 'color-mix(in srgb, var(--fp-card) 74%, var(--fp-muted))',
-                  borderColor: 'var(--fp-border)',
-                }}
-              >
-                <span
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
-                  style={{ backgroundColor: 'color-mix(in srgb, var(--fp-ink-3) 14%, transparent)', color: 'var(--fp-ink-2)' }}
-                >
-                  <Calendar className="h-4 w-4" aria-hidden />
-                </span>
-                <div className="min-w-0">
-                  <span className="block text-[11px] font-medium" style={{ color: 'var(--fp-ink-3)' }}>
-                    تاريخ التسجيل
-                  </span>
-                  <strong className="mt-0.5 block truncate text-xs font-bold tabular-nums sm:text-[13px]" style={{ color: 'var(--fp-ink)' }} dir="ltr">
-                    {family.registeredAt}
-                  </strong>
-                </div>
-              </div>
+              ))}
 
               {/* Phone-only compact Delegate tile inside the family card (no text truncation) */}
               <div
-                className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 md:hidden"
+                className="col-span-full flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 md:hidden"
                 style={{
                   backgroundColor: 'color-mix(in srgb, var(--fp-card) 74%, var(--fp-muted))',
                   borderColor: 'var(--fp-border)',
@@ -251,6 +177,7 @@ export function FamilyHero({
           />
         </div>
       </div>
+      {source && <PhotoFramer source={source} onCancel={() => setSource(null)} onDone={(framed) => { setSource(null); onPhoto(framed); }} />}
     </div>
   );
 }

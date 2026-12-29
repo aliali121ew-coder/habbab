@@ -1,24 +1,24 @@
 import { ArrowLeft, FileText, MapPin, Phone, ShieldCheck } from 'lucide-react';
-import type { Feature, Me } from '../../api';
+import type { Me } from '../../api';
 import { useBranding } from '../../branding';
 import { hasFeature } from '../../features';
-import { SOCIAL } from '../../social';
+import { NETWORKS } from '../../social';
 import emblemUrl from '../../assets/about/emblem.webp';
 import techUrl from '../../assets/about/tech.webp';
 import careUrl from '../../assets/about/care.webp';
 import worshipUrl from '../../assets/about/worship.webp';
 import boxUrl from '../../assets/about/box.webp';
+import { OWNER_FOUNDATION, VISION, VISION_OWN, WORKS, type WorkId } from './defaults';
 import './about.css';
 
 // The emblem, the accounts and the wording belong to foundation 1; another foundation shows its
 // own logo, address and phones, and a plain sentence.
-const OWNER_FOUNDATION = 1;
-
-const WORK: { feature: Feature; tone: string; art: string; badge: string; title: string; text: string }[] = [
-  { feature: 'subscribers', tone: 'green', art: techUrl, badge: 'تقني متكامل', title: 'العمل الخيري والتقني', text: 'تنظيم التحصيلات والمساعدات' },
-  { feature: 'families', tone: 'gold', art: careUrl, badge: 'رعاية شاملة', title: 'رعاية المتعففين', text: 'سلال غذائية ودعم وعلاج وكفالة أيتام' },
-  { feature: 'worship', tone: 'blue', art: worshipUrl, badge: 'خدمات روحية', title: 'العبادة والثقافة', text: 'مواقيت الصلاة والأدعية والزيارات' },
-  { feature: 'expenses', tone: 'mint', art: boxUrl, badge: 'أمانة وشفافية', title: 'صناديق الصدقات', text: 'توزيع دوري وإحصاء دقيق' },
+// What the manager writes in «هوية المؤسسة» replaces any of it.
+const WORK: { feature: WorkId; tone: string; art: string }[] = [
+  { feature: 'subscribers', tone: 'green', art: techUrl },
+  { feature: 'families', tone: 'gold', art: careUrl },
+  { feature: 'worship', tone: 'blue', art: worshipUrl },
+  { feature: 'expenses', tone: 'mint', art: boxUrl },
 ];
 
 // The headquarters of foundation 1 on Google Maps: «حسينية أحباب الحسين (ع)», pinned. The address of the frame is
@@ -50,12 +50,15 @@ const Flourish = () => (
 export function AboutPage({ me }: { me: Me }) {
   const brand = useBranding();
   const own = me.foundation_id === OWNER_FOUNDATION;
-  const logo = own ? emblemUrl : brand.logo;
-  const work = WORK.filter((item) => hasFeature(me, item.feature));
-  const accounts = own ? SOCIAL.filter((account) => account.url) : [];
+  const { about = {} } = brand;
+  const address = about.address ?? brand.address;
+  const phones = about.phones ?? brand.phones;
+  const logo = brand.emblem ?? (own ? emblemUrl : brand.logo);
+  const work = WORK.filter((item) => hasFeature(me, item.feature)).map((item) => ({ ...item, ...(about.works?.[item.feature] ?? WORKS[item.feature]) }));
+  const accounts = NETWORKS.flatMap((n) => { const url = brand.social?.[n.id]; return url ? [{ ...n, url }] : []; });
   const mark = logo ? <img src={logo} alt="" /> : <span aria-hidden>{brand.name.slice(0, 1)}</span>;
-  const liveMap = own && navigator.onLine; // offline: the drawn map stands in
-  const nothing = !brand.address && brand.phones.length === 0;
+  const liveMap = own && !about.map && navigator.onLine; // offline: the drawn map stands in
+  const nothing = !address && phones.length === 0;
 
   return (
     <div dir="rtl" className="ab-root">
@@ -76,19 +79,17 @@ export function AboutPage({ me }: { me: Me }) {
 
       <section className="ab-vision">
         <h2><Flourish />رؤيتنا ورسالتنا<Flourish /></h2>
-        <p>{own
-          ? 'نسعى لتقديم يد العون والرعاية الشاملة للعوائل المتعففة، ورعاية المرضى، وكفالة الأيتام، وتنظيم العمل الخيري بأساليب تقنية حديثة وموثوقة.'
-          : 'نسعى لتقديم يد العون للمحتاجين، وتنظيم العمل الخيري بأساليب تقنية حديثة وموثوقة.'}</p>
+        <p>{about.vision ?? (own ? VISION_OWN : VISION)}</p>
       </section>
 
-      {own && work.length > 0 && (
+      {(own || about.works) && work.length > 0 && (
         <section aria-labelledby="ab-work">
           <div className="ab-h"><h2 id="ab-work">أبرز مجالات عملنا</h2><i aria-hidden /></div>
           <p className="ab-sub">ركائز الخدمة والعطاء بالمؤسسة</p>
           <ul className="ab-work">
             {work.map((item, index) => (
               <li key={item.feature} className={item.tone}>
-                <span className="ab-badge"><bdi>{String(index + 1).padStart(2, '0')}</bdi> • {item.badge}</span>
+                <span className="ab-badge"><bdi>{String(index + 1).padStart(2, '0')}</bdi>{item.badge && ` • ${item.badge}`}</span>
                 <div><h3>{item.title}</h3><img src={item.art} alt="" /></div>
                 <p>{item.text}</p>
               </li>
@@ -101,11 +102,11 @@ export function AboutPage({ me }: { me: Me }) {
         <div className="ab-h"><h2 id="ab-contact">تواصل معنا</h2><i aria-hidden /></div>
         <p className="ab-sub">نحن في خدمتكم دائماً <b className="ab-dot" aria-hidden /></p>
         <div className="ab-contact">
-          {brand.address && (
+          {address && (
             <div className={liveMap ? 'ab-place live' : 'ab-place'}>
               <div>
-                <b>المقر الرئيسي: {brand.address}</b>
-                <a href={own ? HQ_PLACE : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${brand.address} العراق`)}`} target="_blank" rel="noopener noreferrer">عرض الموقع على الخريطة <ArrowLeft size={14} aria-hidden /></a>
+                <b>المقر الرئيسي: {address}</b>
+                <a href={about.map ?? (own ? HQ_PLACE : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${address} العراق`)}`)} target="_blank" rel="noopener noreferrer">عرض الموقع على الخريطة <ArrowLeft size={14} aria-hidden /></a>
               </div>
               {liveMap ? (
                 <iframe className="ab-frame" src={HQ_MAP} title="خريطة المقر الرئيسي" loading="lazy" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
@@ -119,17 +120,17 @@ export function AboutPage({ me }: { me: Me }) {
               </span>}
             </div>
           )}
-          {brand.phones.map((phone, index) => (
+          {phones.map((phone, index) => (
             <a key={phone} className="ab-phone" href={`tel:${digits(phone)}`}>
               <Phone size={17} aria-hidden /><small>{index === 0 ? 'هاتف المؤسسة' : 'اتصل الآن'}</small><bdi dir="ltr">{phone}</bdi>
             </a>
           ))}
-          {nothing && me.role === 'admin' && <p className="ab-empty">لم يُضف العنوان والهواتف بعد. أضفها من <a href="#/soon/settings">الإعدادات</a> ← بيانات المؤسسة والهوية.</p>}
+          {nothing && me.role === 'admin' && <p className="ab-empty">لم يُضف العنوان والهواتف بعد. أضفها من <a href="#/identity/about">هوية المؤسسة</a>.</p>}
           {accounts.length > 0 && (
             <div className="ab-social">
               <div>
                 {accounts.map((account) => (
-                  <a key={account.name} data-net={account.name} href={account.url} target="_blank" rel="noopener noreferrer" aria-label={account.name} title={account.name}>
+                  <a key={account.name} style={{ background: account.color }} href={account.url} target="_blank" rel="noopener noreferrer" aria-label={account.name} title={account.name}>
                     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{account.icon}</svg>
                   </a>
                 ))}

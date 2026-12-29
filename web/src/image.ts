@@ -67,6 +67,51 @@ export async function compressReceipt(file: File): Promise<Blob> {
   return blob;
 }
 
+/** A stamp or signature photographed on white paper: the paper turns clear, the ink keeps its colour, and the
+ *  empty margins are cut off. A picture that is already clear only loses its margins. */
+export async function clearPaper(file: File): Promise<File> {
+  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => { throw new Error('تعذّر قراءة الصورة'); });
+  const scale = Math.min(1, 1400 / Math.max(bitmap.width, bitmap.height));
+  const w = Math.max(1, Math.round(bitmap.width * scale));
+  const h = Math.max(1, Math.round(bitmap.height * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const context = canvas.getContext('2d', { willReadFrequently: true })!;
+  context.drawImage(bitmap, 0, 0, w, h);
+  bitmap.close();
+  const image = context.getImageData(0, 0, w, h);
+  const px = image.data;
+  // The paper's own shade: the middle value of the picture's edge, per channel.
+  const edge: number[] = [];
+  for (let x = 0; x < w; x += 1) edge.push(x, (h - 1) * w + x);
+  for (let y = 0; y < h; y += 1) edge.push(y * w, y * w + w - 1);
+  const middle = (channel: number) => { const v = edge.map((i) => px[i * 4 + channel]).sort((a, b) => a - b); return v[v.length >> 1]; };
+  if (middle(3) > 250) {
+    const paper = [0, 1, 2].map((c) => Math.max(60, middle(c) * 0.94));
+    for (let i = 0; i < px.length; i += 4) {
+      const lit = [0, 1, 2].map((c) => Math.min(1, px[i + c] / paper[c]));
+      const ink = 1 - Math.min(...lit);
+      const alpha = ink < 0.1 ? 0 : Math.min(1, ink * 1.25);
+      if (alpha) for (let c = 0; c < 3; c += 1) px[i + c] = Math.max(0, Math.round(((lit[c] - 1 + alpha) / alpha) * 255));
+      px[i + 3] = Math.round(alpha * 255);
+    }
+    context.putImageData(image, 0, 0);
+  }
+  let [left, top, right, bottom] = [w, h, -1, -1];
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) if (px[(y * w + x) * 4 + 3] > 40) {
+    if (x < left) left = x; if (x > right) right = x; if (y < top) top = y; if (y > bottom) bottom = y;
+  }
+  if (right < 0) throw new Error('لا يظهر حبر في الصورة، جرّب صورة أوضح');
+  const cut = document.createElement('canvas');
+  cut.width = right - left + 1;
+  cut.height = bottom - top + 1;
+  cut.getContext('2d')!.drawImage(canvas, -left, -top);
+  const blob = await encode(cut, 'image/png', 1);
+  if (!blob) throw new Error('تعذّر تجهيز الصورة');
+  return new File([blob], 'ink.png', { type: 'image/png' });
+}
+
 const BRAND_MAX = 600 * 1024;
 
 // A logo, stamp or signature: scaled to at most `side` pixels on its longest edge, keeping its

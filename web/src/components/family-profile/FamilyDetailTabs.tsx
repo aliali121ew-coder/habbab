@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   Building2,
   Calendar as CalendarIcon,
+  Check,
   CheckCircle2,
   ClipboardCheck,
   FileText,
@@ -11,16 +12,18 @@ import {
   HandHeart,
   HeartPulse,
   Home,
-  Paperclip,
+  Pencil,
   Plus,
   Search,
   UserPlus,
   Users,
 } from 'lucide-react';
 import { formatIQDParts } from '../../mock/family';
-import type { FamilyDetail, FamilyMember, FamilyPaymentRecord, FamilyVisitRecord } from '../../types/family';
+import type { FamilyDetail, FamilyMember, FamilyPaymentRecord } from '../../types/family';
 import { FamilyAidsArchiveModal } from './FamilyAidsArchiveModal';
-import { DeletePayment } from './DeletePayment';
+import { AidLog } from './AidLog';
+import { VisitLog } from './VisitLog';
+import { RowActions } from './RowActions';
 import type { FamilyProfileTab, MembersQuickFilter } from './FamilyKpiRow';
 
 interface Props {
@@ -33,18 +36,27 @@ interface Props {
   onAddMember: () => void;
   onOpenPayment: () => void;
   onOpenVisit: () => void;
+  onAttachVisit: (recordId: number, photo: Blob) => void;
+  edit: FamilyEditing;
+}
+
+/** «تعديل»: what the rows of each tab can do while it is on. `payment` and the removals of money and
+ *  visits are the manager's. */
+export interface FamilyEditing {
+  on: boolean;
+  toggle: () => void;
+  details: () => void;
+  member: (member: FamilyMember) => void;
+  removeMember: (member: FamilyMember) => void;
+  payment?: (recordId: number) => void;
+  visit: (recordId: number) => void;
+  removeVisit?: (recordId: number) => void;
 }
 
 const PAYMENT_STATUS_META: Record<FamilyPaymentRecord['status'], { label: string; bg: string; color: string }> = {
   paid: { label: 'مكتمل', bg: 'var(--fp-emerald-soft)', color: 'var(--fp-emerald)' },
   pending: { label: 'قيد التسليم', bg: 'var(--fp-amber-soft)', color: 'var(--fp-amber)' },
   overdue: { label: 'متأخر', bg: 'var(--fp-rose-soft)', color: 'var(--fp-rose)' },
-};
-
-const VISIT_RATING_META: Record<FamilyVisitRecord['rating'], { label: string; bg: string; color: string }> = {
-  حرجة: { label: 'التقييم: حرجة - تتطلب أولوية قصوى', bg: 'var(--fp-rose-soft)', color: 'var(--fp-rose)' },
-  'تحتاج متابعة': { label: 'التقييم: تحتاج متابعة', bg: 'var(--fp-amber-soft)', color: 'var(--fp-amber)' },
-  مستقرة: { label: 'التقييم: مستقرة', bg: 'var(--fp-emerald-soft)', color: 'var(--fp-emerald)' },
 };
 
 export function FamilyDetailTabs({
@@ -57,6 +69,8 @@ export function FamilyDetailTabs({
   onAddMember,
   onOpenPayment,
   onOpenVisit,
+  onAttachVisit,
+  edit,
 }: Props) {
   const [memberQuery, setMemberQuery] = useState('');
   const [aidsArchiveOpen, setAidsArchiveOpen] = useState(false);
@@ -111,19 +125,11 @@ export function FamilyDetailTabs({
     <section className="fp-card overflow-hidden">
       {/* Tabs Header + Contextual CTA */}
       <div
-        className="border-b px-4 py-3.5 sm:px-6 md:flex md:flex-wrap md:items-center md:justify-between md:gap-3 md:pb-0 md:pt-3"
+        className="fp-tabs-head border-b px-4 py-3.5 sm:px-6 md:flex md:flex-wrap md:items-center md:justify-between md:gap-3 md:pb-0 md:pt-3"
         style={{ borderColor: 'var(--fp-border)' }}
       >
-        {/* Mobile 2x2 Compact Sliding Tab Cards (half-height single row + spring glide) */}
-        <div
-          className="grid grid-cols-2 gap-2 rounded-2xl p-1.5 md:hidden"
-          style={{
-            backgroundColor: 'var(--fp-muted)',
-            border: '1px solid var(--fp-border)',
-          }}
-          role="tablist"
-          aria-label="أقسام ملف العائلة"
-        >
+        {/* Phone: the four sections as tiles */}
+        <div className="fp-mtabs md:hidden" role="tablist" aria-label="أقسام ملف العائلة">
           {tabs.map((tab) => {
             const active = activeTab === tab.id;
             return (
@@ -133,53 +139,19 @@ export function FamilyDetailTabs({
                 role="tab"
                 aria-selected={active}
                 onClick={() => onTabChange(tab.id)}
-                className="relative flex h-11 items-center justify-between gap-1 rounded-xl px-2 text-start outline-none transition-colors active:scale-[0.98]"
+                className="fp-mtab"
               >
                 {active && (
                   <motion.span
                     layoutId="family-mobile-tab-slide"
                     transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                    className="pointer-events-none absolute inset-0 rounded-xl border"
-                    style={{
-                      backgroundColor: 'color-mix(in srgb, var(--bar-active) 12%, var(--fp-card))',
-                      borderColor: 'color-mix(in srgb, var(--bar-active) 55%, transparent)',
-                      boxShadow: '0 4px 12px -4px color-mix(in srgb, var(--bar-active) 32%, transparent)',
-                    }}
+                    className="fp-mtab-on"
                     aria-hidden
                   />
                 )}
-
-                <span className="relative z-10 flex items-center gap-1.5">
-                  <span
-                    className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg transition-colors"
-                    style={
-                      active
-                        ? { backgroundColor: 'var(--bar-active)', color: '#ffffff' }
-                        : { backgroundColor: 'var(--fp-card)', color: 'var(--fp-ink-2)' }
-                    }
-                  >
-                    <tab.Icon className="h-3.5 w-3.5" aria-hidden />
-                  </span>
-                  <span
-                    className="whitespace-nowrap text-[11.5px] font-extrabold transition-colors"
-                    style={{ color: active ? 'var(--bar-active)' : 'var(--fp-ink)' }}
-                  >
-                    {tab.mobileLabel}
-                  </span>
-                </span>
-
-                {typeof tab.count === 'number' && (
-                  <span
-                    className="relative z-10 inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full px-1.5 text-[10.5px] font-extrabold tabular-nums transition-colors"
-                    style={
-                      active
-                        ? { backgroundColor: 'var(--bar-active)', color: '#ffffff' }
-                        : { backgroundColor: 'var(--fp-card)', color: 'var(--fp-ink-3)' }
-                    }
-                  >
-                    {tab.count}
-                  </span>
-                )}
+                <span className="fp-mtab-icon"><tab.Icon className="h-4 w-4" aria-hidden /></span>
+                <strong className="fp-mtab-count">{typeof tab.count === 'number' ? tab.count : ''}</strong>
+                <span className="fp-mtab-label">{tab.mobileLabel}</span>
               </button>
             );
           })}
@@ -196,11 +168,7 @@ export function FamilyDetailTabs({
                 role="tab"
                 aria-selected={active}
                 onClick={() => onTabChange(tab.id)}
-                className="relative inline-flex items-center gap-2 px-3 pb-3 pt-1.5 text-[13px] font-bold transition"
-                style={{
-                  color: active ? 'var(--fp-primary)' : 'var(--fp-ink-3)',
-                  borderBottom: active ? '2px solid var(--fp-primary)' : '2px solid transparent',
-                }}
+                className="fp-dtab relative inline-flex items-center gap-2 px-3 pb-3 pt-1.5 text-[13px] font-bold transition"
               >
                 <tab.Icon className="h-4 w-4" aria-hidden />
                 <span>{tab.label}</span>
@@ -220,9 +188,27 @@ export function FamilyDetailTabs({
           })}
         </div>
 
-        <div className="hidden md:block md:pb-2.5">
+        <div className="mt-3 flex items-center gap-2 md:mt-0 md:justify-end md:pb-2.5">
+          {activeTab === 'members' ? (
+            <label className="fp-msearch md:hidden">
+              <Search className="h-4 w-4 shrink-0" aria-hidden />
+              <input type="search" value={memberQuery} onChange={(e) => setMemberQuery(e.target.value)} placeholder="ابحث عن فرد" aria-label="بحث في أفراد العائلة" />
+            </label>
+          ) : (
+            <h3 className="fp-mhead md:hidden">{tabs.find((t) => t.id === activeTab)?.label}</h3>
+          )}
+          {activeTab === 'aids' && family.payments.length > 0 && (
+            <button type="button" className="fp-edit-btn fp-tabs-cal" onClick={() => setAidsArchiveOpen(true)} title="عرض التقويم والسجل الكامل" aria-label="عرض التقويم والسجل الكامل">
+              <CalendarIcon className="h-3.5 w-3.5" aria-hidden /><span>التقويم</span>
+            </button>
+          )}
+          <button data-edit type="button" className="fp-edit-btn fp-tabs-edit" aria-pressed={edit.on} onClick={edit.toggle}>
+            {edit.on ? <Check className="h-4 w-4 md:hidden" aria-hidden /> : <Pencil className="h-4 w-4 md:hidden" aria-hidden />}
+            {edit.on ? 'تم' : 'تعديل'}
+          </button>
+          <div className="hidden md:block">
           {activeTab === 'members' && (
-            <button
+            <button data-edit
               type="button"
               onClick={onAddMember}
               className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-bold text-white shadow-xs transition hover:opacity-95 md:w-auto"
@@ -230,16 +216,6 @@ export function FamilyDetailTabs({
             >
               <UserPlus className="h-3.5 w-3.5" aria-hidden />
               <span>إضافة فرد</span>
-            </button>
-          )}
-          {activeTab === 'aids' && (
-            <button
-              type="button"
-              onClick={onOpenPayment}
-              className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-700 md:w-auto"
-            >
-              <Plus className="h-3.5 w-3.5" aria-hidden />
-              <span>صرف مساعدة</span>
             </button>
           )}
           {activeTab === 'visits' && (
@@ -252,6 +228,7 @@ export function FamilyDetailTabs({
               <span>تسجيل زيارة</span>
             </button>
           )}
+          </div>
         </div>
       </div>
 
@@ -269,7 +246,7 @@ export function FamilyDetailTabs({
             {/* Search & Quick Filter Pills */}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div
-                className="flex min-w-[220px] flex-1 items-center gap-2 rounded-xl border px-3 py-2 sm:max-w-md"
+                className="hidden min-w-[220px] flex-1 items-center gap-2 rounded-xl border px-3 py-2 sm:max-w-md md:flex"
                 style={{
                   backgroundColor: 'var(--fp-muted)',
                   borderColor: 'var(--fp-border)',
@@ -286,7 +263,7 @@ export function FamilyDetailTabs({
                 />
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="fp-mfilters flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => onMemberFilterChange('all')}
@@ -308,7 +285,7 @@ export function FamilyDetailTabs({
                     memberFilter === 'medical'
                       ? { backgroundColor: 'var(--fp-rose)', borderColor: 'var(--fp-rose)', color: '#fff' }
                       : {
-                          backgroundColor: 'var(--fp-rose-soft)',
+                          backgroundColor: 'var(--fp-card)',
                           borderColor: 'color-mix(in srgb, var(--fp-rose) 30%, transparent)',
                           color: 'var(--fp-rose)',
                         }
@@ -326,7 +303,7 @@ export function FamilyDetailTabs({
                     memberFilter === 'orphans'
                       ? { backgroundColor: 'var(--fp-amber)', borderColor: 'var(--fp-amber)', color: '#fff' }
                       : {
-                          backgroundColor: 'var(--fp-amber-soft)',
+                          backgroundColor: 'var(--fp-card)',
                           borderColor: 'color-mix(in srgb, var(--fp-amber) 30%, transparent)',
                           color: 'var(--fp-amber)',
                         }
@@ -369,11 +346,12 @@ export function FamilyDetailTabs({
                               color: member.chronic ? 'var(--fp-rose)' : 'var(--fp-ink-2)',
                             }}
                           >
-                            {member.initials}
+                            {member.photo ? <img className="fp-member-pic" src={member.photo} alt="" loading="lazy" /> : member.initials}
                           </span>
                           <div className="min-w-0">
                             <span className="block font-bold" style={{ color: 'var(--fp-ink)' }}>
                               {member.name}
+                              {member.code && <bdi className="fp-member-code" dir="ltr">{member.code}</bdi>}
                             </span>
                             {member.phone && (
                               <span className="block font-mono text-[11px]" style={{ color: 'var(--fp-ink-3)' }} dir="ltr">
@@ -432,6 +410,7 @@ export function FamilyDetailTabs({
                       </td>
 
                       <td className="py-3.5 ps-3 text-end">
+                        {edit.on && <span className="me-2"><RowActions label={member.name} onEdit={() => edit.member(member)} onRemove={() => edit.removeMember(member)} /></span>}
                         <button
                           type="button"
                           onClick={() => onOpenMember(member)}
@@ -459,68 +438,36 @@ export function FamilyDetailTabs({
             </div>
 
             {/* Mobile Cards */}
-            <div className="space-y-3 md:hidden">
+            <ul className="fp-mlist md:hidden">
               {filteredMembers.map((member) => (
-                <button
-                  key={member.id}
-                  type="button"
-                  onClick={() => onOpenMember(member)}
-                  className="flex w-full items-center justify-between gap-3 rounded-2xl border p-3.5 text-start transition"
-                  style={{ backgroundColor: 'var(--fp-muted)', borderColor: 'var(--fp-border)' }}
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span
-                      className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold"
-                      style={{
-                        backgroundColor: member.chronic ? 'var(--fp-rose-soft)' : 'var(--fp-card)',
-                        color: member.chronic ? 'var(--fp-rose)' : 'var(--fp-ink-2)',
-                      }}
-                    >
-                      {member.initials}
+                <li key={member.id} className={member.chronic ? 'fp-mcard ill' : 'fp-mcard'}>
+                  <button type="button" className="fp-mcard-main" onClick={() => onOpenMember(member)}>
+                    <span className="fp-mcard-avatar" aria-hidden>{member.photo ? <img className="fp-member-pic" src={member.photo} alt="" loading="lazy" /> : member.initials}</span>
+                    <span className="fp-mcard-text">
+                      <strong>{member.name}</strong>
+                      {member.code && <bdi className="fp-member-code" dir="ltr">{member.code}</bdi>}
+                      <small>
+                        {[member.relation, member.age > 0 || member.relation !== 'رب الأسرة' ? `${member.age} سنة` : '', member.status].filter(Boolean).join(' • ')}
+                      </small>
                     </span>
-                    <div className="min-w-0">
-                      <span className="block truncate text-sm font-bold" style={{ color: 'var(--fp-ink)' }}>
-                        {member.name}
-                      </span>
-                      <span className="mt-0.5 block truncate text-xs" style={{ color: 'var(--fp-ink-3)' }}>
-                        {member.relation} • {member.age} سنة • {member.status}
-                      </span>
-                      <div className="mt-1.5 flex flex-wrap gap-1.5">
-                        {member.chronic ? (
-                          <span
-                            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold"
-                            style={{ backgroundColor: 'var(--fp-rose-soft)', color: 'var(--fp-rose)' }}
-                          >
-                            {member.chronic}
-                          </span>
-                        ) : (
-                          <span
-                            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold"
-                            style={{ backgroundColor: 'var(--fp-emerald-soft)', color: 'var(--fp-emerald)' }}
-                          >
-                            سليم
-                          </span>
-                        )}
-                        {member.orphanLabel && (
-                          <span
-                            className="rounded-full px-2 py-0.5 text-[11px] font-bold"
-                            style={{ backgroundColor: 'var(--fp-amber-soft)', color: 'var(--fp-amber)' }}
-                          >
-                            {member.orphanLabel}
-                          </span>
-                        )}
-                      </div>
-                    </div>
+                    <span className="fp-mcard-go" aria-hidden><ArrowLeft className="h-4 w-4" /></span>
+                  </button>
+                  <div className="fp-mcard-foot">
+                    <span className={member.chronic ? 'fp-mtag ill' : 'fp-mtag well'}>
+                      {member.chronic ? <HeartPulse className="h-3 w-3" aria-hidden /> : null}
+                      {member.chronic || 'سليم'}
+                    </span>
+                    {member.orphanLabel && <span className="fp-mtag orphan">{member.orphanLabel}</span>}
+                    {edit.on && <span className="ms-auto"><RowActions label={member.name} onEdit={() => edit.member(member)} onRemove={() => edit.removeMember(member)} /></span>}
                   </div>
-                  <ArrowLeft className="h-4 w-4 shrink-0" style={{ color: 'var(--fp-primary)' }} aria-hidden />
-                </button>
+                </li>
               ))}
               {filteredMembers.length === 0 && (
-                <p className="py-6 text-center text-xs" style={{ color: 'var(--fp-ink-3)' }}>
+                <li className="py-6 text-center text-xs" style={{ color: 'var(--fp-ink-3)' }}>
                   لا يوجد أفراد مطابقون للبحث.
-                </p>
+                </li>
               )}
-            </div>
+            </ul>
           </div>
         )}
 
@@ -542,71 +489,7 @@ export function FamilyDetailTabs({
               </div>
             ) : (
               <>
-                <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-                  {family.payments.slice(0, 5).map((payment) => {
-                    const status = PAYMENT_STATUS_META[payment.status] ?? PAYMENT_STATUS_META.paid;
-                    const amountParts = formatIQDParts(payment.amount);
-                    return (
-                      <article
-                        key={payment.id}
-                        className="flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 transition hover:shadow-xs"
-                        style={{
-                          backgroundColor: 'color-mix(in srgb, var(--fp-card) 74%, var(--fp-muted))',
-                          borderColor: 'var(--fp-border)',
-                        }}
-                      >
-                        <div className="flex min-w-0 items-center gap-2.5">
-                          <span
-                            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
-                            style={{ backgroundColor: status.bg, color: status.color }}
-                          >
-                            <HandHeart className="h-4 w-4" aria-hidden />
-                          </span>
-                          <div className="min-w-0">
-                            <strong className="block truncate text-xs font-extrabold sm:text-[13px]" style={{ color: 'var(--fp-ink)' }}>
-                              {payment.title || payment.typeLabel}
-                            </strong>
-                            <span className="mt-0.5 block truncate text-[11px]" style={{ color: 'var(--fp-ink-3)' }}>
-                              <bdi dir="ltr">{payment.date}</bdi> • {payment.officer}
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="shrink-0 text-end tabular-nums">
-                          <strong className="block whitespace-nowrap text-xs font-extrabold sm:text-[13px]" style={{ color: 'var(--fp-emerald)' }}>
-                            {amountParts.value} {amountParts.currency}
-                          </strong>
-                          <span
-                            className="mt-0.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold"
-                            style={{ backgroundColor: status.bg, color: status.color }}
-                          >
-                            {status.label}
-                          </span>
-                        </div>
-                        <DeletePayment payment={payment} />
-                      </article>
-                    );
-                  })}
-                </div>
-
-                {/* Show More button -> opens Calendar + Full Cards view */}
-                <button
-                  type="button"
-                  onClick={() => setAidsArchiveOpen(true)}
-                  className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border text-xs font-extrabold transition hover:opacity-90"
-                  style={{
-                    backgroundColor: 'color-mix(in srgb, var(--bar-active) 10%, var(--fp-card))',
-                    borderColor: 'color-mix(in srgb, var(--bar-active) 30%, transparent)',
-                    color: 'var(--bar-active)',
-                  }}
-                >
-                  <CalendarIcon className="h-4 w-4" aria-hidden />
-                  <span>
-                    {family.payments.length > 5
-                      ? `عرض المزيد (${family.payments.length - 5}+) والتقويم`
-                      : 'عرض التقويم والسجل الكامل'}
-                  </span>
-                </button>
+                <AidLog rows={family.payments} onEdit={edit.on ? edit.payment : undefined} />
               </>
             )}
 
@@ -652,7 +535,7 @@ export function FamilyDetailTabs({
                 <p className="text-sm font-semibold" style={{ color: 'var(--fp-ink-3)' }}>
                   لم تُسجّل أي زيارات ميدانية لهذه العائلة بعد.
                 </p>
-                <button
+                <button data-edit
                   type="button"
                   onClick={onOpenVisit}
                   className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-xl bg-amber-600 px-4 text-xs font-bold text-white"
@@ -661,76 +544,8 @@ export function FamilyDetailTabs({
                 </button>
               </div>
             ) : (
-              <ol
-                className="relative space-y-5 border-s-2 ps-6"
-                style={{ borderColor: 'var(--fp-border)' }}
-              >
-                {family.visits.map((visit) => {
-                  const rating = VISIT_RATING_META[visit.rating] ?? VISIT_RATING_META['تحتاج متابعة'];
-                  return (
-                    <li key={visit.id} className="relative">
-                      <span
-                        className="absolute -start-[31px] top-4 h-3.5 w-3.5 rounded-full ring-4"
-                        style={{
-                          backgroundColor: 'var(--fp-primary)',
-                          boxShadow: '0 0 0 4px var(--fp-card)',
-                        }}
-                        aria-hidden
-                      />
-
-                      <article
-                        className="space-y-3 rounded-2xl border p-4 sm:p-5"
-                        style={{ backgroundColor: 'var(--fp-card)', borderColor: 'var(--fp-border)' }}
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-2.5">
-                            <span
-                              className="rounded-lg px-2.5 py-1 font-mono text-xs font-bold tabular-nums"
-                              style={{ backgroundColor: 'var(--fp-primary-soft)', color: 'var(--fp-primary)' }}
-                              dir="ltr"
-                            >
-                              {visit.date}
-                            </span>
-                            <h3 className="text-sm font-extrabold" style={{ color: 'var(--fp-ink)' }}>
-                              متابعة ميدانية وتقييم وضع العائلة
-                            </h3>
-                          </div>
-
-                          <span
-                            className="rounded-full px-3 py-1 text-[11px] font-bold"
-                            style={{ backgroundColor: rating.bg, color: rating.color }}
-                          >
-                            {rating.label}
-                          </span>
-                        </div>
-
-                        <p className="text-xs leading-relaxed sm:text-[13px]" style={{ color: 'var(--fp-ink-2)' }}>
-                          {visit.summary}
-                        </p>
-
-                        <div
-                          className="flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-xs"
-                          style={{ borderColor: 'var(--fp-border)' }}
-                        >
-                          <span style={{ color: 'var(--fp-ink-3)' }}>
-                            القائم بالزيارة: <b style={{ color: 'var(--fp-ink)' }}>{visit.officerName}</b>
-                          </span>
-
-                          {visit.photosCount ? (
-                            <span
-                              className="inline-flex items-center gap-1 font-bold"
-                              style={{ color: 'var(--fp-primary)' }}
-                            >
-                              <Paperclip className="h-3.5 w-3.5" aria-hidden />
-                              مرفقات ({visit.photosCount})
-                            </span>
-                          ) : null}
-                        </div>
-                      </article>
-                    </li>
-                  );
-                })}
-              </ol>
+              <VisitLog rows={family.visits} family={family.name} onAttach={onAttachVisit}
+                onEdit={edit.on ? edit.visit : undefined} onRemove={edit.on ? edit.removeVisit : undefined} />
             )}
           </div>
         )}
@@ -747,6 +562,7 @@ export function FamilyDetailTabs({
                 <Home className="h-4 w-4" style={{ color: 'var(--fp-primary)' }} aria-hidden />
                 تفاصيل السكن والمعيشة
               </h3>
+              {edit.on && <button type="button" className="fp-edit-btn mb-2" onClick={edit.details}>تعديل السكن والعائلة</button>}
 
               <dl className="divide-y text-xs sm:text-[13px]" style={{ borderColor: 'var(--fp-border)' }}>
                 <div className="flex items-center justify-between gap-4 py-3">
@@ -762,9 +578,9 @@ export function FamilyDetailTabs({
                 </div>
 
                 <div className="flex items-center justify-between gap-4 py-3">
-                  <dt style={{ color: 'var(--fp-ink-3)' }}>مصدر الدخل الثابت:</dt>
+                  <dt style={{ color: 'var(--fp-ink-3)' }}>الوظيفة / نوع العمل:</dt>
                   <dd className="text-end font-bold" style={{ color: 'var(--fp-ink)' }}>
-                    {family.incomeNote || 'لا يوجد دخل ثابت'}
+                    {family.incomeNote || '—'}
                   </dd>
                 </div>
 

@@ -1,0 +1,26 @@
+dialog.dg-del { width: min(330px, calc(100vw - 32px)); max-height: calc(100dvh - 24px); height: fit-content; margin: auto; padding: 0; overflow: auto; border: 0; border-radius: 28px; background: var(--surface, #fff); color: var(--ink, #0f172a); box-shadow: 0 40px 90px -30px rgb(15 23 42 / 65%); animation: dg-del-in .28s cubic-bezier(.2, 1.3, .4, 1); }
+dialog.dg-del::backdrop { background: rgb(15 23 42 / 55%); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
+.dg-del-card { display: grid; justify-items: center; gap: 6px; padding: 0 18px 18px; text-align: center; }
+.dg-del-band { justify-self: stretch; height: 72px; margin: 0 -18px; background: radial-gradient(70% 140% at 100% 0%, rgb(251 146 60 / 55%), transparent 65%), linear-gradient(135deg, #9f1239, #e11d48 60%, #fb7185); }
+.dg-del-face { position: relative; display: grid; place-items: center; width: 104px; height: 104px; margin-top: -54px; border-radius: 50%; background: var(--surface, #fff); }
+.dg-del-face svg { position: absolute; inset: 2px; width: 100px; height: 100px; transform: rotate(-90deg); }
+.dg-del-face circle { fill: none; stroke: rgb(225 29 72 / 16%); stroke-width: 5; }
+.dg-del-face circle.run { stroke: #e11d48; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; animation: dg-del-run 5s linear forwards; }
+.dg-del-face img, .dg-del-face > span { width: 84px; height: 84px; border-radius: 50%; object-fit: cover; }
+.dg-del-face > span { display: grid; place-items: center; font-size: 30px; font-weight: 800; color: #be123c; background: #ffe4e6; }
+.dg-del-face > b { position: absolute; bottom: -2px; left: -2px; display: grid; place-items: center; width: 32px; height: 32px; border: 3px solid var(--surface, #fff); border-radius: 50%; font-size: 13px; font-weight: 800; color: #fff; background: #e11d48; }
+.dg-del-face > b svg { position: static; width: 15px; height: 15px; transform: none; }
+.dg-del h2 { margin: 6px 0 0; font-size: 12px; font-weight: 800; letter-spacing: .3px; color: #e11d48; }
+.dg-del strong { font-size: 18px; font-weight: 800; overflow-wrap: anywhere; }
+.dg-del-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 99px; font-size: 11.5px; font-weight: 800; background: rgb(148 163 184 / 18%); }
+.dg-del-chip svg { width: 14px; height: 14px; }
+.dg-del p { margin: 4px 0 0; font-size: 12px; font-weight: 600; line-height: 1.8; opacity: .7; }
+.dg-del p.dg-del-error { opacity: 1; color: #e11d48; }
+.dg-del-acts { display: grid; grid-template-columns: 1fr 1.6fr; gap: 8px; justify-self: stretch; margin-top: 10px; }
+.dg-del-acts button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 46px; padding: 0 6px; white-space: nowrap; border: 1px solid var(--line, #e2e8f0); border-radius: 15px; background: none; color: inherit; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
+.dg-del-acts button.danger { border: 0; color: #fff; background: linear-gradient(135deg, #be123c, #f43f5e); box-shadow: 0 14px 24px -14px #e11d48; }
+.dg-del-acts button.danger:disabled { opacity: .5; box-shadow: none; cursor: default; }
+.dg-del-acts svg { width: 16px; height: 16px; }
+@keyframes dg-del-run { to { stroke-dashoffset: 0; } }
+@keyframes dg-del-in { from { opacity: 0; transform: scale(.85); } }
+@media (prefers-reduced-motion: reduce) { dialog.dg-del { animation: none; } }

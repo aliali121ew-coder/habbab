@@ -79,6 +79,13 @@ const TABS: { id: SystemTab; label: string; icon: LucideIcon }[] = [
   { id: 'maintenance', label: 'الصيانة', icon: Wrench },
 ];
 
+const TITLES: Record<SystemTab, string> = {
+  overview: 'نظرة عامة على النظام', database: 'قاعدة البيانات', backups: 'النسخ الاحتياطي',
+  files: 'الملفات والصور', pages: 'إدارة الصفحات', maintenance: 'الصيانة',
+};
+
+const tabFromHash = (): SystemTab => TABS.find((t) => location.hash === `#/system/${t.id}`)?.id ?? 'overview';
+
 const GROUP_LABELS: Record<TableStat['group'], string> = {
   core: 'أساسية',
   finance: 'مالية',
@@ -200,12 +207,14 @@ function EditFeaturesModal({ foundation, onClose, onSaved }: { foundation: Found
 
 // ── Main System Control Center ──
 export function SystemPage({ me }: { me: Me }) {
-  const [tab, setTab] = useState<SystemTab>(() => {
-    // The settings hub opens a chosen tab (pages, backups…) through this one-time hint.
-    const asked = sessionStorage.getItem('ahbab:system-tab') as SystemTab | null;
-    sessionStorage.removeItem('ahbab:system-tab');
-    return asked ?? 'overview';
-  });
+  // The address names the section; there is no tab bar between them.
+  const [tab, setTabState] = useState<SystemTab>(tabFromHash);
+  useEffect(() => {
+    const read = () => setTabState(tabFromHash());
+    window.addEventListener('hashchange', read);
+    return () => window.removeEventListener('hashchange', read);
+  }, []);
+  const setTab = (next: SystemTab) => { location.hash = next === 'overview' ? '#/system' : `#/system/${next}`; };
   const [refreshing, setRefreshing] = useState(false);
   const [toast, setToast] = useState<{ text: string; tone: 'ok' | 'warn' | 'err' } | null>(null);
 
@@ -533,7 +542,7 @@ export function SystemPage({ me }: { me: Me }) {
               <Server size={24} />
             </span>
             <div className="sys-hero-titles">
-              <h1>إدارة النظام وقاعدة البيانات</h1>
+              <h1>{TITLES[tab]}</h1>
               <p>D1 للنظام والقراءة السريعة، و R2 للملفات والنسخ الاحتياطية والأرشيف، و KV للتخزين المؤقت.</p>
             </div>
           </div>
@@ -562,43 +571,11 @@ export function SystemPage({ me }: { me: Me }) {
           </div>
         </header>
 
-        {/* ── 6-Tab Command Dock ── */}
-        <nav className="sys-tabs" role="tablist" aria-label="أقسام إدارة النظام">
-          {TABS.map((item) => {
-            const active = tab === item.id;
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                id={`sys-tab-${item.id}`}
-                aria-selected={active}
-                aria-controls={`sys-panel-${item.id}`}
-                className={`sys-tab${active ? ' is-active' : ''}`}
-                onClick={() => setTab(item.id)}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="sys-tab-pill"
-                    className="sys-tab-pill"
-                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                  />
-                )}
-                <Icon size={16} aria-hidden className="sys-tab-ico" />
-                <span className="sys-tab-lbl">{item.label}</span>
-              </button>
-            );
-          })}
-        </nav>
-
         {/* ── Tab Panels ── */}
         <AnimatePresence mode="wait">
           <motion.div
             key={tab}
             id={`sys-panel-${tab}`}
-            role="tabpanel"
-            aria-labelledby={`sys-tab-${tab}`}
             className="sys-panel-wrap"
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}

@@ -6,6 +6,7 @@ import {
   ArrowLeft, Check, ChevronLeft, ChevronRight, Flame, HandHeart, Megaphone, MoreHorizontal,
   Pencil, Plus, Search, Share2, Star, Trash2,
 } from 'lucide-react';
+import { can } from '../../access';
 import type { Me } from '../../api';
 import { PhonePageTitle } from '../../components/PhonePageTitle';
 import { browserAds, dateText, deleteAd, fetchAds, keepBrowserAds, catLabel, picture, publishAd, setDone, setFeatured, isMoved, monthOf, type Ad } from './adsStore';
@@ -40,7 +41,7 @@ export function AdsPage({ me }: { me: Me }) {
   const [editing, setEditing] = useState<Ad | 'new' | null>(null);
   const [dispensing, setDispensing] = useState(false);
   // Who records aid: the manager, delegates (families) and the health officer (patients).
-  const canDispense = me.role !== 'accountant' && (me.features.includes('families') || me.features.includes('patients'));
+  const canDispense = (me.features.includes('families') && can(me, 'families', 'edit')) || (me.features.includes('patients') && can(me, 'patients', 'edit'));
   // Back on this page the hand-out is over.
   useEffect(() => { setDispense(null); }, []);
   const [menu, setMenu] = useState<{ ad: Ad; top: number; left: number } | null>(null);
