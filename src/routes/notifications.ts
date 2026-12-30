@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono';
 import type { AppEnv } from '../env';
 import { all, fid, first, stmt } from '../lib/db';
 import { signFileLink } from './prescriptions';
-import { lateCounts } from '../lib/lateCounts';
+import { lateCounts, noticedLate } from '../lib/lateCounts';
 
 // الإشعارات: short messages to one user of the foundation (a request given to a delegate, help
 // delivered for a request of theirs). Each user reads and clears only their own.
@@ -55,7 +55,7 @@ const LIVE = `NOT (n.kind = 'member_ill' AND EXISTS (SELECT 1 FROM families f WH
 // Late subscribers, one message per delegate, by the register's own «متأخر» rule (GET /collections
 // /grid): four unpaid months of the year so far, or none of the last four. The administration sees
 // every delegate, a delegate their own. Worked out from the register, not stored, so a message goes
-// once the subscribers pay.
+// once the subscribers pay, or once each of them was sent this month's notice.
 async function lateNotes(c: Ctx) {
   const { id, role } = c.get('user');
   if (role !== 'admin' && role !== 'delegate') return [];
@@ -63,13 +63,14 @@ async function lateNotes(c: Ctx) {
   const m = now.getUTCMonth();
   if (m < 3) return [];
   const year = now.getUTCFullYear();
-  const [delegates, late] = await Promise.all([
+  const [delegates, late, noticed] = await Promise.all([
     all<{ id: number; full_name: string; avatar_key: string | null }>(c,
       "SELECT id, full_name, avatar_key FROM users WHERE foundation_id = ? AND role = 'delegate' AND active = 1 AND (? = 'admin' OR id = ?)", fid(c), role, id),
     lateCounts(c, year, m),
+    noticedLate(c, year, m),
   ]);
   const byId = new Map(delegates.map((d) => [d.id, d]));
-  const rows = late.filter((r) => byId.has(r.delegate_id)).sort((a, b) => b.late - a.late)
+  const rows = late.map((r) => ({ ...r, late: r.late - (noticed.get(r.delegate_id) ?? 0) })).filter((r) => r.late > 0 && byId.has(r.delegate_id)).sort((a, b) => b.late - a.late)
     .map((r) => ({ id: r.delegate_id, name: byId.get(r.delegate_id)!.full_name, key: byId.get(r.delegate_id)!.avatar_key, late: r.late, self: !!r.self }));
   return Promise.all(rows.map(async (r) => ({
     id: -r.id, kind: 'late', title: r.name, body: `${r.late} · ${r.self ? 'من ضمنهم المندوب' : ''}`,

@@ -28,6 +28,8 @@ interface NavItem {
   /** The page's permission (access.ts); without one, only the manager sees it, or everyone when `open`. */
   page?: Page;
   open?: true;
+  /** Reached from the settings and the quick search only, not from the side menu. */
+  offMenu?: true;
   /** Only for a delegate, or only for the others. */
   who?: 'delegate' | 'others' | 'staff';
   group: 'ads' | 'main' | 'records' | 'admin' | 'about';
@@ -38,12 +40,12 @@ interface NavItem {
 const NAV: NavItem[] = [
   // Its own section at the top: the foundation's work and promotional announcements.
   { id: 'ads', label: 'الإعلانات', icon: Megaphone, href: '#/ads', page: 'ads', group: 'ads' },
+  // Every foundation and role: search the shared register before registering or giving.
+  { id: 'beneficiaries', label: 'البحث عن المستفيدين', icon: UserRoundSearch, href: '#/beneficiaries', page: 'beneficiaries', group: 'ads' },
   { id: 'home', label: 'الرئيسية', icon: LayoutDashboard, href: '#/', page: 'home', who: 'others', group: 'main' },
   { id: 'delegates', label: 'المندوبون', icon: UsersRound, href: '#/delegates', page: 'subscribers', who: 'others', group: 'main', feature: 'subscribers' },
   // A delegate's own register; the manager reaches each delegate's register from the delegates page.
   { id: 'subscribers', label: 'سجل المشتركين', icon: Users, href: '#/', page: 'subscribers', who: 'delegate', group: 'main', feature: 'subscribers' },
-  // Every foundation and role: search the shared register before registering or giving.
-  { id: 'beneficiaries', label: 'البحث عن المستفيدين', icon: UserRoundSearch, href: '#/beneficiaries', page: 'beneficiaries', group: 'main' },
   // The manager: every family; a delegate: their own families only (the server sends only those).
   { id: 'families', label: 'العوائل المتعففة', icon: HeartHandshake, href: '#/families', page: 'families', group: 'main', feature: 'families' },
   { id: 'expenses', label: 'الحركات المالية', icon: Receipt, href: '#/expenses', page: 'expenses', group: 'records', feature: 'expenses' },
@@ -52,7 +54,7 @@ const NAV: NavItem[] = [
   { id: 'patients', label: 'المرضى', icon: HeartPulse, href: '#/patients', page: 'patients', group: 'records', feature: 'patients' },
   // A delegate's requests on the map, with the road route to each.
   { id: 'soon:requests', label: 'خريطة طلباتي', icon: MapPinned, href: '#/soon/requests', page: 'requests', who: 'delegate', group: 'main', feature: 'requests' },
-  { id: 'automation', label: 'مركز الأتمتة', icon: Bot, href: '#/automation', group: 'admin' },
+  { id: 'automation', label: 'مركز الأتمتة', icon: Bot, href: '#/automation', offMenu: true, group: 'admin' },
   // The manager opens it from the settings.
   { id: 'identity', label: 'هوية المؤسسة', icon: Building2, href: '#/identity', page: 'identity', who: 'staff', group: 'admin' },
   // The foundation itself, for everyone who signs in; the last item of the menu.
@@ -382,7 +384,7 @@ export function Shell({ me, onSignedOut, children }: Props) {
         </div>
         <nav className="rail-nav" aria-label="القائمة الرئيسية">
           {GROUPS.map((group) => {
-            const items = NAV.filter((item) => item.group === group.id && inMenu(item, me)
+            const items = NAV.filter((item) => item.group === group.id && !item.offMenu && inMenu(item, me)
               // Opened from the families page by whoever has that page.
               && !(item.id === 'patients' && familiesHavePatients(me)));
             if (items.length === 0) return null;

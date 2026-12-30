@@ -1,0 +1,33 @@
+/* The payment window: small, in the middle of the screen on every device. */
+.subpay-dlg { width: min(380px, calc(100vw - 28px)); max-width: none; height: fit-content; max-height: calc(100dvh - 28px); margin: auto; padding: 0; overflow: hidden auto; border: 1px solid var(--line); border-radius: 24px; background: var(--surface); color: var(--ink); box-shadow: 0 30px 70px -28px rgb(15 23 42 / 55%); }
+.subpay-dlg::backdrop { background: rgb(15 23 42 / 48%); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.subpay-dlg header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 13px; padding: 16px; border-bottom: 1px dashed var(--line); background: color-mix(in srgb, var(--bar-active) 7%, var(--surface)); }
+.subpay-dlg .subpay-month { display: grid; place-items: center; width: 56px; height: 60px; overflow: hidden; border-radius: 15px; background: var(--bar-active); color: #fff; line-height: 1; }
+.subpay-dlg .subpay-month b { align-self: end; font-size: 1.45rem; font-weight: 700; }
+.subpay-dlg .subpay-month small { align-self: center; font-size: .72rem; font-weight: 600; }
+.subpay-dlg.done header { background: color-mix(in srgb, var(--paid) 9%, var(--surface)); }
+.subpay-dlg.done .subpay-month { background: var(--paid); }
+.subpay-dlg h2 { margin: 0 0 3px; font-size: 1rem; font-weight: 700; line-height: 1.5; overflow-wrap: anywhere; }
+.subpay-dlg header p { margin: 0; color: var(--ink-2); font-size: .8rem; }
+.subpay-dlg .subpay-x { display: grid; place-items: center; align-self: start; width: 40px; height: 40px; border: 0; border-radius: 13px; background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink-2); cursor: pointer; }
+.subpay-dlg .subpay-body { display: grid; gap: 12px; margin: 0; padding: 16px; }
+.subpay-dlg .subpay-amount { display: grid; justify-items: center; gap: 2px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 18px; }
+.subpay-dlg .subpay-amount:focus-within, .subpay-dlg .subpay-date:focus-within { border-color: var(--bar-active); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bar-active) 16%, transparent); }
+.subpay-dlg .subpay-amount small { color: var(--ink-2); font-size: .8rem; }
+.subpay-dlg .subpay-amount input { width: 100%; min-height: 48px; padding: 0; border: 0; outline: 0; background: none; box-shadow: none; color: var(--ink); font: inherit; font-size: 2rem; font-weight: 700; text-align: center; -moz-appearance: textfield; appearance: textfield; }
+.subpay-dlg .subpay-amount input::-webkit-inner-spin-button { display: none; }
+.subpay-dlg .subpay-date { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 50px; padding: 0 14px; border: 1px solid var(--line); border-radius: 15px; font-size: .86rem; }
+.subpay-dlg .subpay-date span { display: inline-flex; align-items: center; gap: 7px; color: var(--ink-2); white-space: nowrap; }
+.subpay-dlg .subpay-date input { width: auto; min-width: 0; min-height: 44px; padding: 0; border: 0; outline: 0; background: none; box-shadow: none; color: var(--ink); font: inherit; font-weight: 700; }
+.subpay-dlg .subpay-go { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; border: 0; border-radius: 16px; background: var(--bar-active); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.subpay-dlg .subpay-go.undo { background: var(--danger-soft); color: var(--danger); }
+.subpay-dlg .subpay-go:disabled { opacity: .6; cursor: default; }
+.subpay-dlg .form-error, .subpay-dlg .hint { margin: 0; text-align: center; }
+
+/* The months of the year: a tile each, its state told by a sign and a colour, without words. */
+.sub-months-strip .sub-year { gap: 8px 5px; }
+.sub-year .sub-month { display: grid; place-content: center; justify-items: center; gap: 3px; width: 100%; min-height: 50px; padding: 0; border: 0; border-radius: 14px; background: color-mix(in srgb, var(--ink) 5%, transparent); color: var(--ink-3); font-size: .95rem; font-weight: 700; line-height: 1; cursor: pointer; }
+.sub-year .sub-month.paid { background: color-mix(in srgb, var(--paid) 15%, var(--surface)); color: var(--paid); }
+.sub-year .sub-month.overdue { background: var(--danger-soft); color: var(--danger); }
+.sub-year .sub-month.current { border: 2px solid var(--bar-active); background: none; color: var(--bar-active); }
+.sub-year .sub-month.future { opacity: 1; font-weight: 500; }

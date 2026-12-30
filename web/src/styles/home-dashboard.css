@@ -38,7 +38,8 @@ a.hd-card:focus-visible, .hd-alert:focus-visible, .hd-net-actions a:focus-visibl
 .hd-kpi-value { font-size: 28px; font-weight: 800; line-height: 1.15; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .hd-kpi-value small { font-size: 12px; font-weight: 500; color: var(--fp-ink-3); }
 .hd-kpi-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.hd-kpi-foot small { min-width: 0; font-size: 12px; color: var(--fp-ink-3); overflow-wrap: anywhere; }
+.hd-kpi-foot small { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--fp-ink-3); }
+
 .hd-delta { display: inline-flex; align-items: center; gap: 2px; flex: none; border-radius: 999px; padding: 2px 8px; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .hd-delta.is-good { background: var(--fp-emerald-soft); color: var(--fp-emerald); }
 .hd-delta.is-bad { background: var(--fp-rose-soft); color: var(--fp-rose); }
@@ -1098,3 +1099,14 @@ dialog.hd-reg-dlg::backdrop { background: rgb(10 14 30 / 50%); backdrop-filter: 
   border-bottom: 1px solid color-mix(in srgb, #38bdf8 22%, transparent);
 }
 :root:not([data-theme="dark"]) .stage .hd-reg .hd-reg-table td { border-top-color: color-mix(in srgb, #38bdf8 12%, var(--fp-border)); }
+
+/* The figures' cards on a phone: the name, its icon and the comparison each stay on one line, inside the card. */
+@media (max-width: 767px) {
+  .hd-kpis .hd-kpi { padding: 14px 12px 12px !important; }
+  .hd-kpis .hd-kpi .hd-kpi-head { gap: 4px; font-size: clamp(.7rem, 3.2vw, .84rem); white-space: nowrap; }
+  .hd-kpis .hd-kpi .hd-kpi-icon { width: 30px; height: 30px; border-radius: 10px; }
+  .hd-kpis .hd-kpi .hd-kpi-icon svg { width: 16px; height: 16px; }
+  .hd-kpis .hd-kpi .hd-kpi-foot { flex-wrap: wrap; gap: 4px; }
+  .hd-kpis .hd-kpi .hd-kpi-foot small { font-size: clamp(9.5px, 2.65vw, 12px); }
+  .hd-kpis .hd-kpi .hd-delta { gap: 1px; padding: 2px 5px; font-size: 10px; }
+}

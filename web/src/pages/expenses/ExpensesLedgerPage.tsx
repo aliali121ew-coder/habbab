@@ -338,10 +338,6 @@ function YearView({ me, year }: { me: Me; year: number }) {
         </div>
         <div className="page-actions">
           <YearSwitch year={year} />
-          <a className="btn" href="#/expenses" aria-label="رجوع إلى الحركات المالية">
-            <ArrowRight size={18} aria-hidden />
-            <span className="btn-label">الحركات المالية</span>
-          </a>
         </div>
       </div>
 

@@ -41,10 +41,8 @@
 .id-card.pages .id-show b { color: var(--acc); font-size: 2.3rem; font-weight: 800; line-height: 1.4; }
 .id-card.pages .id-show div + div b { color: var(--ink-2); }
 
-/* nine parts: the sign-in page takes two places, so the rows stay full */
-.id-grid.nine { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.id-card.signin { grid-column: span 2; }
-.id-grid { grid-auto-flow: dense; }
+/* ten parts: two full rows of five */
+.id-grid.ten { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .id-card.signin .id-show { position: relative; padding: 0; }
 .id-login { display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: 1.15fr 1fr; flex: 1; overflow: hidden; width: 100%; min-height: 230px; border-radius: 18px; background: #fbf9f4; }
 .id-login-side { min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-width: 0; padding: 16px; background: radial-gradient(100% 90% at 50% 25%, #24407f, #0d1a40 80%); color: #dbe3f3; text-align: center; }
@@ -60,9 +58,8 @@
 .id-card .id-login-side img { flex-basis: 84px; }
 .id-card .id-login-side b { font-size: .84rem; }
 .id-card .id-login-side :is(strong, span) { font-size: .68rem; }
-.id-card .id-login-form { gap: 9px; padding: 14px 22px; }
-.id-card .id-login-form b { font-size: .84rem; }
-.id-card .id-login-form i { height: 20px; }
+.id-card .id-login { grid-template-columns: minmax(0, 1fr); }
+.id-card .id-login-form { display: none; }
 
 /* one image */
 .id-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
@@ -162,6 +159,28 @@
 .id-banner b { font-size: 1.05rem; line-height: 1.8; text-align: center; }
 .id-banner img { flex: none; width: 170px; height: 170px; object-fit: contain; }
 
+/* the late notice: its words, the sheet as it arrives, and the pictures it takes */
+.id-notice { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, .9fr); gap: 18px; align-content: stretch; }
+.id-notice > .am-save { grid-column: 1 / -1; }
+.id-notice-words { display: flex; flex-direction: column; gap: 14px; }
+.id-notice-words > .grow { flex: 1; grid-template-rows: auto minmax(0, 1fr); }
+.id-notice-look { display: grid; gap: 12px; }
+.id-form .id-notice-text { height: 100%; min-height: 330px; line-height: 1.95; resize: vertical; }
+.id-words { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.id-words > span { font-size: .82rem; font-weight: 700; }
+.id-words button { min-height: 38px; padding: 4px 14px; border: 1px solid var(--line); border-radius: 999px; background: color-mix(in srgb, var(--acc) 10%, var(--surface)); color: var(--ink); font: inherit; font-size: .82rem; font-weight: 700; cursor: pointer; }
+.id-words .gold { border-color: #d9b45a; background: color-mix(in srgb, #e9c46a 26%, var(--surface)); }
+.id-shows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.id-shows > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; padding: 4px 14px; border: 1px solid var(--line); border-radius: 12px; font-size: .88rem; font-weight: 600; }
+.id-colours { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.id-form .id-colours label { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 12px; font-size: .84rem; font-weight: 600; }
+.id-form .id-colours input { flex: none; width: 34px; min-height: 34px; height: 34px; padding: 2px; border-radius: 9px; cursor: pointer; }
+.id-first { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; }
+.id-notice-mini { position: relative; overflow: hidden; width: 100%; aspect-ratio: 1127 / 1490; border-radius: 16px; background: #06291f; }
+.id-notice-mini .late-notice { position: absolute; left: 0; top: 0; transform: scale(var(--by)) translate(-488px, -165px); transform-origin: 0 0; }
+.id-card.notice .id-show { align-items: flex-start; padding: 16px 16px 0; background: #0b3a2c; }
+.id-card.notice .id-notice-mini { border-radius: 12px 12px 0 0; }
+
 /* the map of pages */
 .id-links { display: flex; flex-wrap: wrap; gap: 7px; }
 .id-links a { display: inline-flex; align-items: center; min-height: 34px; padding-inline: 13px; border-radius: 999px; background: color-mix(in srgb, var(--acc) 12%, var(--surface)); color: color-mix(in srgb, var(--acc) 82%, var(--ink)); font-size: .8rem; font-weight: 700; white-space: nowrap; }
@@ -172,10 +191,15 @@
   .id .id-show { flex: 1 1 0px; height: 0; }
   .id > :is(.id-two, .id-three) { min-height: calc(100dvh - 180px); }
 }
+@media (max-width: 1500px) {
+  .id-notice { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .id-notice > .id-stack + .id-stack { grid-column: 1 / -1; flex-direction: row; }
+  .id-notice > .id-stack + .id-stack > * { flex: 1; }
+}
 @media (max-width: 1180px) {
   .id-hero { grid-template-columns: auto auto minmax(0, 1fr); }
   .id-done { grid-column: 1 / -1; }
-  .id-grid, .id-grid.nine, .id-three, .id-works > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .id-grid, .id-grid.ten, .id-three, .id-works > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 767px) {
   .id-hero { position: relative; grid-template-columns: auto minmax(0, 1fr); gap: 12px 14px; padding: 16px; }
@@ -184,9 +208,9 @@
   .am .id-hero h1 { font-size: 1.05rem; }
   .id-hero .am-hero-back::after { content: ""; position: absolute; inset: -5px; }
   .am .id-hero p { font-size: .8rem; }
-  .id-two, .id-three, .id-about, .id-works > div { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .id-notice > .id-stack + .id-stack { flex-direction: column; }
+  .id-two, .id-three, .id-notice, .id-about, .id-works > div { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .id-grid { gap: 12px; }
-  .id-card.signin .id-show { height: 180px; }
   .id-show { height: 132px; padding: 12px; }
   .id-foot { gap: 4px; padding: 11px 12px; }
   .id-foot h2 { font-size: .95rem; }
@@ -219,7 +243,7 @@
 
 /* five in a row on a small computer: the titles stay whole */
 @media (min-width: 1181px) and (max-width: 1500px) {
-  .nine .id-foot { padding-inline: 14px; gap: 6px; }
-  .nine .id-foot h2 { font-size: .98rem; }
-  .nine .id-card.pages .id-foot > svg:first-child { display: none; }
+  .ten .id-foot { padding-inline: 14px; gap: 6px; }
+  .ten .id-foot h2 { font-size: .98rem; }
+  .ten .id-card.pages .id-foot > svg:first-child { display: none; }
 }

@@ -1,8 +1,10 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { CalendarDays, Check, Undo2, X } from 'lucide-react';
 import { api, ApiError, type GridRow, type Me } from '../../api';
 import { queuePayment } from '../../paymentQueue';
-import { Modal } from '../../components/Modal';
-import { MONTH_NAMES, formatNumber, today } from '../../format';
+import { BackToClose } from '../../components/useBackToClose';
+import { formatNumber, today } from '../../format';
+import './payment.css';
 
 export interface PaymentTarget {
   row: GridRow;
@@ -18,6 +20,23 @@ interface Props {
   onDone: (paid: boolean) => void;
 }
 
+// The window itself: the month as a calendar leaf, who pays, and what is being done.
+function Shell({ title, name, month, year, done = false, onClose, children }: { title: string; name: string; month: number; year: number; done?: boolean; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => { if (!ref.current?.open) ref.current?.showModal(); }, []);
+  return (
+    <dialog ref={ref} className={`subpay-dlg${done ? ' done' : ''}`} dir="rtl" aria-label={title} onClose={onClose} onClick={(e) => { if (e.target === ref.current) ref.current.close(); }}>
+      <BackToClose onClose={() => ref.current?.close()} />
+      <header>
+        <span className="subpay-month" role="img" aria-label={`شهر ${month + 1} سنة ${year}`}><b>{month + 1}</b><small>{year}</small></span>
+        <div><h2>{name}</h2><p>{title}</p></div>
+        <button type="button" className="subpay-x" aria-label="إغلاق" onClick={() => ref.current?.close()}><X size={18} aria-hidden /></button>
+      </header>
+      {children}
+    </dialog>
+  );
+}
+
 export function PaymentDialog({ me, year, target, onClose, onDone }: Props) {
   const { row, month, paid } = target;
   const [amount, setAmount] = useState(String(row.monthly_fee || ''));
@@ -25,7 +44,6 @@ export function PaymentDialog({ me, year, target, onClose, onDone }: Props) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const period = `${year}-${String(month + 1).padStart(2, '0')}`;
-  const monthLabel = `${MONTH_NAMES[month]} ${year}`;
 
   const run = async (action: () => Promise<unknown>, result: boolean) => {
     if (busy) return;
@@ -70,42 +88,36 @@ export function PaymentDialog({ me, year, target, onClose, onDone }: Props) {
     body: { subscriber_id: row.id, period },
   }), false);
 
+  const problem = error && <p className="form-error" role="alert">{error}</p>;
   if (paid) {
     return (
-      <Modal title="تسديد مسجل" onClose={onClose}>
-        <dl className="facts">
-          <div><dt>المشترك</dt><dd>{row.full_name}</dd></div>
-          <div><dt>الشهر</dt><dd>{monthLabel}</dd></div>
-          <div><dt>الحالة</dt><dd>مسدد</dd></div>
-        </dl>
-        {error && <p className="form-error" role="alert">{error}</p>}
-        {me.role === 'admin'
-          ? <button type="button" className="btn danger block" disabled={busy} onClick={undo}>إلغاء هذا التسديد</button>
-          : <p className="hint">لإلغاء تسديد سُجل بالخطأ تواصل مع المدير العام.</p>}
-      </Modal>
+      <Shell title="تسديد مسجل" name={row.full_name} month={month} year={year} done onClose={onClose}>
+        <div className="subpay-body">
+          {problem}
+          {me.role === 'admin'
+            ? <button type="button" className="subpay-go undo" disabled={busy} onClick={undo}><Undo2 size={17} aria-hidden /> {busy ? 'جارٍ الإلغاء…' : 'إلغاء هذا التسديد'}</button>
+            : <p className="hint">لإلغاء تسديد سُجل بالخطأ تواصل مع المدير العام.</p>}
+        </div>
+      </Shell>
     );
   }
 
   return (
-    <Modal title="تسجيل تسديد" onClose={onClose}>
-      <form className="form" onSubmit={pay}>
-        <dl className="facts">
-          <div><dt>المشترك</dt><dd>{row.full_name}</dd></div>
-          <div><dt>الشهر</dt><dd>{monthLabel}</dd></div>
-        </dl>
-        <label className="field">
-          <span>المبلغ ({me.currency})</span>
+    <Shell title="تسجيل تسديد" name={row.full_name} month={month} year={year} onClose={onClose}>
+      <form className="subpay-body" onSubmit={pay}>
+        <label className="subpay-amount">
+          <small>المبلغ ({me.currency})</small>
           <input type="number" inputMode="numeric" min={1} value={amount} onChange={(event) => setAmount(event.target.value)} dir="ltr" required />
         </label>
-        <label className="field">
-          <span>تاريخ الاستلام</span>
+        <label className="subpay-date">
+          <span><CalendarDays size={16} aria-hidden /> تاريخ الاستلام</span>
           <input type="date" value={date} onChange={(event) => setDate(event.target.value)} dir="ltr" required />
         </label>
-        {error && <p className="form-error" role="alert">{error}</p>}
-        <button type="submit" className="btn primary block" disabled={busy}>
-          {busy ? 'جارٍ الحفظ…' : `تأكيد تسديد ${amount ? formatNumber(Number(amount)) : ''} ${me.currency}`}
+        {problem}
+        <button type="submit" className="subpay-go" disabled={busy}>
+          <Check size={18} aria-hidden /> {busy ? 'جارٍ الحفظ…' : `تأكيد تسديد ${amount ? formatNumber(Number(amount)) : ''} ${me.currency}`}
         </button>
       </form>
-    </Modal>
+    </Shell>
   );
 }

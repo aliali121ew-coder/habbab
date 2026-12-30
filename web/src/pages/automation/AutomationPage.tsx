@@ -1,12 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { ArrowRight, Ban, BellRing, Bot, CalendarClock, ChevronLeft, Clock, FlaskConical, History, PlugZap, Share2, Smartphone, TriangleAlert } from 'lucide-react';
+import { ArrowRight, Ban, BellRing, Bot, CalendarClock, ChevronLeft, Clock, FlaskConical, History, PlugZap, Power, Share2, Smartphone, TriangleAlert } from 'lucide-react';
 import { useBranding } from '../../branding';
 import { DeleteConfirm } from '../../components/DeleteConfirm';
 import { NetworkIcon, NETWORKS } from '../../social';
 import { sender, type SenderState } from './sender';
 import { clock, JOB, REASON } from './labels';
 import { Switch } from './parts';
-import { ControlContext, useControl, useSenderState } from './useSender';
+import { ControlContext, useSenderState } from './useSender';
 import { Blocks } from './Blocks';
 import { Events } from './Events';
 import { Hours } from './Hours';
@@ -70,49 +70,82 @@ export function AutomationPage() {
             {section.facts && typeof state === 'object' && <dl className={`am-facts ${section.id}`}>{section.facts(state).map(([name, value]) => <div key={name}><dt>{name}</dt><dd><bdi>{value}</bdi></dd></div>)}</dl>}
           </header>
         )}
-      {!section && (state === undefined || typeof state === 'string') && <h1 className="am-h1">مركز الأتمتة</h1>}
+      {!section && (state === undefined || (typeof state === 'string' && state)) && <h1 className="am-h1">مركز الأتمتة</h1>}
       {error && <p className="am-error" role="alert"><TriangleAlert size={17} aria-hidden /> {error}</p>}
       {section && OWN.includes(section) ? section.page() : state === undefined ? <p className="am-wait">جارٍ الاتصال ببرنامج الإرسال…</p>
-        : typeof state === 'string' ? <Offline why={state} />
-          : <ControlContext.Provider value={{ state, act }}>{section ? section.page() : <Overview />}</ControlContext.Provider>}
+        : typeof state === 'string' ? (section || state ? <Offline why={state} /> : <Overview state={null} act={act} />)
+          : <ControlContext.Provider value={{ state, act }}>{section ? section.page() : <Overview state={state} act={act} />}</ControlContext.Provider>}
     </div>
   );
 }
 
+// How long a start may take before the page says it did not work.
+const START_MS = 15_000;
+
+/** Opens the program when it is not running at all (after the computer restarts). It lives on the
+ *  foundation's Windows computer; a phone has nothing to start. */
+function useStart() {
+  const [step, setStep] = useState<'' | 'starting' | 'failed'>('');
+  useEffect(() => {
+    if (step !== 'starting') return;
+    const timer = window.setTimeout(() => setStep('failed'), START_MS);
+    return () => window.clearTimeout(timer);
+  }, [step]);
+  const here = /Windows/.test(navigator.userAgent);
+  return {
+    here,
+    starting: step === 'starting',
+    start: () => { setStep('starting'); window.location.href = 'ahbab-sender:start'; },
+    hint: !here ? 'يُشغَّل الإرسال من كمبيوتر المؤسسة.'
+      : step === 'failed' ? 'لم يعمل. في أول مرة على هذا الكمبيوتر، افتح ملف «تشغيل الإرسال» من مجلد wa-sender مرة واحدة.'
+        : step === 'starting' ? 'جارٍ التشغيل… إذا سألك المتصفح، اضغط «فتح».' : 'لا تخرج أي رسالة وهو متوقف.',
+  };
+}
+
 function Offline({ why }: { why: string }) {
+  const { here, starting, start, hint } = useStart();
   return (
     <section className="am-card am-offline">
       <PlugZap size={44} aria-hidden />
-      <h2>{why || 'برنامج الإرسال متوقف على هذا الجهاز'}</h2>
-      {!why && <ol><li>افتح مجلد <bdi>wa-sender</bdi> على كمبيوتر المؤسسة</li><li>اضغط مرتين على ملف «تشغيل الإرسال»</li><li>اترك نافذته مفتوحة، فتعمل هذه الصفحة وحدها</li></ol>}
+      <h2>{why || 'الإرسال متوقف'}</h2>
+      {!why && here && <button type="button" className="btn primary" disabled={starting} onClick={start}><Power size={18} aria-hidden /> {starting ? 'جارٍ التشغيل…' : 'تشغيل الإرسال'}</button>}
+      {!why && <p role="status">{hint}</p>}
     </section>
   );
 }
 
-function Overview() {
-  const { state, act } = useControl();
-  const { settings: s, counts, reason } = state;
+// Without the program (state null) the page stays as it is, its figures unknown and sending off.
+const NOTHING: Pick<SenderState, 'power' | 'settings' | 'counts' | 'reason' | 'jobs'> = {
+  power: false, reason: 'stopped', jobs: [], counts: { waiting: 0, sentToday: 0, failed: 0 },
+  settings: { on: false, dryRun: false, from: '', to: '', days: [], gapSec: 0, dailyCap: 0 },
+};
+
+function Overview({ state, act }: { state: SenderState | null; act: (path: string, body?: object) => Promise<boolean> }) {
+  const { settings: s, counts, reason, power, jobs } = state ?? NOTHING;
+  const program = useStart();
+  const figure = (n: number) => (state ? n : '—');
   const [asking, setAsking] = useState(false);
   const running = reason === '' || reason === 'busy';
   const { social = {} } = useBranding();
-  const recent = state.jobs.slice(0, 3);
+  const recent = jobs.slice(0, 3);
   return (
     <>
-      <section className={`am-hero ${running ? 'on' : s.on ? 'held' : 'off'}`}>
+      <section className={`am-hero ${running ? 'on' : power && s.on ? 'held' : 'off'}`}>
         <a className="am-hero-back" href="#/soon/settings" aria-label="رجوع إلى الإعدادات" title="الإعدادات"><ArrowRight size={20} aria-hidden /></a>
         <span className="am-hero-icon" aria-hidden><Bot size={34} /></span>
         <div className="am-hero-text">
           <div><h1>مركز الأتمتة</h1><b role="status">{running ? (s.dryRun ? 'تعمل في وضع التجربة' : 'تعمل الآن') : REASON[reason]}</b></div>
-          <p>{!s.on ? 'لا يُرسل شيء تلقائياً حتى تشغّلها.' : running ? (s.dryRun ? 'كل شيء يُنفَّذ ويُسجَّل، ولا تصل رسالة إلى أحد.' : 'الرسائل تخرج من رقم المؤسسة في موعدها.') : 'الرسائل تنتظر في الطابور ولا تضيع.'}</p>
+          <p>{!state ? program.hint : !power ? 'لا تخرج أي رسالة حتى تشغّله، وما في الطابور يبقى محفوظاً.' : !s.on ? 'لا يُرسل شيء تلقائياً حتى تشغّلها.' : running ? (s.dryRun ? 'كل شيء يُنفَّذ ويُسجَّل، ولا تصل رسالة إلى أحد.' : 'الرسائل تخرج من رقم المؤسسة في موعدها.') : 'الرسائل تنتظر في الطابور ولا تضيع.'}</p>
         </div>
         <dl>
-          <div><dt>أُرسل اليوم</dt><dd>{counts.sentToday}<small> من {s.dailyCap}</small></dd><i aria-hidden><i style={{ width: `${Math.min(100, (counts.sentToday / s.dailyCap) * 100)}%` }} /></i></div>
-          <div><dt>بالانتظار</dt><dd>{counts.waiting}</dd></div>
-          <div className={counts.failed ? 'bad' : ''}><dt>فشل</dt><dd>{counts.failed}</dd></div>
+          <div><dt>أُرسل اليوم</dt><dd>{figure(counts.sentToday)}{state && <small> من {s.dailyCap}</small>}</dd><i aria-hidden><i style={{ width: `${Math.min(100, (counts.sentToday / (s.dailyCap || 1)) * 100)}%` }} /></i></div>
+          <div><dt>بالانتظار</dt><dd>{figure(counts.waiting)}</dd></div>
+          <div className={counts.failed ? 'bad' : ''}><dt>فشل</dt><dd>{figure(counts.failed)}</dd></div>
         </dl>
         <div className="am-hero-switches">
-          <label><span>تشغيل الأتمتة</span><Switch on={s.on} label="تشغيل الأتمتة" onChange={(on) => void act('/settings', { on })} /></label>
-          <label><span><FlaskConical size={15} aria-hidden /> وضع التجربة</span><Switch on={s.dryRun} label="وضع التجربة" onChange={(on) => (on ? void act('/settings', { dryRun: true }) : setAsking(true))} /></label>
+          <label><span><Power size={15} aria-hidden /> برنامج الإرسال</span><Switch on={power} label="برنامج الإرسال" disabled={!state && (!program.here || program.starting)} onChange={(on) => (state ? void act('/power', { on }) : program.start())} /></label>
+          <label><span>تشغيل الأتمتة</span><Switch on={s.on} disabled={!state} label="تشغيل الأتمتة" onChange={(on) => void act('/settings', { on })} /></label>
+          <label><span><FlaskConical size={15} aria-hidden /> وضع التجربة</span><Switch on={s.dryRun} disabled={!state} label="وضع التجربة" onChange={(on) => (on ? void act('/settings', { dryRun: true }) : setAsking(true))} /></label>
         </div>
       </section>
 
@@ -126,8 +159,8 @@ function Overview() {
         ))}
       </div>
       <div className="am-panels">
-        <section className="am-card am-side">
-          <header><Share2 size={19} aria-hidden /><h3>ربط التواصل الاجتماعي</h3><a href="#/automation/social">الحسابات</a><a className="btn primary" href="#/automation/publish">النشر التلقائي</a></header>
+        <section className="am-card am-side am-social">
+          <header><div className="am-side-title"><Share2 size={19} aria-hidden /><h3>ربط التواصل الاجتماعي</h3></div><small className="am-side-count">{NETWORKS.filter((n) => social[n.id]).length} من {NETWORKS.length}</small><a href="#/automation/social">الحسابات</a><a className="btn primary" href="#/automation/publish">النشر التلقائي</a></header>
           <ul className="am-net-list">
             {NETWORKS.map((n) => {
               const url = social[n.id];
@@ -141,10 +174,10 @@ function Overview() {
             })}
           </ul>
         </section>
-        <section className="am-card am-side">
-          <header><History size={19} aria-hidden /><h3>آخر الرسائل</h3><a href="#/automation/log">السجل كاملاً</a></header>
+        <section className="am-card am-side am-recent">
+          <header><div className="am-side-title"><History size={19} aria-hidden /><h3>آخر الرسائل</h3></div><a href="#/automation/log">السجل كاملاً</a></header>
           {recent.length ? <ul>{recent.map((j) => <li key={j.id}><a href="#/automation/log"><b>{j.person.name || j.title}</b><span className={`am-badge ${j.state}`}>{JOB[j.state]}</span><bdi>{clock(j.at)}</bdi></a></li>)}</ul>
-            : <div className="am-none"><History size={34} strokeWidth={1.5} aria-hidden /><p>لم يُرسل شيء بعد</p></div>}
+            : <div className="am-none"><History size={34} strokeWidth={1.5} aria-hidden /><p>{state ? 'لم يُرسل شيء بعد' : 'يظهر السجل بعد تشغيل الإرسال'}</p></div>}
         </section>
       </div>
       <p className="am-note">تعمل الأتمتة ما دام التطبيق مفتوحاً بحساب المدير على هذا الكمبيوتر، وبرنامج الإرسال شغّالاً.</p>

@@ -13,6 +13,18 @@ interface Saved { version: string; at: number; wait: number; rows: LateRow[] }
 // the names has changed. Only then is it counted again.
 const BIG = 5000;
 
+/** Of those late, how many were already sent this month's notice, per delegate. Reads only who was sent one. */
+export async function noticedLate(c: Context<AppEnv>, year: number, month: number): Promise<Map<number, number>> {
+  const rows = await all<{ delegate_id: number; n: number }>(c,
+    `SELECT s.delegate_id, COUNT(*) AS n FROM late_notices l
+     CROSS JOIN subscribers s ON s.id = l.subscriber_id
+     LEFT JOIN subscriber_year y ON y.subscriber_id = s.id AND y.year = ?
+     WHERE l.foundation_id = ? AND l.period = ? AND s.foundation_id = l.foundation_id AND s.status = 'alive' AND s.deleted_at IS NULL
+       AND s.delegate_id IS NOT NULL AND ${lateSql(month)}
+     GROUP BY s.delegate_id`, year, fid(c), `${year}-${String(month + 1).padStart(2, '0')}`);
+  return new Map(rows.map((r) => [r.delegate_id, r.n]));
+}
+
 export async function lateCounts(c: Context<AppEnv>, year: number, month: number): Promise<LateRow[]> {
   const key = `late:v1:${fid(c)}:${year}-${month}`;
   const saved = await c.env.CACHE.get<Saved>(key, 'json');

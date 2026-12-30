@@ -163,7 +163,7 @@ export function SettingsPage({ me }: { me: Me }) {
         <button type="button" className="btn primary sh-org-btn" onClick={() => { location.hash = '#/identity'; }}><Building2 size={16} aria-hidden /> بيانات المؤسسة</button>
       </section>
 
-      <label className="sh-search"><Search size={18} aria-hidden /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ابحث في الإعدادات: «المستخدمون»، «الختم»، «إيقاف صفحة»…" /></label>
+      <label className="sh-search"><Search size={18} aria-hidden /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ابحث في الإعدادات…" aria-label="بحث في الإعدادات" /></label>
 
       {groups.map((g) => {
         const list = shown.filter((c) => c.group === g.id);

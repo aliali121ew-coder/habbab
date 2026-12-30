@@ -20,6 +20,7 @@
 .yl-switch .icon-btn { display: grid; place-items: center; width: 30px; height: 100%; border: 0; border-radius: 9px; background: transparent; color: var(--yl-theme); }
 .yl-switch a.icon-btn:hover { background: var(--yl-soft); }
 .yl-switch span.icon-btn { opacity: .3; }
+@media (max-width: 767px) { .page-actions > .yl-switch:only-child { justify-content: space-between; } }
 .yl-switch strong { min-width: 58px; padding-inline: 4px; text-align: center; font-size: .95rem; font-weight: 700; color: var(--ink); white-space: nowrap; }
 
 /* ── Summary cards ─────────────────────────────────────────────── */

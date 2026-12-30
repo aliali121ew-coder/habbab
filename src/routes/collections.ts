@@ -28,12 +28,31 @@ interface GridRow {
   family_size: number;
   monthly_fee: number;
   paid_mask: number | null;
+  month_due: number;
 }
 
 // One primary-key probe per listed row, and year is its bound parameter. A second
 // query with IN cost about 86 rows a page; this costs 60.
 const GRID_COLUMNS = `id, full_name, phone, status, delegate_id, family_size, monthly_fee,
   (SELECT paid_mask FROM subscriber_year WHERE subscriber_id = subscribers.id AND year = ?) AS paid_mask`;
+
+// The last month that has passed whole, e.g. 2026-11 during December.
+function passedMonth() {
+  const now = new Date();
+  const at = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
+  return { year: at.getUTCFullYear(), month: at.getUTCMonth(), period: at.toISOString().slice(0, 7) };
+}
+
+// `month_due`: the month that has just passed was not paid, and this user has not opened the subscriber
+// since. Shown in this year's register only. The figures written in are the server's own, not a request's.
+function gridColumns(c: Context<AppEnv>, year: number) {
+  if (year !== new Date().getUTCFullYear()) return `${GRID_COLUMNS}, 0 AS month_due`;
+  const { year: y, month, period } = passedMonth();
+  return `${GRID_COLUMNS},
+  (status = 'alive' AND monthly_fee > 0
+    AND (COALESCE((SELECT paid_mask FROM subscriber_year WHERE subscriber_id = subscribers.id AND year = ${y}), 0) >> ${month}) & 1 = 0
+    AND COALESCE((SELECT period FROM unpaid_seen WHERE user_id = ${Number(c.get('user').id)} AND subscriber_id = subscribers.id), '') < '${period}') AS month_due`;
+}
 
 const isDelegate = (c: Context<AppEnv>) => c.get('user').role === 'delegate';
 
@@ -284,10 +303,10 @@ collections.get('/grid', async (c) => {
   }
 
   const rows = delegateId !== null
-    ? await all<GridRow>(c, `SELECT ${GRID_COLUMNS} FROM subscribers
+    ? await all<GridRow>(c, `SELECT ${gridColumns(c, year)} FROM subscribers
         WHERE delegate_id = ? AND +foundation_id = ? AND status = ? AND deleted_at IS NULL AND id < ?${maskExpr} ORDER BY id DESC LIMIT ${PAGE_SIZE}`,
         year, delegateId, fid(c), status, cursor, ...maskParams)
-    : await all<GridRow>(c, `SELECT ${GRID_COLUMNS} FROM subscribers
+    : await all<GridRow>(c, `SELECT ${gridColumns(c, year)} FROM subscribers
         WHERE foundation_id = ? AND status = ? AND deleted_at IS NULL AND id < ?${maskExpr} ORDER BY id DESC LIMIT ${PAGE_SIZE}`,
         year, fid(c), status, cursor, ...maskParams);
   const toItem = gridItem(year);
@@ -359,10 +378,10 @@ collections.post('/search', async (c) => {
   // A scanned barcode is the subscriber's FM serial.
   const scanned = /^fm-?(\d{1,12})$/i.exec(body.q);
   const rows = scanned
-    ? await all<GridRow>(c, `SELECT ${GRID_COLUMNS} FROM subscribers
+    ? await all<GridRow>(c, `SELECT ${gridColumns(c, body.year)} FROM subscribers
         WHERE id = (SELECT src_id FROM fm_serials WHERE src = 's' AND n = ?) AND foundation_id = ? AND deleted_at IS NULL${delegate === null ? '' : ' AND delegate_id = ?'}`,
         body.year, Number(scanned[1]), fid(c), ...(delegate === null ? [] : [delegate]))
-    : await searchRows<GridRow>(c, GRID_COLUMNS, body.q, body.status, delegate, [body.year]);
+    : await searchRows<GridRow>(c, gridColumns(c, body.year), body.q, body.status, delegate, [body.year]);
   const toItem = gridItem(body.year);
   return c.json({ items: rows.map(toItem), next: null });
 });
@@ -447,6 +466,26 @@ collections.post('/subscriber/:id/whatsapp', requireRole('admin'), async (c) => 
   const phone = whatsappNumber(row.phone);
   await batch(c, [auditStmt(c, 'reveal_phone', 'subscriber', id, auditDetail(row.full_name, undefined, 'واتساب'))]);
   return c.json({ phone });
+});
+
+// The late notice went out: the subscriber leaves the bell's late count for the rest of this month.
+collections.post('/subscriber/:id/notified', requireRole('admin'), async (c) => {
+  const id = idParam(c.req.param('id'));
+  await batch(c, [stmt(c, `INSERT INTO late_notices (foundation_id, period, subscriber_id, created_by)
+    SELECT foundation_id, ?, id, ? FROM subscribers WHERE id = ? AND foundation_id = ? AND deleted_at IS NULL
+    ON CONFLICT DO NOTHING`, currentMonth(), c.get('user').id, id, fid(c))]);
+  return c.json({ ok: true });
+});
+
+// The subscriber was opened: this user's mark for the unpaid month goes, until another month passes.
+collections.post('/subscriber/:id/seen', async (c) => {
+  const id = idParam(c.req.param('id'));
+  const user = c.get('user');
+  await batch(c, [stmt(c, `INSERT INTO unpaid_seen (foundation_id, user_id, subscriber_id, period)
+    SELECT foundation_id, ?, id, ? FROM subscribers WHERE id = ? AND foundation_id = ? AND deleted_at IS NULL AND (? <> 'delegate' OR delegate_id = ?)
+    ON CONFLICT (user_id, subscriber_id) DO UPDATE SET period = excluded.period`,
+    user.id, passedMonth().period, id, fid(c), user.role, user.id)]);
+  return c.json({ ok: true });
 });
 
 // The delegate's own number, for sending them their register. Admin only, and audited.

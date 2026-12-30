@@ -70,7 +70,7 @@ export function Signatures({ me }: { me: Me }) {
 }
 
 /** The images a sheet or a file also takes, each a way to its own section. */
-function Rest() {
+export function Rest({ contact = false }: { contact?: boolean }) {
   const { logo, stamp, signature, signature2 } = useBranding();
   return (
     <section className="am-card id-rest">
@@ -80,6 +80,7 @@ function Rest() {
           <a key={id} href={`#/identity/${id}`}><span className={id}>{images.map((src, at) => src && <img key={at} src={src} alt="" />)}</span><b>{name}</b></a>
         ))}
       </div>
+      {contact && <a className="btn" href="#/identity/print">الأرقام والعنوان</a>}
     </section>
   );
 }

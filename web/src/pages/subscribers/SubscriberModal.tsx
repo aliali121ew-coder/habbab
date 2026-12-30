@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CalendarCheck, Check, CreditCard, FileText, Printer, ShieldCheck, X, CalendarDays, HandHeart, IdCard, ScanLine } from 'lucide-react';
+import { CalendarCheck, Check, CircleAlert, Clock, CreditCard, Printer, ShieldCheck, X, CalendarDays, HandHeart, IdCard, ScanLine } from 'lucide-react';
 import { api, type DelegateSummary, type GridRow, type Me, type SubscriberDetail } from '../../api';
-import { MONTH_NAMES, MONTH_STATE_LABELS, formatNumber, initialOf, isPaid, monthState } from '../../format';
+import { MONTH_NAMES, MONTH_STATE_LABELS, formatNumber, initialOf, isPaid, monthState, today } from '../../format';
 import { PaymentDialog, type PaymentTarget } from './PaymentDialog';
 import { PrintSheetModal } from './PrintSheetModal';
 import { SubscriberInfo } from './SubscriberInfo';
@@ -61,6 +61,25 @@ export function isOverdueFourMonths(mask: number, currentMonth: number | null): 
 export function formatDateSlash(dateStr: string | null | undefined): string {
   if (!dateStr) return 'لا يوجد تسديد';
   return dateStr.slice(0, 10).replace(/-/g, '/');
+}
+
+/** The sign of a month's state, so it is not told by colour alone. A month still ahead has none. */
+function MonthMark({ state }: { state: string }) {
+  if (state === 'paid') return <Check size={14} strokeWidth={3} aria-hidden />;
+  if (state === 'overdue') return <X size={14} strokeWidth={3} aria-hidden />;
+  return state === 'current' ? <Clock size={13} strokeWidth={2.6} aria-hidden /> : null;
+}
+
+const monthsText = (n: number) => (n === 1 ? 'شهر واحد' : n === 2 ? 'شهران' : `${n} ${n <= 10 ? 'أشهر' : 'شهراً'}`);
+
+/** How long ago a day was, in words; nothing for a day still ahead. */
+function daysAgo(day: string): string {
+  const n = Math.round((Date.parse(today()) - Date.parse(day.slice(0, 10))) / 86_400_000);
+  if (!(n >= 0)) return '';
+  if (n < 3) return ['اليوم', 'أمس', 'قبل يومين'][n]!;
+  if (n < 60) return `قبل ${n} ${n <= 10 ? 'أيام' : 'يوماً'}`;
+  const months = Math.floor(n / 30);
+  return `قبل ${months === 2 ? 'شهرين' : monthsText(months)}`;
 }
 
 interface Props {
@@ -127,8 +146,6 @@ export function SubscriberModal({
   // «تسجيل دفعة» opens the earliest unpaid month; any other month is a tap on the strip above.
   const nextUnpaid = MONTHS.find((m) => !isPaid(row.paid_mask, m)) ?? -1;
 
-  const stateLabel = (state: string) => MONTH_STATE_LABELS[state as keyof typeof MONTH_STATE_LABELS];
-
   // Rendered on the page body: inside the glass register card (backdrop-filter) a fixed overlay
   // is placed against the card instead of the screen, so on a phone the sheet landed off-screen.
   return createPortal(
@@ -153,7 +170,7 @@ export function SubscriberModal({
                 {row.full_name}
                 <span className={`sub-status ${row.status === 'alive' ? 'alive' : 'deceased'}`}>{row.status === 'alive' ? 'حي' : 'متوفى'}</span>
               </h2>
-              <p>{detail?.code ? <>التسلسل <bdi dir="ltr">{detail.code}</bdi></> : <>رقم السجل <bdi>#{row.id}</bdi></>} · {resolvedDelegate}</p>
+              {detail && !detail.code && <p>رقم السجل <bdi>#{row.id}</bdi></p>}
             </div>
             <div className="sub-hero-actions">
               <button type="button" className="sub-hero-btn" onClick={() => setShowPrint(true)}>
@@ -201,49 +218,42 @@ export function SubscriberModal({
               {showCode && detail?.code && <CodeDialog value={detail.code} name={row.full_name} onClose={() => setShowCode(false)} />}
               <dl className="sub-figures">
                 <div>
-                  <dt><CreditCard size={14} aria-hidden /> فئة الاشتراك</dt>
+                  <dt>فئة الاشتراك</dt><span className="fig-mark" aria-hidden><CreditCard size={17} /></span>
                   <dd>{tier.label}</dd>
-                  <small>{tier.amount} شهرياً</small>
+                  <small>{tier.amount}{row.monthly_fee > 0 && ' شهرياً'}</small>
                 </div>
                 <div>
-                  <dt><CalendarCheck size={14} aria-hidden /> آخر تسديد</dt>
-                  <dd><bdi>{formatDateSlash(latestPayment)}</bdi></dd>
-                  <small>{paidCount > 0 ? `${formatNumber(paidCount)} أشهر مسددة` : `لا تسديد في ${year}`}</small>
+                  <dt>آخر تسديد</dt><span className="fig-mark" aria-hidden><CalendarCheck size={17} /></span>
+                  <dd>{latestPayment ? <bdi>{formatDateSlash(latestPayment)}</bdi> : 'لا يوجد'}</dd>
+                  <small>{latestPayment ? daysAgo(latestPayment) : `لا تسديد في ${year}`}</small>
                 </div>
-                <div>
-                  <dt><ShieldCheck size={14} aria-hidden /> المسدد في <bdi>{year}</bdi></dt>
-                  <dd className="good"><bdi>{formatNumber(paidAmount)}</bdi> <small>{me.currency}</small></dd>
-                  <small><bdi>{formatNumber(paidCount)}</bdi> من 12 شهراً</small>
+                <div className="good">
+                  <dt>المسدد في <bdi>{year}</bdi></dt>
+                  <span className="fig-mark fig-ring" aria-hidden>
+                    <svg viewBox="0 0 34 34"><circle cx="17" cy="17" r="15" />{paidCount > 0 && <circle cx="17" cy="17" r="15" pathLength={12} strokeDasharray={`${paidCount} 12`} />}</svg>
+                    <bdi>{paidCount}</bdi>
+                  </span>
+                  <dd><bdi>{formatNumber(paidAmount)}</bdi> <small>{me.currency}</small></dd>
+                  <small><bdi>{paidCount}</bdi> من 12 شهراً</small>
                 </div>
-                <div>
-                  <dt><FileText size={14} aria-hidden /> المتبقي</dt>
-                  <dd className={unpaid.length > 0 ? 'bad' : 'good'}>
-                    {unpaid.length > 0 ? <><bdi>{formatNumber(dueAmount)}</bdi> <small>{me.currency}</small></> : 'لا متأخرات'}
-                  </dd>
-                  <small>{unpaid.length > 0 ? `${formatNumber(unpaid.length)} أشهر غير مسددة` : 'مسدد حتى تاريخه'}</small>
+                <div className={unpaid.length > 0 ? 'bad' : 'good'}>
+                  <dt>المتبقي</dt><span className="fig-mark" aria-hidden>{unpaid.length > 0 ? <CircleAlert size={17} /> : <ShieldCheck size={17} />}</span>
+                  <dd>{unpaid.length > 0 ? <><bdi>{formatNumber(dueAmount)}</bdi> <small>{me.currency}</small></> : 'لا متأخرات'}</dd>
+                  <small>{unpaid.length > 0 ? `${monthsText(unpaid.length)} بلا تسديد` : 'مسدد حتى تاريخه'}</small>
                 </div>
               </dl>
 
               <section className="sub-months-strip" aria-label={`حالة الأشهر لسنة ${year}`}>
                 <header>
-                  <h3>حالة الأشهر لسنة <bdi>{year}</bdi></h3>
-                  <span>{unpaid.length === 0 ? 'كل الأشهر المستحقة مسددة' : `غير مسدد: ${unpaid.map((m) => MONTH_NAMES[m - 1]).join('، ')}`}</span>
+                  <h3>أشهر <bdi>{year}</bdi></h3>
                 </header>
-                <ol>
+                <ol className="sub-year">
                   {MONTHS.map((month) => {
                     const state = monthState(row.paid_mask, month, currentMonth);
                     return (
                       <li key={month}>
-                        <button
-                          type="button"
-                          className={`sub-month ${state}`}
-                          title={`${MONTH_NAMES[month]}: ${stateLabel(state)}`}
-                          aria-label={`${MONTH_NAMES[month]}: ${stateLabel(state)}`}
-                          onClick={() => setPayTarget({ row, month, paid: state === 'paid' })}
-                        >
-                          <bdi>{month + 1}</bdi>
-                          {state === 'paid' && <Check size={11} strokeWidth={3} aria-hidden />}
-                        </button>
+                        <button type="button" className={`sub-month ${state}`} aria-label={`شهر ${month + 1}: ${MONTH_STATE_LABELS[state]}`}
+                          onClick={() => setPayTarget({ row, month, paid: state === 'paid' })}><bdi>{month + 1}</bdi><MonthMark state={state} /></button>
                       </li>
                     );
                   })}

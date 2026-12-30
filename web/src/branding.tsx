@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { api } from './api';
 import { scheduleAutoDownloadMap } from './maps/offline';
 import type { Work, WorkId } from './pages/about/defaults';
+import type { Notice } from './pages/subscribers/noticeSheet';
 import type { NetworkId } from './social';
 
 /** The signed-in foundation's letterhead: printed sheets, the menu logo and messages use it. */
@@ -31,6 +32,9 @@ export interface Branding {
   share_line?: string | null;
   /** What the manager wrote for «من نحن»; a part left out keeps its first wording. */
   about?: { vision?: string; address?: string; phones?: string[]; map?: string; works?: Partial<Record<WorkId, Work>> };
+  /** The late subscribers' notice as the manager changed it, and its own background; none: the first ones. */
+  notice?: Partial<Notice>;
+  notice_bg?: string | null;
   /** Re-reads the letterhead after the settings page changes it. */
   reload: () => Promise<void>;
 }

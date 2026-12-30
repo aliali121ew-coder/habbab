@@ -6,7 +6,7 @@ import { DeleteConfirm } from '../../components/DeleteConfirm';
 import { clearPaper, compressBrandImage } from '../../image';
 import { Switch } from '../automation/parts';
 
-export type ImageKind = 'logo' | 'stamp' | 'signature' | 'signature2' | 'emblem' | 'login';
+export type ImageKind = 'logo' | 'stamp' | 'signature' | 'signature2' | 'emblem' | 'login' | 'notice_bg';
 
 /** One image of the identity: dropped or picked, seen first, then put in place of the old one. */
 export function ImageCard({ kind, title, hint, url, uses, ink = false, afterRemove, children }: {
@@ -50,7 +50,7 @@ export function ImageCard({ kind, title, hint, url, uses, ink = false, afterRemo
     setBusy(true);
     try {
       const form = new FormData();
-      form.set('image', await compressBrandImage(ready.file, ink && kind !== 'stamp' ? 700 : 800), 'image');
+      form.set('image', await compressBrandImage(ready.file, kind === 'notice_bg' ? 2000 : ink && kind !== 'stamp' ? 700 : 800), 'image');
       await api(`/branding/image/${kind}`, { method: 'PUT', form });
       await brand.reload();
       setPicked(null);

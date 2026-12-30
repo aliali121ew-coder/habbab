@@ -46,6 +46,12 @@ const ICONS: Record<string, LucideIcon> = {
   request_pending: Hourglass, request_review: FileSearch, request_approved: BadgeCheck, request_rejected: CircleX,
 };
 
+// A picture that cannot be loaded gives its place to the first letter of the name.
+function Face({ photo, name }: { photo?: string | null; name: string }) {
+  const [broken, setBroken] = useState(false);
+  return photo && !broken ? <img src={photo} alt="" onError={() => setBroken(true)} /> : <span aria-hidden>{name.charAt(0)}</span>;
+}
+
 export function NotificationBell() {
   const [items, setItems] = useState<Item[]>([]);
   const [waiting, setWaiting] = useState(0); // work not done yet; opening does not clear it
@@ -153,7 +159,7 @@ export function NotificationBell() {
                         <li key={i.id} className={`${i.kind}${fresh.has(i.id) ? ' new' : ''}`}>
                           <a href={i.link ?? '#/'} onClick={() => setOpen(false)} title={`${i.title} — ${i.body}`}>
                             <span className="nb-face">
-                              {i.photo ? <img src={i.photo} alt="" /> : <span aria-hidden>{s.name.charAt(0)}</span>}
+                              <Face photo={i.photo} name={s.name} />
                               <i aria-hidden><I size={11} /></i>
                             </span>
                             <span className="nb-text"><b>{s.name}</b><small>{s.line}</small></span>

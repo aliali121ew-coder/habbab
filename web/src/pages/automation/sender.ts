@@ -17,8 +17,10 @@ export interface Settings { on: boolean; dryRun: boolean; from: string; to: stri
 export type RuleId = 'requestNew' | 'requestReview' | 'requestApproved' | 'requestRejected' | 'requestDelivered' | 'requestDelegate' | 'payment';
 export type Rules = Record<RuleId, { on: boolean; text: string }>;
 export interface Block { type: 's' | 'd' | 'p'; id: number | string; name: string; reason: string; withSubscribers: boolean; at: string }
-export type Reason = '' | 'off' | 'day' | 'hours' | 'cap' | 'number' | 'busy';
+export type Reason = '' | 'stopped' | 'off' | 'day' | 'hours' | 'cap' | 'number' | 'busy';
 export interface SenderState {
+  /** false: switched off in the app; nothing is sent, everything else goes on. */
+  power: boolean;
   numbers: SenderNumber[]; sender: string | null; settings: Settings; rules: Rules; blocks: Block[]; schedules: Schedule[];
   jobs: Job[]; counts: { waiting: number; sentToday: number; failed: number }; reason: Reason;
 }
@@ -47,7 +49,8 @@ export async function sender<T = SenderState>(path: string, body?: object): Prom
 export async function senderReady(): Promise<boolean> {
   if (!senderIsHere()) return false;
   try {
-    return (await sender('/status')).sender !== null;
+    const { power, sender: from } = await sender('/status');
+    return power && from !== null;
   } catch {
     return false;
   }

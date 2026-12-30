@@ -64,6 +64,8 @@
 .am-panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .am-side { display: flex; flex-direction: column; padding: 12px 18px; }
 .am-side header { display: flex; align-items: center; gap: 9px; min-height: 40px; }
+.am-side-title { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.am-side-count { display: none; }
 .am-side header svg { color: var(--acc); }
 .am-side header a { display: inline-flex; align-items: center; min-height: 40px; margin-inline-start: auto; color: var(--acc); font-size: .84rem; font-weight: 700; }
 .am-side ul { display: grid; padding: 0; list-style: none; }
@@ -132,6 +134,7 @@
 .am-switch i { position: absolute; top: 4px; inset-inline-start: 4px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 30%); }
 .am-switch[aria-checked='true'] { background: var(--good); }
 .am-switch[aria-checked='true'] i { inset-inline-start: 24px; }
+.am-switch:disabled { opacity: .45; cursor: default; }
 .am-hero .am-switch { background: rgb(255 255 255 / 28%); }
 .am-hero .am-switch[aria-checked='true'] { background: #35d08f; }
 .am-seg { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 14px; background: var(--soft); }
@@ -308,10 +311,31 @@
   .am-hero dl > div { padding: 8px 12px; }
   .am-sections, .am-panels, .am-nets, .am-pub-pages, .am-form, .am-hours { grid-template-columns: minmax(0, 1fr); }
   .am-sections { gap: 12px; }
-  .am-side header { flex-wrap: wrap; }
+  .am-side { padding: 14px; }
   .am-side header h3 { white-space: nowrap; }
-  .am .am-side header a.btn { width: 100%; margin: 0 0 8px; justify-content: center; }
-  .am-side .am-net-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* The accounts: title and count, a tile for each network, then the two actions side by side. */
+  .am-social { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .am-social header { display: contents; }
+  .am-social .am-side-title, .am-social .am-net-list { grid-column: 1 / -1; }
+  .am-social .am-side-title, .am-social .am-side-count { grid-row: 1; align-self: center; }
+  .am-social .am-side-count { display: block; grid-column: 2; justify-self: end; color: var(--ink-2); font-size: .78rem; font-weight: 700; }
+  .am .am-social header a, .am .am-social header a.btn { grid-row: 3; justify-content: center; width: auto; min-height: 46px; margin: 0; border-radius: 14px; font-size: .88rem; }
+  .am .am-social header a:not(.btn) { border: 1px solid var(--line); }
+  .am-social .am-net-list { grid-row: 2; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0; border: 0; }
+  .am-net-list li a { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; row-gap: 0; align-content: center; justify-items: start; min-height: 60px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 14px; text-align: start; }
+  .am-net-list li a:hover { background: none; }
+  .am-net-list .net-icon { grid-row: 1 / 3; width: 36px; height: 36px; border-radius: 11px; }
+  .am-net-list .net-icon svg { width: 19px; height: 19px; }
+  .am-net-list li b { align-self: end; margin: 0; }
+  .am-net-list small { align-self: start; font-size: .74rem; }
+  .am-net-list .none .net-icon { opacity: 1; background: color-mix(in srgb, var(--ink) 9%, var(--surface)) !important; color: var(--ink-2); }
+  /* The latest messages: the name over its time, the outcome at the end. */
+  .am-recent li a { display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; min-height: 58px; padding: 7px 0; }
+  .am-recent li b { align-self: end; font-size: .9rem; }
+  .am-recent li bdi { grid-row: 2; align-self: start; justify-self: start; font-size: .76rem; }
+  .am-recent li .am-badge { grid-row: 1 / 3; grid-column: 2; }
+  .am-recent .am-none { grid-auto-flow: column; justify-content: center; align-items: center; gap: 9px; }
+  .am-recent .am-none svg { width: 22px; height: 22px; }
   .am-section { gap: 12px; padding: 16px 14px; }
   .am-section-icon { width: 42px; height: 42px; border-radius: 13px; }
   .am-section h3 { font-size: 1.08rem; }

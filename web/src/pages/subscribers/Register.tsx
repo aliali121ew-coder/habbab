@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useState, type MouseEvent } from 'react';
-import { ArrowLeftRight, ChevronDown, ChevronLeft, ChevronRight, Clock, Pencil, Printer, Search, Trash2, TriangleAlert } from 'lucide-react';
+import { ArrowLeftRight, CalendarX2, ChevronDown, ChevronLeft, ChevronRight, Clock, Pencil, Printer, Search, Trash2, TriangleAlert } from 'lucide-react';
 import { api, type GridRow, type Me, type Overview, type Page } from '../../api';
 import { StateMessage } from '../../components/StateMessage';
 import { formatNumber, today } from '../../format';
@@ -37,6 +37,7 @@ interface RowProps {
   onPrintRow: (row: GridRow) => void;
   // WhatsApp receipts are sent by the administration only.
   canMessage: boolean;
+  ownNotice: boolean;
   delegateId: number | null;
   /** A payment for this subscriber recorded offline and not yet sent. */
   pending?: boolean;
@@ -45,9 +46,12 @@ interface RowProps {
   picked?: boolean;
 }
 
-const Row = memo(function Row({ row, no, year, currentMonth, currency, delegateName, delegateId, onSelectRow, onPrintRow, canMessage, pending = false, tools, picked = false }: RowProps) {
+const Row = memo(function Row({ row, no, year, currentMonth, currency, delegateName, delegateId, onSelectRow, onPrintRow, canMessage, ownNotice, pending = false, tools, picked = false }: RowProps) {
   const unpaid = formatUnpaidSummary(row.paid_mask, currentMonth);
   const lastDate = formatDateSlash(row.last_paid_date);
+  // The month that has just passed, unpaid and not yet seen; a payment for it takes the mark off at once.
+  const passed = currentMonth === null || currentMonth < 0 ? null : (currentMonth + 11) % 12;
+  const due = Boolean(row.month_due) && passed !== null && !(currentMonth! > 0 && (row.paid_mask >> passed) & 1);
 
   const handlePrint = (event: MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
@@ -74,6 +78,7 @@ const Row = memo(function Row({ row, no, year, currentMonth, currency, delegateN
         <div className="sub-cell">
           {tools && <input type="checkbox" className="reg-pick" checked={picked} aria-label={`تحديد ${row.full_name}`} onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()} onChange={() => tools.onToggle(row)} />}
           <strong className="sub-name">{row.full_name}</strong>
+          {due && <span className="sub-due" role="img" aria-label={`شهر ${passed! + 1} غير مسدد`}><CalendarX2 size={13} aria-hidden /><bdi>{passed! + 1}</bdi></span>}
           {pending && <span className="sub-pending" title="سُجّل بدون اتصال وسيُرسل عند عودته"><Clock size={12} aria-hidden /> بانتظار الإرسال</span>}
         </div>
       </th>
@@ -115,7 +120,7 @@ const Row = memo(function Row({ row, no, year, currentMonth, currency, delegateN
           <span>طباعة</span>
         </button>
         {canMessage && (isOverdueFourMonths(row.paid_mask, currentMonth)
-          ? <LateSend row={row} year={year} currentMonth={currentMonth} currency={currency} delegateId={delegateId} delegateName={delegateName} />
+          ? <LateSend ownNotice={ownNotice} row={row} year={year} currentMonth={currentMonth} currency={currency} delegateId={delegateId} delegateName={delegateName} />
           : <WhatsAppButton row={row} year={year} currentMonth={currentMonth} currency={currency} delegateName={delegateName} />)}
         </>
         )}
@@ -329,6 +334,14 @@ export function Register({
     onPaymentChanged();
   }, [onPaymentChanged]);
 
+  // Opening a subscriber takes the unpaid month's mark off, until another month passes.
+  const openRow = (row: GridRow) => {
+    setSelectedRowId(row.id);
+    if (!row.month_due) return;
+    setRows((current) => current.map((item) => (item.id === row.id ? { ...item, month_due: 0 } : item)));
+    void api(`/collections/subscriber/${row.id}/seen`, { method: 'POST' }).catch(() => undefined);
+  };
+
   const selectedRow = useMemo(
     () => (selectedRowId === null ? null : rows.find((r) => r.id === selectedRowId) ?? null),
     [rows, selectedRowId],
@@ -487,9 +500,9 @@ export function Register({
                 currentMonth={currentMonth}
                 currency={me.currency}
                 delegateName={row.delegate_id ? (delegateMap.get(row.delegate_id) ?? selectedDelegateName) : selectedDelegateName}
-                onSelectRow={(picked) => setSelectedRowId(picked.id)}
+                onSelectRow={openRow}
                 onPrintRow={(picked) => setPrintRow(picked)}
-                canMessage={me.role === 'admin'}
+                ownNotice={me.foundation_id === 1} canMessage={me.role === 'admin'}
                 delegateId={delegateId}
                 pending={pendingIds.has(row.id)}
                 tools={tools}

@@ -17,8 +17,8 @@ export interface Chat {
 
 interface Props extends Chat {
   picture: () => Promise<Blob>;
-  // `opened` is true once the chat was opened.
-  onClose: (opened: boolean) => void;
+  // `opened` is true once the chat was opened; `byNumber` when the foundation's number sent it.
+  onClose: (opened: boolean, byNumber: boolean) => void;
 }
 
 // A small window: a bar from 0 to 100 while the statement's picture is prepared, then the person's
@@ -99,7 +99,7 @@ export function ChatProgress({ name, phonePath, text, person, picture, onClose }
   const value = chat || sent ? 100 : percent;
   return createPortal(
     <dialog ref={ref} className="chat-dlg" dir="rtl" aria-label="إرسال على واتساب"
-      onClose={(e) => { e.stopPropagation(); onClose(opened.current); }} onClick={(e) => e.stopPropagation()}>
+      onClose={(e) => { e.stopPropagation(); onClose(opened.current, sent); }} onClick={(e) => e.stopPropagation()}>
       <header>
         <b>{name}</b>
         <button type="button" aria-label="إغلاق" onClick={() => ref.current?.close()}><X size={16} aria-hidden /></button>

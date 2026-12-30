@@ -4,6 +4,7 @@
 // and draws their statement when their turn comes; the only phones kept here are the blocked ones.
 import { createServer } from 'node:http';
 import { existsSync } from 'node:fs';
+import { execFile } from 'node:child_process';
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -42,6 +43,8 @@ try {
   // Only a first run starts empty: a damaged file must not quietly lift every block.
   if (failure.code !== 'ENOENT') throw failure;
 }
+// Started by the person, so it sends until they switch it off.
+store.power = true;
 let saving = Promise.resolve();
 const save = () => (saving = saving.then(() => writeFile(`${DATA}store.new`, JSON.stringify(store))).then(() => rename(`${DATA}store.new`, `${DATA}store.json`)).catch(console.error));
 
@@ -139,7 +142,7 @@ function takeJob() {
   }
   return {};
 }
-const closedReason = (now) => closedBecause(store.settings, now, sentToday()) || (!store.settings.dryRun && !senderNumber() ? 'number' : '');
+const closedReason = (now) => (!store.power ? 'stopped' : '') || closedBecause(store.settings, now, sentToday()) || (!store.settings.dryRun && !senderNumber() ? 'number' : '');
 
 const REPEATS = ['once', 'daily', 'weekly', 'monthly'];
 function shapeSchedule(input, old) {
@@ -178,13 +181,19 @@ const state = () => {
   const now = new Date();
   const count = (which) => store.jobs.filter((j) => j.state === which).length;
   return {
-    numbers: store.numbers.map(view), sender: senderNumber()?.id ?? null, settings: store.settings, rules: store.rules, blocks: store.blocks,
+    power: store.power, numbers: store.numbers.map(view), sender: senderNumber()?.id ?? null, settings: store.settings, rules: store.rules, blocks: store.blocks,
     schedules: store.schedules.map((s) => ({ ...s, next: nextRun(s, now) })),
     // Newest first; the ones still waiting are never cut off the list.
     jobs: store.jobs.filter((j, at) => j.state === 'waiting' || at >= store.jobs.length - 300).reverse().slice(0, 600),
     counts: { waiting: count('waiting') + count('sending'), sentToday: sentToday(), failed: count('failed') }, reason: closedReason(now),
   };
 };
+
+// Switched on again: what happened while it was off is not announced now.
+function startAfresh() {
+  store.marks = {};
+  for (const s of store.schedules) if (!s.force && isDue(s, new Date())) s.lastRun = dayOf(new Date());
+}
 
 const byId = (list, id, what) => list.find((x) => String(x.id) === id) ?? (() => { throw problem(404, what); })();
 
@@ -193,7 +202,7 @@ async function route(req, input) {
   if (req.method === 'GET') {
     if (root === 'status') return state();
     // What the app checks for on each round.
-    if (root === 'work') return { on: store.settings.on, due: store.settings.on ? store.schedules.filter((s) => isDue(s, new Date())) : [], rules: store.rules, marks: store.marks };
+    if (root === 'work') return { on: store.power && store.settings.on, due: store.power && store.settings.on ? store.schedules.filter((s) => isDue(s, new Date())) : [], rules: store.rules, marks: store.marks };
     if (root === 'files') {
       const s = store.schedules.find((x) => x.id === id && x.kind === 'file');
       if (!s) throw problem(404, 'الملف لم يعد موجوداً');
@@ -202,12 +211,18 @@ async function route(req, input) {
     throw problem(404, 'غير موجود');
   }
 
-  if (root === 'send') {
+  if (root === 'power') {
+    // The app's «برنامج الإرسال» switch stops the sending only: the numbers stay linked and every page
+    // goes on working. The message on its way now is finished.
+    if (input.on && !store.power) startAfresh();
+    store.power = !!input.on;
+  } else if (root === 'send') {
     const { phone, data, mime = 'image/png', fileName = 'file', text = '', name = '', person, jobId } = input;
     if (!/^\d{11,15}$/.test(phone ?? '') || (!data && !text)) throw problem(400, 'طلب ناقص');
     // One sent by hand has no turn in the queue, but is recorded with the rest.
     let job = jobId && store.jobs.find((j) => j.id === jobId);
     if (jobId && job?.state !== 'sending') throw problem(409, 'أُلغيت الرسالة');
+    if (!job && !store.power) throw problem(503, 'الإرسال متوقف، شغّله من مركز الأتمتة');
     if (!job) { job = { id: randomUUID(), key: '', title: 'إرسال يدوي', person: person ?? { type: '', id: 0, name }, content: null, state: 'sending', error: '', at: new Date().toISOString() }; store.jobs.push(job); }
     try {
       if (blockedBy(store.blocks, job.person, phone)) throw problem(403, 'هذا الشخص محظور من الإرسال');
@@ -251,8 +266,7 @@ async function route(req, input) {
     if (!next.days.length) throw problem(400, 'اختر يوماً واحداً على الأقل');
     next.gapSec = Math.min(600, Math.max(5, Math.round(Number(next.gapSec)) || 5));
     next.dailyCap = Math.min(1000, Math.max(1, Math.round(Number(next.dailyCap)) || 1));
-    // Switched on again: what happened while it was off is not announced now.
-    if (next.on && !store.settings.on) { store.marks = {}; for (const s of store.schedules) if (!s.force && isDue(s, new Date())) s.lastRun = dayOf(new Date()); }
+    if (next.on && !store.settings.on) startAfresh();
     store.settings = next;
   } else if (root === 'rules') {
     if (!(id in RULES)) throw problem(404, 'القاعدة غير موجودة');
@@ -333,6 +347,24 @@ createServer(async (req, res) => {
     reply(failure.status ?? 500, { error: failure.status ? failure.message : 'تعذّر تنفيذ الطلب' });
     if (!failure.status) console.error(failure);
   }
-}).listen(PORT, '127.0.0.1', () => console.log('برنامج الإرسال يعمل. تُدار الأرقام من التطبيق: مركز الأتمتة'));
+}).on('error', (failure) => {
+  // Already running: the second copy leaves before it touches the linked numbers.
+  console.error(failure.code === 'EADDRINUSE' ? 'برنامج الإرسال يعمل من قبل' : failure);
+  process.exit(failure.code === 'EADDRINUSE' ? 0 : 1);
+}).listen(PORT, '127.0.0.1', () => {
+  console.log('برنامج الإرسال يعمل. تُدار الأرقام من التطبيق: مركز الأتمتة');
+  for (const n of store.numbers) if (n.enabled) void connect(n.id);
+  registerLink();
+});
 
-for (const n of store.numbers) if (n.enabled) void connect(n.id);
+// «تشغيل» in the app opens ahbab-sender:start, which Windows answers with start.vbs. Written for this
+// Windows user on every start, so a moved folder corrects itself. The address itself is never passed on:
+// a page can only ask for the program to start, and the browser asks the person first.
+function registerLink() {
+  if (process.platform !== 'win32' || process.env.WA_DATA) return;
+  const key = 'HKCU\\Software\\Classes\\ahbab-sender';
+  const add = (...args) => execFile('reg', ['add', ...args, '/f'], { windowsHide: true }, (failure) => { if (failure) console.error('تعذّر تسجيل زر التشغيل', failure.message); });
+  add(key, '/ve', '/d', 'برنامج الإرسال');
+  add(key, '/v', 'URL Protocol', '/d', '');
+  add(`${key}\\shell\\open\\command`, '/ve', '/d', `wscript.exe "${path('./start.vbs')}"`);
+}

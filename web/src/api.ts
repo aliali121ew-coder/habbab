@@ -99,6 +99,8 @@ export interface GridRow {
   monthly_fee: number;
   paid_mask: number;
   last_paid_date?: string | null;
+  /** 1: the month that has just passed is unpaid, and this user has not opened the subscriber since. */
+  month_due?: number;
 }
 
 export interface SubscriberPayment {

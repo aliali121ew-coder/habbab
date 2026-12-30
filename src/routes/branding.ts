@@ -12,9 +12,9 @@ import { putEncrypted } from './prescriptions';
 // sheets, and what its «من نحن» page says. Everything is read and written for the signed-in foundation only.
 export const branding = new Hono<AppEnv>();
 
-const KINDS = ['logo', 'stamp', 'signature', 'signature2', 'emblem', 'login'] as const;
+const KINDS = ['logo', 'stamp', 'signature', 'signature2', 'emblem', 'login', 'notice_bg'] as const;
 type Kind = (typeof KINDS)[number];
-const COLUMN: Record<Kind, string> = { logo: 'logo_key', stamp: 'stamp_key', signature: 'signature_key', signature2: 'signature2_key', emblem: 'emblem_key', login: 'login_logo_key' };
+const COLUMN: Record<Kind, string> = { logo: 'logo_key', stamp: 'stamp_key', signature: 'signature_key', signature2: 'signature2_key', emblem: 'emblem_key', login: 'login_logo_key', notice_bg: 'notice_key' };
 const MAX_IMAGE = 600 * 1024;
 
 // Foundation 1 printed these before foundations existed; they stay its images until replaced.
@@ -61,7 +61,22 @@ const zAbout = z.object({
   works: z.object({ subscribers: zWork, families: zWork, worship: zWork, expenses: zWork }).partial().strict().optional(),
 }).strict();
 
+const zColour = z.string().regex(/^#[0-9a-f]{6}$/i, 'اللون غير صحيح');
+// The late subscribers' notice; what is left out keeps the first wording, which the page holds.
+const zNotice = z.object({
+  label: z.string().trim().max(40),
+  title: z.string().trim().max(45),
+  body: z.string().trim().min(10, 'اكتب نص التبليغ').max(1600),
+  sign: z.string().trim().max(60),
+  ink: zColour,
+  mark: zColour,
+  head: zColour,
+  hide: z.array(z.enum(['logo', 'sun', 'frame', 'line', 'stamp', 'signature', 'phones', 'address'])).max(8),
+}).partial().strict();
+
 interface Row {
+  notice: string | null;
+  notice_key: string | null;
   about: string | null;
   share_line: string | null;
   emblem_key: string | null;
@@ -100,7 +115,7 @@ function imageType(bytes: Uint8Array): string | null {
 
 const loadRow = (c: Parameters<typeof fid>[0]) => first<Row>(
   c,
-  `SELECT name, address, stamp_place, phones, accountant_name, manager_name, logo_key, stamp_key, signature_key, signature2_key, emblem_key, login_logo_key, login_name, login_address, about, share_line, social
+  `SELECT name, address, stamp_place, phones, accountant_name, manager_name, logo_key, stamp_key, signature_key, signature2_key, emblem_key, login_logo_key, login_name, login_address, about, share_line, social, notice, notice_key
    FROM foundations WHERE id = ?`,
   fid(c),
 );
@@ -112,6 +127,10 @@ const socialOf = (c: Parameters<typeof fid>[0], row: Row | null): Record<string,
 
 const aboutOf = (row: Row | null): z.infer<typeof zAbout> => {
   try { return row?.about ? (JSON.parse(row.about) as z.infer<typeof zAbout>) : {}; } catch { return {}; }
+};
+
+const noticeOf = (row: Row | null): z.infer<typeof zNotice> => {
+  try { return row?.notice ? (JSON.parse(row.notice) as z.infer<typeof zNotice>) : {}; } catch { return {}; }
 };
 
 // The letterhead with a link per image. A stored image's link carries its key's tail, so a new
@@ -128,7 +147,7 @@ branding.get('/', async (c) => {
   try { phones = row.phones ? (JSON.parse(row.phones) as string[]) : []; } catch { /* stored by hand */ }
   return c.json({
     name: row.name, address: row.address, stamp_place: row.stamp_place, phones,
-    accountant_name: row.accountant_name, manager_name: row.manager_name, social: socialOf(c, row), share_line: row.share_line, about: aboutOf(row), login_name: row.login_name, login_address: row.login_address, ...images,
+    accountant_name: row.accountant_name, manager_name: row.manager_name, social: socialOf(c, row), share_line: row.share_line, about: aboutOf(row), notice: noticeOf(row), login_name: row.login_name, login_address: row.login_address, ...images,
   });
 });
 
@@ -196,6 +215,22 @@ branding.put('/about', requireRole('admin'), async (c) => {
   await batch(c, [
     stmt(c, 'UPDATE foundations SET about = ? WHERE id = ?', Object.keys(body).length ? JSON.stringify(body) : null, fid(c)),
     auditStmt(c, 'update_about', 'foundation', fid(c), auditDetail(current?.name, changes)),
+  ]);
+  return c.json({ ok: true });
+});
+
+// The whole of the late notice at once; a part left out goes back to the first one.
+branding.put('/notice', requireRole('admin'), async (c) => {
+  const body = await readJson(c, zNotice);
+  const current = await loadRow(c);
+  const before = noticeOf(current);
+  const changes: Record<string, [unknown, unknown]> = diff({ notice_label: before.label ?? null, notice_title: before.title ?? null, notice_sign: before.sign ?? null }, { notice_label: body.label ?? null, notice_title: body.title ?? null, notice_sign: body.sign ?? null });
+  if (before.body !== body.body) changes.notice_body = ['••', '••'];
+  const look = (n: typeof body) => JSON.stringify([n.ink, n.mark, n.head, n.hide]);
+  if (look(before) !== look(body)) changes.notice_look = ['••', '••'];
+  await batch(c, [
+    stmt(c, 'UPDATE foundations SET notice = ? WHERE id = ?', Object.keys(body).length ? JSON.stringify(body) : null, fid(c)),
+    auditStmt(c, 'update_notice', 'foundation', fid(c), auditDetail(current?.name, changes)),
   ]);
   return c.json({ ok: true });
 });

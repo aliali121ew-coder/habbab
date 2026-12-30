@@ -9,12 +9,14 @@
 .late-dlg::backdrop { background: rgb(10 16 28 / 45%); backdrop-filter: blur(3px); }
 .late-dlg header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .late-dlg header span { display: grid; }
+.late-dlg header div { display: flex; flex: none; gap: 8px; }
 .late-dlg header small { color: var(--ink-2); }
 .late-dlg header button { display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--line); border-radius: 10px; background: none; color: inherit; cursor: pointer; }
 .late-dlg .late-target { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; border: 0; border-radius: 14px; background: #1fa855; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
 .late-dlg .late-target:disabled { opacity: .7; }
 .reg-col-action .print-row-btn { vertical-align: middle; }
 /* The yellow triangle beside a late subscriber's unpaid months. */
+.register .sub-due { display: inline-flex; flex: none; align-items: center; gap: 3px; height: 22px; padding: 0 7px; border: 1px solid color-mix(in srgb, #d97706 45%, transparent); border-radius: 999px; background: color-mix(in srgb, #f59e0b 16%, var(--surface)); color: color-mix(in srgb, #b45309 70%, var(--ink)); font-size: .74rem; font-weight: 700; }
 .register .late-mark { flex: none; margin-inline-end: 6px; vertical-align: -3px; color: #7a5600; fill: #facc15; }
 .late-dlg .late-target.all { background: #6d28d9; }
 /* On hover the plane takes off a little. */
@@ -37,3 +39,16 @@
 .chat-dlg .chat-error { color: #dc2626; font-weight: 700; }
 .chat-bar { height: 10px; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--ink) 10%, transparent); }
 .chat-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(to left, #25d366, #128c46); transition: width .2s ease; }
+/* The picture seen before it is sent: whole on a computer; on a phone the notice's card alone (508,185 and
+   1087×1450 of its 2000×1702, with a little of the background round it), so its words can be read. */
+.late-view { max-width: none; max-height: none; padding: 0; border: 0; border-radius: 16px; background: none; }
+.late-view::backdrop { background: rgb(10 16 28 / 72%); }
+.late-view > div { position: relative; display: grid; place-items: center; overflow: hidden; border-radius: 16px; background: var(--surface); width: min(94vw, calc((100dvh - 40px) * .707)); aspect-ratio: 210 / 297; }
+.late-view.notice > div { width: min(94vw, calc((100dvh - 40px) * 1.175)); aspect-ratio: 2000 / 1702; background: #06291f; color: #fff; }
+.late-view img { display: block; width: 100%; height: 100%; }
+.late-view p { margin: 0; padding: 16px; font-weight: 700; text-align: center; }
+.late-view > button { position: absolute; z-index: 1; top: 10px; inset-inline-end: 10px; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 12px; background: rgb(10 16 28 / 62%); color: #fff; cursor: pointer; }
+@media (max-width: 767px) {
+  .late-view.notice > div { width: min(94vw, calc((100dvh - 40px) * .756)); aspect-ratio: 1127 / 1490; }
+  .late-view.notice img { position: absolute; left: -43.3%; top: -11.07%; width: 177.46%; height: auto; max-width: none; }
+}

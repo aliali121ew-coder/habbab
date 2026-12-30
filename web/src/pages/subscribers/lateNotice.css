@@ -1,0 +1,31 @@
+/* A picture, not a page: fixed size and colours, the same in every palette and by night. The foundation's
+   own background is kept whole, and the words sit inside the card drawn in it. */
+.late-notice { position: relative; width: 2000px; height: 1702px; overflow: hidden; background: #06291f; color: var(--ln-ink); font-family: "Noto Kufi Arabic Variable", "Noto Kufi Arabic", sans-serif; text-align: center; }
+.late-notice .ln-back { position: absolute; inset: 0; width: 100%; height: 100%; }
+.late-notice .ln-card { position: absolute; left: 508px; top: 185px; display: flex; flex-direction: column; align-items: center; width: 1087px; height: 1450px; padding: 80px 90px 62px; }
+.late-notice :is(h1, p) { margin: 0; color: inherit; font-family: inherit; }
+.late-notice .ln-emblem { position: relative; width: 160px; height: 160px; }
+.late-notice .ln-sun { position: absolute; left: -50px; top: -50px; width: 260px; height: 260px; }
+.late-notice .ln-logo { position: relative; display: block; width: 160px; height: 160px; object-fit: contain; border-radius: 50%; }
+.late-notice h1 { display: grid; gap: 0; justify-items: center; margin-top: 12px; font-size: 32px; font-weight: 700; line-height: 1.6; color: var(--ln-head); }
+.late-notice h1 small { font-size: 20px; font-weight: 500; line-height: 1.6; color: var(--ln-ink); }
+.late-notice h1 span { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.late-notice .ln-side { flex: none; width: 96px; height: 76px; }
+.late-notice .ln-divider { flex: none; width: 640px; height: 37px; margin-top: 2px; }
+.late-notice .ln-card > * { flex-shrink: 0; }
+.late-notice b { font-weight: 700; color: var(--ln-mark); }
+.late-notice .ln-text { display: grid; flex: 1 0 auto; align-content: center; gap: 10px; width: 100%; font-size: 26px; font-weight: 600; line-height: 1.8; text-align: justify; }
+.late-notice .ln-text p { font-size: inherit; line-height: inherit; }
+.late-notice .ln-text .ln-to { font-weight: 700; }
+.late-notice footer { display: flex; flex-direction: column; align-items: center; }
+/* The manager's signature lies across the stamp, as on paper. Their inks are dark, lost on this background:
+   here only, the stamp is shown in the notice's gold and the signature in white. */
+.late-notice footer div { position: relative; display: grid; place-items: center; width: 340px; height: 166px; }
+.late-notice footer img { grid-area: 1 / 1; object-fit: contain; }
+.late-notice .ln-stamp { width: 166px; height: 166px; filter: brightness(0) invert(.72) sepia(1) saturate(1.7); opacity: .5; }
+.late-notice .ln-sign { position: relative; width: 250px; height: 120px; filter: brightness(0) invert(1); }
+.late-notice footer strong { font-size: 24px; line-height: 1.6; color: var(--ln-head); }
+.late-notice .ln-contact { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 36px; width: 760px; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgb(220 189 112 / .45); font-size: 20px; font-weight: 600; line-height: 1.7; }
+.late-notice .ln-contact p { display: flex; align-items: center; gap: 10px; font-size: inherit; line-height: inherit; }
+.late-notice .ln-contact bdi + bdi { padding-right: 12px; border-right: 1px solid rgb(220 189 112 / .6); }
+.late-notice .ln-contact svg { flex: none; width: 20px; height: 20px; color: #efd592; }

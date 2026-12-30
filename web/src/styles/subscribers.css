@@ -549,17 +549,21 @@ a.whatsapp-row-btn { text-decoration: none; }
 /* Scrolled, not squeezed: a clipped child would otherwise shrink to nothing on a short screen. */
 .sub-body > * { flex: none; }
 
-.sub-figures { margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 16px; background: var(--surface); overflow: hidden; }
-.sub-figures > div { min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; }
-.sub-figures > div + div { border-inline-start: 1px solid var(--line); }
-.sub-figures dt { display: flex; align-items: center; gap: 5px; color: var(--ink-2); font-size: .76rem; font-weight: 600; }
-.sub-figures dt svg { color: var(--brand); flex: none; }
-:root[data-theme="dark"] .sub-figures dt svg { color: var(--bar-active); }
-.sub-figures dd { margin: 0; font-size: 1.15rem; font-weight: 600; line-height: 1.25; color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.sub-figures dd small { font-size: .74rem; font-weight: 600; color: var(--ink-3); }
-.sub-figures dd.good { color: var(--paid); }
-.sub-figures dd.bad { color: var(--danger); }
-.sub-figures > div > small { color: var(--ink-3); font-size: .72rem; }
+/* The four figures: a card each, tinted by what it says; the paid months as a ring in place of an icon. */
+.sub-figures { --tone: var(--bar-active); margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.sub-figures > div { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; padding: 12px 13px; border: 1px solid color-mix(in srgb, var(--tone) 20%, var(--line)); border-radius: 18px; background: linear-gradient(160deg, color-mix(in srgb, var(--tone) 9%, var(--surface)), var(--surface) 62%); }
+.sub-figures > .good { --tone: var(--paid); }
+.sub-figures > .bad { --tone: var(--danger); }
+.sub-figures dt { color: var(--ink-2); font-size: .78rem; font-weight: 600; white-space: nowrap; }
+.sub-figures .fig-mark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; background: color-mix(in srgb, var(--tone) 14%, transparent); color: var(--tone); }
+.sub-figures .fig-ring { position: relative; background: none; font-size: .74rem; font-weight: 700; }
+.sub-figures .fig-ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.sub-figures .fig-ring circle { fill: none; stroke: color-mix(in srgb, var(--tone) 18%, transparent); stroke-width: 4; }
+.sub-figures .fig-ring circle + circle { stroke: var(--tone); stroke-linecap: round; }
+.sub-figures dd { grid-column: 1 / -1; margin: 0; overflow: hidden; color: var(--ink); font-size: 1.18rem; font-weight: 700; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sub-figures > :is(.good, .bad) dd { color: var(--tone); }
+.sub-figures dd small { color: var(--ink-3); font-size: .74rem; font-weight: 600; }
+.sub-figures > div > small { grid-column: 1 / -1; padding-top: 6px; border-top: 1px solid color-mix(in srgb, var(--tone) 14%, var(--line)); color: var(--ink-2); font-size: .74rem; white-space: nowrap; }
 
 .sub-months-strip { padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
 .sub-months-strip header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 10px; }
@@ -590,8 +594,8 @@ a.whatsapp-row-btn { text-decoration: none; }
   .sub-hero-btn span { display: none; }
   .sub-hero-btn { width: 40px; padding: 0; justify-content: center; }
   .sub-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .sub-figures > div:nth-child(3) { border-inline-start: 0; }
-  .sub-figures > div:nth-child(n + 3) { border-top: 1px solid var(--line); }
+  .sub-figures > div { gap: 5px 3px; padding: 11px; }
+  .sub-figures dt { font-size: .72rem; }
   .sub-months-strip ol { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .sub-info { grid-template-columns: minmax(0, 1fr); }
 }

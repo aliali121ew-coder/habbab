@@ -129,7 +129,9 @@ export async function compressBrandImage(file: File, side = 800): Promise<Blob> 
   context.imageSmoothingQuality = 'high';
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
-  const webp = await encode(canvas, 'image/webp', 0.9);
+  // A large picture full of detail is written a little lighter rather than refused.
+  let webp = await encode(canvas, 'image/webp', 0.9);
+  for (const quality of [0.8, 0.65]) if (webp?.type === 'image/webp' && webp.size > BRAND_MAX) webp = await encode(canvas, 'image/webp', quality);
   const blob = webp?.type === 'image/webp' ? webp : await encode(canvas, 'image/png', 1);
   if (!blob || blob.size > BRAND_MAX) throw new Error('الصورة كبيرة جداً، جرّب صورة أصغر');
   return blob;

@@ -22,7 +22,7 @@ export interface Entry {
 export type Tone = 'create' | 'update' | 'delete' | 'money' | 'access' | 'denied';
 
 export const ROLE: Record<string, string> = { admin: 'مدير', accountant: 'محاسب', delegate: 'مندوب', health: 'مسؤول صحي' };
-const KIND_IMAGE: Record<string, string> = { logo: 'الشعار', stamp: 'الختم', signature: 'توقيع المحاسب', signature2: 'توقيع المدير', emblem: 'شعار «من نحن»', login: 'شعار صفحة الدخول' };
+const KIND_IMAGE: Record<string, string> = { logo: 'الشعار', stamp: 'الختم', signature: 'توقيع المحاسب', signature2: 'توقيع المدير', emblem: 'شعار «من نحن»', login: 'شعار صفحة الدخول', notice_bg: 'خلفية التبليغ' };
 const TX_TYPE: Record<string, string> = { general_aid: 'مساعدة عامة', monthly_aid: 'مساعدة شهرية', program_aid: 'مساعدة برنامج', delegate_receipt: 'استلام من مندوب' };
 const RX_STATUS: Record<string, string> = { pending: 'قيد المراجعة', approved: 'موافق عليها', dispensed: 'صُرفت', rejected: 'مرفوضة' };
 const FIELD: Record<string, string> = {
@@ -31,7 +31,7 @@ const FIELD: Record<string, string> = {
   category: 'نوع الصرف', amount: 'المبلغ', spent_on: 'التاريخ', details: 'الوصف', beneficiary_name: 'المستفيد',
   role: 'الدور', active: 'الحساب', password: 'كلمة المرور', birth_date: 'تاريخ الميلاد', joined_year: 'سنة الانضمام',
   email: 'البريد الإلكتروني', access: 'صلاحيات الصفحات', can_contests: 'إنشاء المسابقات', can_awards: 'تسليم الجوائز', can_edit_ads: 'تعديل الإعلانات',
-  login_name: 'اسم صفحة الدخول', login_address: 'عنوان صفحة الدخول', vision: 'الرؤية والرسالة', about_address: 'عنوان «من نحن»', about_phones: 'هواتف «من نحن»', map: 'رابط الخريطة', works: 'مجالات العمل', share_line: 'سطر أسفل الصور',
+  login_name: 'اسم صفحة الدخول', login_address: 'عنوان صفحة الدخول', vision: 'الرؤية والرسالة', about_address: 'عنوان «من نحن»', about_phones: 'هواتف «من نحن»', map: 'رابط الخريطة', works: 'مجالات العمل', share_line: 'سطر أسفل الصور', notice_label: 'السطر فوق الاسم', notice_title: 'اسم المؤسسة في التبليغ', notice_body: 'نص التبليغ', notice_sign: 'السطر تحت التوقيع', notice_look: 'الألوان وما يظهر',
   stamp_place: 'المكان تحت الختم', phones: 'الهواتف', accountant_name: 'اسم المحاسب', facebook: 'فيسبوك', instagram: 'إنستغرام', telegram: 'تيليغرام', whatsapp: 'واتساب', tiktok: 'تيك توك', youtube: 'يوتيوب', manager_name: 'اسم المدير', features: 'الصفحات',
   head_name: 'رب الأسرة', social_status: 'الحالة الاجتماعية', region: 'المنطقة', housing: 'السكن', rent: 'الإيجار', income: 'الدخل',
   ent_salary: 'الراتب الشهري', ent_aid: 'المساعدات', ent_medicine: 'الدواء', ent_checkups: 'الكشفيات', relation: 'الصلة', age: 'العمر',
@@ -153,6 +153,7 @@ export function describe(entry: Entry, currency: string): Said {
     case 'update_rules:social': return base('update', Pencil, 'تعديل قواعد النشر', 'البيانات');
     case 'update_letterhead:foundation': return base('update', Pencil, 'تعديل بيانات الطباعة', 'البيانات');
     case 'update_about:foundation': return base('update', Pencil, 'تعديل صفحة «من نحن»', 'البيانات');
+    case 'update_notice:foundation': return base('update', Pencil, 'تعديل تبليغ المتأخرين', 'البيانات');
     case 'update_image:foundation': return base('update', FileText, `تغيير ${KIND_IMAGE[String(detail.note ?? detail.text)] ?? 'صورة'}`, 'الملفات');
     case 'remove_image:foundation': return base('delete', FileText, `إزالة ${KIND_IMAGE[String(detail.note ?? detail.text)] ?? 'صورة'}`, 'الملفات');
     case 'system_enter:foundation': return base('access', LogIn, 'دخول مدير النظام إلى المؤسسة', 'الدخول');

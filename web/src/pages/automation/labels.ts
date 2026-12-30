@@ -6,7 +6,7 @@ export const KIND: Record<Kind, string> = { statement: 'كشف الاشتراك'
 export const AUDIENCE: Record<Schedule['audience'], string> = { late: 'كل المتأخرين', chosen: 'أشخاص محددون', delegates: 'كل المندوبين' };
 export const JOB: Record<JobState, string> = { waiting: 'بالانتظار', sending: 'يُرسل الآن', sent: 'أُرسلت', test: 'تجربة', failed: 'فشلت', blocked: 'محظور' };
 export const REASON: Record<Exclude<Reason, '' | 'busy'>, string> = {
-  off: 'الأتمتة متوقفة', day: 'اليوم ليس من أيام الإرسال', hours: 'خارج ساعات الإرسال', cap: 'اكتمل حد اليوم', number: 'لا يوجد رقم مرتبط ومفعّل',
+  stopped: 'الإرسال متوقف', off: 'الأتمتة متوقفة', day: 'اليوم ليس من أيام الإرسال', hours: 'خارج ساعات الإرسال', cap: 'اكتمل حد اليوم', number: 'لا يوجد رقم مرتبط ومفعّل',
 };
 export const RULE: Record<RuleId, { title: string; hint: string }> = {
   requestNew: { title: 'وصول طلب جديد', hint: 'إلى صاحب الطلب، لتأكيد استلامه' },

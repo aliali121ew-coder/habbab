@@ -60,7 +60,7 @@ export function HomeDashboard({ me, overview, month, collected, spent, items, do
     query.addEventListener('change', update);
     return () => query.removeEventListener('change', update);
   }, []);
-  // The late figures come with the bell's messages, so the card, the bell and the lists agree.
+  // The late figures come with the bell's messages, so the card and the bell agree: those not yet sent this month's notice.
   const [lateNotes, setLateNotes] = useState<number[] | null>(null);
   useEffect(() => {
     void api<{ items: { kind: string; body: string }[] }>('/notifications')
@@ -100,6 +100,8 @@ export function HomeDashboard({ me, overview, month, collected, spent, items, do
   const alerts: { key: string; icon: LucideIcon; tone: string; title: string; note: string; href: string }[] = [];
   if (has('subscribers')) alerts.push(late > 0
     ? { key: 'late', icon: AlertCircle, tone: 'error', title: `${formatNumber(late)} مشتركاً متأخرون 4 أشهر`, note: `موزّعون على ${formatNumber(lateDelegates)} مندوبين · عرض`, href: '#/delegates' }
+    : overview.delegates.some((d) => d.late > 0)
+    ? { key: 'late', icon: CheckCircle2, tone: 'success', title: 'تم تبليغ المتأخرين', note: 'كل المتأخرين وصلهم تبليغ هذا الشهر', href: '#/delegates' }
     : { key: 'late', icon: CheckCircle2, tone: 'success', title: 'لا مشتركين متأخرين', note: 'كل المشتركين سدّدوا خلال آخر 4 أشهر', href: '#/delegates' });
   if (has('requests')) alerts.push(waiting > 0
     ? { key: 'requests', icon: Info, tone: 'info', title: `${formatNumber(waiting)} طلبات مساعدة بانتظار القرار`, note: 'قيد الانتظار أو المراجعة · مراجعة', href: '#/soon/requests' }

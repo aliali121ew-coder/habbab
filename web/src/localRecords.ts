@@ -8,6 +8,9 @@ import { clearDelegatesCache } from './components/families/DelegateChip';
 // modules get a server API. Every such key starts with this prefix; preferences such as
 // the theme or paper size do not, so they survive signing out.
 const RECORD_PREFIX = 'ahbab:';
+// Says only that the sender program is on this computer: about the device, not a person. Lost at every
+// sign-in, it stopped the automation and the direct sending until the automation centre was opened again.
+const DEVICE_MARK = 'ahbab:sender-here';
 // The data the service worker saved for offline use (see public/sw.js).
 const OFFLINE_DATA_CACHE = 'api-v1';
 
@@ -15,7 +18,7 @@ const OFFLINE_DATA_CACHE = 'api-v1';
 export async function clearLocalRecords(): Promise<void> {
   try {
     for (const key of Object.keys(localStorage)) {
-      if (key.startsWith(RECORD_PREFIX)) localStorage.removeItem(key);
+      if (key.startsWith(RECORD_PREFIX) && key !== DEVICE_MARK) localStorage.removeItem(key);
     }
   } catch {
     // Storage blocked: nothing was saved in the first place.

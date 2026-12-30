@@ -23,12 +23,14 @@
 
 .sh-group h3 { margin: 6px 4px 10px; font-size: 13px; font-weight: 700; color: var(--ink-3); display: flex; align-items: center; gap: 10px; }
 .sh-group h3::after { content: ""; flex: 1; height: 1px; background: var(--line); }
-.sh-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+/* Cards grow to fill their row, so no screen or search leaves an empty place beside them. */
+.sh-grid { --gap: 16px; --col: calc((100% - 2 * var(--gap)) / 3); display: flex; flex-wrap: wrap; gap: var(--gap); }
+.sh-grid > .sh-card { flex: 1 1 var(--col); min-width: 0; container-type: inline-size; }
+.sh-grid > .sh-card.wide { flex: 2 1 calc(2 * var(--col) + var(--gap)); }
 .sh-card { position: relative; display: flex; flex-direction: column; gap: 14px; padding: 20px; border-radius: 24px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 10px 30px -24px rgba(20, 35, 30, .4); transition: transform .2s, box-shadow .2s; }
 .sh-card.link { cursor: pointer; }
 .sh-card.link:hover { transform: translateY(-3px); box-shadow: 0 22px 40px -24px rgba(20, 35, 30, .5); }
 .sh-card.link:focus-visible { outline: 2px solid var(--sh-acc); outline-offset: 2px; }
-.sh-card.wide { grid-column: span 2; }
 .sh-card-h { display: flex; gap: 14px; align-items: flex-start; }
 .sh-card h4 { margin: 2px 0 4px; padding-inline-end: 36px; font-size: 16.5px; font-weight: 800; color: var(--ink); }
 .sh-card p { margin: 0; font-size: 12px; line-height: 1.8; color: var(--ink-3); }
@@ -62,14 +64,13 @@
 .sh-swatches i { width: 18px; height: 18px; border-radius: 6px; }
 .sh-swatches button[aria-checked="true"] { border-color: var(--sh-acc); color: var(--sh-acc); background: color-mix(in srgb, var(--sh-acc) 8%, transparent); }
 .sh-mode { margin-inline-start: auto; }
-.sh-group:last-child .sh-card.wide { grid-column: 1 / -1; }
 /* «السيرفر»: its sections fill the page */
 .sh-title { display: flex; align-items: center; gap: 14px; }
 .sh-title h1 { margin: 0; font-size: 26px; font-weight: 800; color: var(--ink); }
 .sh-title nav { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-3); }
 .sh-title nav a { color: var(--sh-acc); text-decoration: none; }
 .sh-back { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); }
-.sh-server { grid-auto-rows: minmax(150px, calc((100dvh - 250px) / 3)); }
+.sh-server { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(150px, calc((100dvh - 250px) / 3)); }
 .sh-server .sh-card { justify-content: center; }
 .sh-server .sh-card:last-child:nth-child(3n + 1) { grid-column: 1 / -1; }
 .sh-empty { text-align: center; color: var(--ink-3); padding: 30px; }
@@ -77,7 +78,12 @@
 
 
 @media (max-width: 1100px) {
-  .sh-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sh-grid { --col: calc((100% - var(--gap)) / 2 - .1px); }
+  .sh-grid > .sh-card.wide { flex-basis: 100%; }
+  .sh-server { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1800px) {
+  .sh-root { max-width: 1640px; }
 }
 @media (max-width: 767px) {
   .sh-root { gap: 12px; }
@@ -92,17 +98,18 @@
   .sh-pills span:nth-child(n+3) { display: none; }
   .sh-org-btn { display: none; }
   .sh-search { height: 44px; }
-  .sh-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+  /* Two beside each other while each has room for its words; one under the other on the smallest phones. */
+  .sh-grid { --gap: 10px; --col: max(162px, calc((100% - var(--gap)) / 2 - .1px)); }
   .sh-card { padding: 14px; gap: 10px; border-radius: 20px; }
-  .sh-card.wide { grid-column: 1 / -1; }
   .sh-card-h { flex-direction: column; gap: 10px; }
+  @container (min-width: 230px) { .sh-card-h { flex-direction: row; gap: 12px; } }
   .sh-tile { width: 44px; height: 44px; border-radius: 14px; }
   .sh-tile svg { width: 21px; height: 21px; }
   .sh-card h4 { font-size: 14px; padding-inline-end: 0; }
-  .sh-card p { font-size: 11px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .sh-card.wide .sh-card-h { flex-direction: row; }
+  .sh-card p { font-size: 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .sh-go { display: none; }
   .sh-stats.four { grid-template-columns: repeat(2, 1fr); }
+  @container (min-width: 300px) { .sh-stats.four { grid-template-columns: repeat(4, 1fr); gap: 6px; } .sh-stats.four div { padding: 8px 6px; text-align: center; } }
   .sh-stats b { font-size: 18px; }
   .sh-mode { margin-inline-start: 0; }
 }
